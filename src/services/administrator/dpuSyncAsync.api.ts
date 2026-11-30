@@ -6,6 +6,7 @@ import {
 } from "../http/client";
 import { openDpuReply } from "../http/dpu";
 import { DPU_HOST } from "../http/dpuEndpoints";
+import { environment } from "../config";
 import { getSession } from "../session";
 import { ApiError, EmptyReplyError } from "../http/errors";
 import {
@@ -21,7 +22,11 @@ const BASE = `${DPU_HOST}/api/Login`;
 
 const LIST_URLS = [`${BASE}/FarmerMaster`];
 
+// List  : POST https://dpu.shivinfotech.co.in/api/Login/FarmerMaster
+// Update: GET  <staticIP (STIPL)>/home/UpdateFarmerBuff?villageid=&farmerids=1,2,3  (same call the old Angular service made, no token)
+// A 404/405 moves on to the next URL; the one that works is remembered.
 const UPDATE_URLS = [
+  `${environment.staticIP}/home/UpdateFarmerBuff`,
   `${DPU_HOST}/home/UpdateFarmerBuff`,
   `${BASE}/UpdateFarmerBuff`,
 ];
@@ -117,7 +122,7 @@ export async function getSyncMembers(villageId: string): Promise<SyncMember[]> {
 
           headers: {
             "Content-Type": "application/json",
-            ...(url.startsWith(BASE) ? authHeaders() : {}),
+            ...(authHeaders()),
           },
           body: JSON.stringify({ VillageIds: villageId }),
           cache: "no-store",
@@ -162,19 +167,19 @@ export async function updateSyncMembers(
     : UPDATE_URLS;
   let text = "";
   for (let i = 0; i < urls.length; i++) {
+    const url = urls[i]!;
     try {
       text = await gatewayText(
-        urls[i]! + qs,
+        url + qs,
         {
           method: "GET",
-
-          headers: urls[i]!.startsWith(BASE) ? authHeaders() : {},
+          headers: url.startsWith(BASE) ? authHeaders() : {},
           cache: "no-store",
         },
-        1,
+        0,
         true,
       );
-      workingUpdateUrl = urls[i]!;
+      workingUpdateUrl = url;
       break;
     } catch (e) {
       const notFound =
@@ -182,7 +187,9 @@ export async function updateSyncMembers(
       if (!notFound) throw e;
       if (i === urls.length - 1) {
         throw new ApiError(
-          "The update API (UpdateFarmerBuff) was not found on the server (404 on every path tried). Ask for the exact endpoint name from the Swagger page and put it in UPDATE_URLS in dpuSyncAsync.api.ts.",
+          "The update API (UpdateFarmerBuff) was not found (404) on: " +
+            urls.join(" , ") +
+            ". Ask the backend team for the exact UpdateFarmerBuff URL on the DPU server and put it in UPDATE_URLS in dpuSyncAsync.api.ts.",
           "server",
         );
       }

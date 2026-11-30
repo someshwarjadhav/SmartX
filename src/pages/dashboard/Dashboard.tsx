@@ -143,7 +143,7 @@ const DashboardHeader: React.FC<HeaderProps> = ({
   onCentre,
 }) => {
   const { user } = useAuth();
-  const centres = useCentreOptions();
+  const centres = useCentreOptions(true);
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-6">
       <div className="min-w-0">
@@ -332,10 +332,7 @@ const IntakeHero: React.FC<{
         </div>
 
         <div className="mx-auto w-full max-w-[560px] pt-2">
-          <Tanker
-            percent={today.percent}
-            caption={today.target ? "of daily target" : "target not configured"}
-          />
+          <Tanker autoPlay />
         </div>
       </div>
       <VlccStatusModal
@@ -518,7 +515,7 @@ const TrendChart: React.FC<{ date: string; centre: string }> = ({
   centre,
 }) => {
   const cc = useChartColors();
-  const centres = useCentreOptions();
+  const centres = useCentreOptions(true);
   const { data, loading } = useTrendData(date, centre);
   const centreLabel =
     centre === ALL_CENTRES

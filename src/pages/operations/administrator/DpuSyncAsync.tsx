@@ -77,9 +77,14 @@ const DpuSyncAsync: React.FC = () => {
         const keep = new Set(sent);
         list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
       }
+      // Update failed: keep the ticks the user made on screen (do not overwrite them with the old server values)
+      if (sent && updateFailed && applied === vlc) {
+        const keep = new Set(sent);
+        list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
+      }
       setApplied(vlc);
       setRows(list);
-      setDirty(false);
+      setDirty(updateFailed && !!sent);
 
       if (sent && !updateFailed) {
         const ids = sent;
