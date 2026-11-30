@@ -39,6 +39,14 @@ interface RawData {
   report: unknown;
   /** VLC id -> custom station id, read from the VLC master API (getVillageDetails). Missing in data saved by older versions. */
   stations?: Record<string, string> | null;
+  /** Active VLCs that exist in the VLC master but were NOT returned by the centre API. They are added to the centre dropdowns. */
+  extra?: ExtraCentre[] | null;
+}
+interface ExtraCentre {
+  id: string;
+  name: string;
+  stationId?: string;
+  routeId?: string;
 }
 interface StoredLogin {
   username: string;
@@ -143,6 +151,35 @@ const stationCodesOf = (villages: VlcRecord[]): Record<string, string> => {
   return out;
 };
 
+/** Active VLC-master villages the centre API did not return (so they would be missing from every centre dropdown). */
+const missingFromCentres = (
+  villages: VlcRecord[],
+  centers: Center[],
+): ExtraCentre[] => {
+  const have = new Set(centers.map((c) => c.id));
+  const out: ExtraCentre[] = [];
+  for (const v of villages) {
+    if (!v.active || !v.villageId || have.has(v.villageId)) continue;
+    have.add(v.villageId);
+    out.push({
+      id: v.villageId,
+      name: v.villageName,
+      stationId: v.customId || undefined,
+      routeId: v.routeId || undefined,
+    });
+  }
+  return out;
+};
+
+const extraToCenters = (extra: ExtraCentre[] | null | undefined): Center[] =>
+  (extra ?? []).map((e) => ({
+    id: e.id,
+    name: e.name,
+    label: e.name || e.id,
+    stationId: e.stationId,
+    routeId: e.routeId,
+  }));
+
 /**
  * Ids to ask the centre API for: the login SessionID ids PLUS every VLC in the VLC master.
  * The login ids are fixed at sign-in time, so a VLC created later was never requested
@@ -156,8 +193,13 @@ const idsWithMaster = (profile: LoginProfile, villages: VlcRecord[]): string =>
 function hydrate(raw: RawData) {
   rawData = raw;
   masterStations = raw.stations ?? {};
+  const fromApi = raw.centers ? parseCenters(raw.centers) : [];
+  const known = new Set(fromApi.map((c) => c.id));
   data = {
-    centers: raw.centers ? parseCenters(raw.centers) : [],
+    centers: [
+      ...fromApi,
+      ...extraToCenters(raw.extra).filter((c) => !known.has(c.id)),
+    ],
     menu: raw.menu ? parseMenu(raw.menu) : [],
     report: raw.report ? parseReportConfig(raw.report) : EMPTY_REPORT_CONFIG,
   };
@@ -226,13 +268,14 @@ export async function loadSessionData(profile: LoginProfile): Promise<void> {
   const missing = (what: string) =>
     Promise.reject(new Error(`no ${what} in the login record`));
   const villagesP = loadMasterVillages(profile);
-  const [c, m, r, st] = await Promise.allSettled([
+  const [c, m, r, st, vl] = await Promise.allSettled([
     centerStationId || profile.vlccIds?.length
       ? loadCenters(profile, villagesP)
       : missing("station id"),
     userId ? getMenu(userId) : missing("user id"),
     userId ? getReportAccess(userId) : missing("user id"),
     villagesP.then(stationCodesOf),
+    villagesP,
   ]);
   const value = (res: PromiseSettledResult<unknown>, name: string) => {
     if (res.status === "fulfilled") return res.value;
@@ -241,10 +284,16 @@ export async function loadSessionData(profile: LoginProfile): Promise<void> {
     errors[name] = why;
     return null;
   };
+  const centersRaw = value(c, "getCenter");
+  const extra = missingFromCentres(
+    vl.status === "fulfilled" ? vl.value : [],
+    centersRaw ? parseCenters(centersRaw) : [],
+  );
   const raw: RawData = {
-    centers: value(c, "getCenter"),
+    centers: centersRaw,
     menu: value(m, "getMenu"),
     report: value(r, "getReportAccess"),
+    extra: extra.length ? extra : null,
     stations:
       st.status === "fulfilled" && Object.keys(st.value).length
         ? st.value
@@ -330,10 +379,12 @@ export async function refreshSessionCenters(): Promise<void> {
       if (!parsed.length) continue;
       const fresh = stationCodesOf(villages);
       if (Object.keys(fresh).length) masterStations = fresh;
-      data = { ...data, centers: parsed };
+      const extra = missingFromCentres(villages, parsed);
+      data = { ...data, centers: [...parsed, ...extraToCenters(extra)] };
       rawData = {
         ...(rawData ?? { centers: null, menu: null, report: null }),
         centers,
+        extra: extra.length ? extra : null,
         stations: Object.keys(masterStations).length ? masterStations : null,
       };
       persist(profile.userId ?? "", rawData);
