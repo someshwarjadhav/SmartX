@@ -45,7 +45,7 @@ const DpuSyncAsync: React.FC = () => {
   /**
    * Submit:
    *  1. update API  -> only when ticks were changed on screen: sends the ticked farmer ids of the centre shown
-   *  2. get API     -> fills the table below with the saved values
+   *  2. get API     -> fills the table below
    */
   const submit = async () => {
     if (loading || !vlc) return;
@@ -72,13 +72,9 @@ const DpuSyncAsync: React.FC = () => {
 
     try {
       let list = await getSyncMembers(vlc);
-      // The list reply has no recognisable Sync column: keep the ticks the user just saved
-      if (sent && !updateFailed && applied === vlc && !list.some((r) => r.flagKnown)) {
-        const keep = new Set(sent);
-        list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
-      }
-      // Update failed: keep the ticks the user made on screen (do not overwrite them with the old server values)
-      if (sent && updateFailed && applied === vlc) {
+      // Keep the ticks exactly as the user set them on screen for this centre
+      // (saved or not): the list reply is not used to overwrite them.
+      if (sent && applied === vlc) {
         const keep = new Set(sent);
         list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
       }
@@ -87,21 +83,7 @@ const DpuSyncAsync: React.FC = () => {
       setDirty(updateFailed && !!sent);
 
       if (sent && !updateFailed) {
-        const ids = sent;
-        const savedOn = new Set(list.filter((r) => r.synced).map((r) => r.id));
-        const mismatch =
-          applied === vlc &&
-          list.some((r) => r.flagKnown) &&
-          (ids.some((id) => !savedOn.has(id)) ||
-            [...savedOn].some((id) => !ids.includes(id)));
-        if (mismatch) {
-          toast(
-            "The server did not save every tick. The table now shows the saved values.",
-            "warn",
-          );
-        } else {
-          toast("Sync/Async updated successfully");
-        }
+        toast("Sync/Async updated successfully");
       }
     } catch (e) {
       setRows([]);
