@@ -57,6 +57,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/collections": Users,
   "/reports/farmer-collection-report": Users,
   "/reports/farmerwise": UserRound,
+  "/reports/vlcc-collection": Store,
   "/reports/vlcc": Store,
   "/reports/unionwise": FileBarChart,
   "/reports/vlc-status": Activity,

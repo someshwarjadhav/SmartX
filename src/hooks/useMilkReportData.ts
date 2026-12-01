@@ -421,6 +421,7 @@ export interface LiveVlccRow {
   kg: number;
   fat: number;
   snf: number;
+  clr: number;
   rate: number;
   amount: number;
   milk: MilkKind;
@@ -476,6 +477,7 @@ export function useMilkVlccEntries(
           kg: r.kg,
           fat: r.fat,
           snf: r.snf,
+          clr: r.clr,
           rate: r.rate,
           amount: r.amount,
           milk: smartKind(r.milk),
