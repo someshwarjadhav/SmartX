@@ -43,13 +43,18 @@ import { ApiError } from "../../../services/http/errors";
 import { GLOBALS } from "../../../lib/portal/global";
 import {
   assertConfigured,
+  cleanPass,
   createVillage,
+  DEFAULT_PASS,
   emptyVlc,
   getMaxVlcc,
+  PASS_MAX,
   getMccRoute,
   getVillageById,
   findFreeVillageId,
+  findUnlistedVillages,
   getVillageDetails,
+  isAlreadyExists,
   nextIdFromRows,
   putVillageStations,
   updateVillage,
@@ -61,8 +66,14 @@ import {
 } from "../../../services/master/vlcMaster.api.ts";
 import { exportVlcMaster } from "../../../assets/excel/vlcMaster.excel.ts";
 
-const msg = (e: unknown, fallback: string) =>
-  e instanceof ApiError ? e.message : fallback;
+// readable text for a failed call (raw database errors are never shown as they are)
+const msg = (e: unknown, fallback: string) => {
+  const m = e instanceof ApiError ? e.message : "";
+  if (!m) return fallback;
+  // raw database "truncated" errors are not shown on screen at all
+  if (/truncat/i.test(m)) return "";
+  return m;
+};
 
 const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
 const randomPass = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -116,13 +127,13 @@ const PassInput: React.FC<{
       autoCapitalize="none"
       autoCorrect="off"
       spellCheck={false}
-      inputMode="numeric"
       aria-label={label}
       autoComplete="new-password"
+      maxLength={PASS_MAX}
       disabled={disabled}
       value={value}
       className="pr-10"
-      onChange={(e) => onChange(digits(e.target.value, 10))}
+      onChange={(e) => onChange(cleanPass(e.target.value))}
     />
     <button
       type="button"
@@ -138,7 +149,9 @@ const PassInput: React.FC<{
 );
 
 const VlcMaster: React.FC = () => {
+  // Only 2 toasts on this page: "VLC saved/updated" and the "slot fulfilled" message. Everything else is inline.
   const toast = useToast();
+  const [banner, setBanner] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const { user } = useAuth();
   const sess = getSession();
 
@@ -175,6 +188,7 @@ const VlcMaster: React.FC = () => {
   const [slots, setSlots] = useState<VlcSlots | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(true);
 
+  // list API rows + VLCs the list API leaves out (found by id), so every VLC of the MCC is shown
   const [baseRows, setRows] = useState<VlcRecord[]>([]);
   const [extra, setExtra] = useState<VlcRecord[]>([]);
   const rows = useMemo(() => [...baseRows, ...extra], [baseRows, extra]);
@@ -266,60 +280,56 @@ const VlcMaster: React.FC = () => {
     };
   }, [slots, rows.length]);
 
-  const nextId = useMemo(
-    () => slots?.nextVillageId || nextIdFromRows(rows),
-    [slots?.nextVillageId, rows],
-  );
+  // allocated station ids are all used -> no new VLC can be added (editing is still allowed)
+  const SLOT_FULL_MSG =
+    "You cannot add further villages, your slot has been fulfilled.";
+  const slotsFull =
+    !slotsLoading && stat.allocated > 0 && stat.used >= stat.allocated;
 
+  // allocated == used -> tell the user right away (once per MCC/BMC), not only when Submit is pressed
+  const warnedFull = useRef("");
   useEffect(() => {
-    const start = Number(slots?.startId);
-    const next = Number(nextId);
-    if (
-      listLoading ||
-      !routeId ||
-      !Number.isFinite(start) ||
-      !Number.isFinite(next) ||
-      next <= start ||
-      next - start > 300
-    ) {
-      setExtra([]);
-      return;
+    if (slotsFull && !editing && warnedFull.current !== routeId) {
+      warnedFull.current = routeId;
+      toast(SLOT_FULL_MSG, "error");
     }
-    const have = new Set(baseRows.map((r) => r.villageId));
-    const missing: string[] = [];
-    for (let id = start; id < next; id++)
-      if (!have.has(String(id))) missing.push(String(id));
-    if (!missing.length) {
+  }, [slotsFull, editing, routeId, toast]);
+
+  // the server's "next id" can lag behind; never offer an id that is already in the list
+  const nextId = useMemo(() => {
+    const fromServer = slots?.nextVillageId || "";
+    const fromRows = nextIdFromRows(rows);
+    if (!fromServer) return fromRows;
+    if (!fromRows) return fromServer;
+    return Number(fromRows) > Number(fromServer) ? fromRows : fromServer;
+  }, [slots?.nextVillageId, rows]);
+
+  // VLCs that the list API leaves out (just added / no rate yet) are looked up by id
+  useEffect(() => {
+    if (listLoading || !routeId) {
       setExtra([]);
       return;
     }
     let alive = true;
-    Promise.all(missing.map((id) => getVillageById(id).catch(() => null))).then(
-      (found) => {
-        if (!alive) return;
-        setExtra(
-          found.filter(
-            (r): r is VlcRecord =>
-              !!r && !!r.villageId && (!r.routeId || r.routeId === routeId),
-          ),
-        );
-      },
-    );
+    findUnlistedVillages(baseRows, {
+      mccid,
+      routeId,
+      startId: slots?.startId,
+      endId: slots?.endId,
+    })
+      .then((found) => alive && setExtra(found))
+      .catch(() => alive && setExtra([]));
     return () => {
       alive = false;
     };
-  }, [baseRows, slots?.startId, nextId, routeId, listLoading]);
-
-  useEffect(() => {
-    if (editing) return;
-    setForm((f) => (f.villageId ? f : { ...f, villageId: nextId }));
-  }, [nextId, editing]);
+  }, [baseRows, slots?.startId, slots?.endId, routeId, listLoading, mccid]);
 
   const errors = useMemo(() => {
     const e: Partial<Record<keyof VlcInput, string>> = {};
     const typed = form.villageId.trim();
-    if (!typed) e.villageId = "VLC id is required";
-    else if (
+    // new VLC: the id is given by the server, so the box may stay empty (a typed value is only the custom id)
+    if (!typed && (editing || !nextId)) e.villageId = "VLC id is required";
+    else if (typed && 
       rows.some(
         (r) =>
           r.villageId !== editing?.villageId &&
@@ -330,20 +340,17 @@ const VlcMaster: React.FC = () => {
     if (!form.villageName.trim()) e.villageName = "VLC name is required";
     if (form.contact && !/^\d{10}$/.test(form.contact))
       e.contact = "Enter a 10 digit number";
-    if (form.passApply) {
-      if (!/^\d{4,10}$/.test(form.newPass))
-        e.newPass = "Enter the new password (digits only)";
-    }
     return e;
-  }, [form, rows, editing]);
+  }, [form, rows, editing, nextId]);
   const shown = (k: keyof VlcInput) => (submitted ? errors[k] : undefined);
 
   const resetForm = useCallback(() => {
+    setBanner(null);
     hideBoth();
     setEditing(null);
     setSubmitted(false);
-    setForm(emptyVlc(nextId));
-  }, [nextId]);
+    setForm(emptyVlc());
+  }, []);
 
   const refresh = () => setTick((t) => t + 1);
 
@@ -371,21 +378,27 @@ const VlcMaster: React.FC = () => {
   };
 
   const submit = async () => {
-    setSubmitted(true);
-    const first = Object.values(errors)[0];
-    if (first) return;
-    if (!routeId) return;
-    if (!editing && /sequence/i.test(seqError)) return;
-    if (
-      !editing &&
-      slots?.available !== undefined &&
-      slots.available !== "" &&
-      Number(slots.available) <= 0 &&
-      !nextId
-    )
+    setBanner(null);
+    if (!editing && slotsFull) {
+      toast(SLOT_FULL_MSG, "error");
       return;
-    if (!editing && !nextId && !/^\d{5,}$/.test(form.villageId.trim())) return;
+    }
+    setSubmitted(true);
+    // field errors are already shown under each field
+    if (Object.values(errors)[0]) return;
+    if (!routeId) {
+      setBanner({ tone: "error", text: "Select an MCC/BMC first." });
+      return;
+    }
     if (saving) return;
+    if (!editing && /sequence/i.test(seqError)) {
+      setBanner({ tone: "error", text: `${seqError} Ask the admin to allocate station ids.` });
+      return;
+    }
+    if (!editing && !nextId && !/^\d{5,}$/.test(form.villageId.trim())) {
+      setBanner({ tone: "error", text: "Enter a valid VLC id (at least 5 digits)." });
+      return;
+    }
     if (
       !editing &&
       rows.some(
@@ -393,8 +406,10 @@ const VlcMaster: React.FC = () => {
           r.villageName.trim().toLowerCase() ===
           form.villageName.trim().toLowerCase(),
       )
-    )
+    ) {
+      setBanner({ tone: "error", text: "A VLC with this name already exists." });
       return;
+    }
     setSaving(true);
     try {
       const ctx = {
@@ -402,13 +417,17 @@ const VlcMaster: React.FC = () => {
         routeid: routeId,
         userId,
         rateId: editing?.rateId,
+        dpuId: editing?.dpuId,
       };
       const typed = form.villageId.trim();
 
       let stationId = editing ? editing.villageId : nextId || typed;
       if (!editing && /^\d{5,}$/.test(stationId)) {
         const free = await findFreeVillageId(stationId, slots?.endId ?? "");
-        if (!free) return;
+        if (!free) {
+          setBanner({ tone: "error", text: "No free station id could be found." });
+          return;
+        }
         stationId = free;
       }
       const saved: VlcInput = {
@@ -417,8 +436,27 @@ const VlcMaster: React.FC = () => {
         customerId: typed !== stationId ? typed : "",
       };
       if (editing) await updateVillage(saved, ctx);
-      else await createVillage(saved, ctx);
-      toast(editing ? "VLC updated successfully!" : "VLC saved successfully!");
+      else {
+        // the server is the judge of which id is free: if it says "already exists",
+        // take the next id and try again (up to 30 times)
+        let tries = 0;
+        for (;;) {
+          try {
+            await createVillage(saved, ctx);
+            break;
+          } catch (e) {
+            if (
+              !isAlreadyExists(e) ||
+              tries >= 30 ||
+              !/^\d+$/.test(saved.villageId)
+            )
+              throw e;
+            tries++;
+            saved.villageId = String(Number(saved.villageId) + 1);
+          }
+        }
+      }
+      const done = editing ? "VLC updated successfully!" : "VLC saved successfully!";
       try {
         await syncStations(saved, !!editing);
       } catch {
@@ -428,9 +466,11 @@ const VlcMaster: React.FC = () => {
       setEditing(null);
       setSubmitted(false);
       setForm(emptyVlc());
+      toast(done);
       refresh();
-    } catch {
-      // save failed - no warning toast
+    } catch (e) {
+      const text = msg(e, "The VLC could not be saved. Please try again.");
+      setBanner(text ? { tone: "error", text } : null);
     } finally {
       setSaving(false);
     }
@@ -450,9 +490,14 @@ const VlcMaster: React.FC = () => {
         } as VlcRecord;
     } catch {}
     setOpening(null);
+    setBanner(null);
     hideBoth();
-    setEditing(r);
+    setEditing(rec);
     setSubmitted(false);
+
+    // same rules as the old form: flag 0 -> show 000000 as new password, flag 1 -> show saved new password
+    const applied = rec.ekoPassFlag === "1";
+    const current = !rec.ekoPass || rec.ekoPass === "0" ? DEFAULT_PASS : rec.ekoPass;
     setForm({
       villageId: rec.customId || rec.villageId,
       beneficiary: rec.beneficiary ?? "",
@@ -463,9 +508,9 @@ const VlcMaster: React.FC = () => {
       agentName: rec.agentName,
       contact: rec.contact,
       pcbNo: rec.pcbNo,
-      currentPass: rec.ekoPass,
-      newPass: "",
-      passApply: false,
+      currentPass: current,
+      newPass: applied ? rec.ekoNewPass : DEFAULT_PASS,
+      passApply: applied,
     });
     window.setTimeout(
       () =>
@@ -477,7 +522,6 @@ const VlcMaster: React.FC = () => {
   const exportList = async () => {
     if (!rows.length) return;
     await exportVlcMaster(rows, "VillageMaster");
-    toast("Excel file downloaded");
   };
 
   const cols: Column<VlcRecord>[] = [
@@ -510,7 +554,15 @@ const VlcMaster: React.FC = () => {
         ),
     },
     { key: "pcb", header: "PCB No", cell: (r) => r.pcbNo || "—" },
-    { key: "pass", header: "EUP Pass", cell: (r) => r.ekoPass || "—" },
+    {
+      key: "pass",
+      header: "EUP Pass",
+      // default 000000 / 0 means "no password set" -> shown as a dash
+      cell: (r) =>
+        r.ekoPass && r.ekoPass !== "0" && r.ekoPass !== DEFAULT_PASS
+          ? r.ekoPass
+          : "—",
+    },
     {
       key: "act",
       header: "Action",
@@ -640,8 +692,20 @@ const VlcMaster: React.FC = () => {
                     <Field label="VLC ID">
                       <Input
                         inputMode="numeric"
-                        value={form.villageId}
-                        className={invalid(shown("villageId"))}
+                        // new VLC: the next free id is shown here and given by the server (not typed)
+                        value={editing || !nextId ? form.villageId : nextId}
+                        readOnly={!editing && !!nextId}
+                        title={
+                          !editing && nextId
+                            ? "Auto generated - the next free VLC id"
+                            : undefined
+                        }
+                        placeholder={editing ? undefined : "Auto generated"}
+                        className={`${invalid(shown("villageId"))} ${
+                          !editing && nextId
+                            ? "cursor-not-allowed bg-soft/60 font-semibold"
+                            : ""
+                        }`}
                         onChange={(e) =>
                           set("villageId", digits(e.target.value, 12))
                         }
@@ -758,7 +822,6 @@ const VlcMaster: React.FC = () => {
                           <RefreshCw size={18} />
                         </button>
                       </div>
-                      <Err text={shown("newPass")} />
                     </Field>
                     <label className="flex h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold">
                       <input
@@ -769,13 +832,31 @@ const VlcMaster: React.FC = () => {
                           setForm((f) => ({
                             ...f,
                             passApply: e.target.checked,
-                            newPass: e.target.checked ? f.newPass : "",
+                            // ticked: start a fresh new password; un-ticked: back to 000000
+                            newPass: e.target.checked
+                              ? f.newPass === DEFAULT_PASS
+                                ? ""
+                                : f.newPass
+                              : DEFAULT_PASS,
                           }))
                         }
                       />
                       Password Apply
                     </label>
                   </div>
+
+                  {banner && (
+                    <div
+                      role={banner.tone === "error" ? "alert" : "status"}
+                      className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
+                        banner.tone === "error"
+                          ? "border-danger/40 bg-danger/10 text-danger"
+                          : "border-ok/40 bg-ok/10 text-ok"
+                      }`}
+                    >
+                      {banner.text}
+                    </div>
+                  )}
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Button

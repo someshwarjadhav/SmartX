@@ -4,7 +4,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLoginData } from '../hooks/useSessionData';
 import { isRouteAllowed, useNav } from '../components/layout/operations/nav';
-import { applySession, ensureMenu, isSessionDataLoaded, loadSessionData } from '../services/bootstrap';
+import { applySession, ensureMenu, getCenters, isSessionDataLoaded, loadSessionData, refreshSessionCenters } from '../services/bootstrap';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { PageLoader } from '../components/ui/PageLoader';
 import { landingRouteFor } from '../config/portal/landingRoutes';
@@ -134,11 +134,15 @@ const HomeRoute: React.FC = () => {
   return <Dashboard />;
 };
 
+let centresRefreshed = false;
+
 const SessionGate: React.FC = () => {
   const { logout } = useAuth();
   const profile = useLoginData();
   const [ready, setReady] = useState(isSessionDataLoaded());
   const started = useRef<Promise<void> | null>(null);
+  
+  const [centresVersion, setCentresVersion] = useState(0);
 
   useEffect(() => {
     if (!profile) {
@@ -148,6 +152,15 @@ const SessionGate: React.FC = () => {
     if (isSessionDataLoaded()) {
       setReady(true);
       if (profile.userId) void ensureMenu(profile.userId);
+      
+      if (!centresRefreshed) {
+        centresRefreshed = true;
+        const before = getCenters().map((c) => c.id).join(",");
+        void refreshSessionCenters().then(() => {
+          if (getCenters().map((c) => c.id).join(",") !== before)
+            setCentresVersion((v) => v + 1);
+        });
+      }
       return;
     }
     started.current ??= loadSessionData(profile).then(() => applySession(profile));
@@ -161,7 +174,7 @@ const SessionGate: React.FC = () => {
   }, [profile, logout]);
 
   if (!profile) return <Navigate to="/login" replace />;
-  return ready ? <Outlet /> : <PageLoader full />;
+  return ready ? <Outlet key={centresVersion} /> : <PageLoader full />;
 };
 
 
