@@ -1,6 +1,6 @@
 import type * as React from "react";
-import { useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw, Save } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Field, Select } from "../../../components/operations/ui/Fields";
@@ -42,46 +42,28 @@ const DpuSyncAsync: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * Submit:
-   *  1. update API  -> only when ticks were changed on screen: sends the ticked farmer ids of the centre shown
-   *  2. get API     -> fills the table below
-   */
-  const submit = async () => {
-    if (loading || !vlc) return;
+  // ignore replies of an older request when the centre is changed quickly
+  const reqId = useRef(0);
+
+  /** get API: fills the table below for the selected centre */
+  const load = useCallback(async (centre: string, keepTicks?: string[]) => {
+    const id = ++reqId.current;
     setLoading(true);
     setError(null);
-
-    let sent: string[] | null = null;
-    let updateFailed = false;
-
-    if (dirty && applied) {
-      sent = rows.filter((r) => r.synced).map((r) => r.id);
-      try {
-        await updateSyncMembers(applied, sent);
-      } catch {
-       
-        updateFailed = true;
-      }
-    }
-
     try {
-      let list = await getSyncMembers(vlc);
-      
-      if (sent && applied === vlc) {
-        const keep = new Set(sent);
+      let list = await getSyncMembers(centre);
+      if (id !== reqId.current) return;
+      if (keepTicks) {
+        const keep = new Set(keepTicks);
         list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
       }
-      setApplied(vlc);
+      setApplied(centre);
       setRows(list);
-      setDirty(updateFailed && !!sent);
-
-      if (sent && !updateFailed) {
-        toast("Sync/Async updated successfully");
-      }
+      setDirty(false);
     } catch (e) {
+      if (id !== reqId.current) return;
       setRows([]);
-      setApplied(vlc);
+      setApplied(centre);
       setDirty(false);
       setError(
         e instanceof ApiError
@@ -89,8 +71,41 @@ const DpuSyncAsync: React.FC = () => {
           : "The farmer list could not be loaded.",
       );
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
+  }, []);
+
+  // centre selected (or the first centre appears) -> farmers load by themselves, no Submit needed
+  useEffect(() => {
+    if (!vlc) return;
+    setRows([]);
+    setDirty(false);
+    void load(vlc);
+  }, [vlc, load]);
+
+  /** Submit: saves the ticks that were changed on screen (update API), then reloads the list */
+  const submit = async () => {
+    if (loading || !vlc) return;
+    if (!dirty || !applied) {
+      toast("No changes to save", "info");
+      return;
+    }
+    const sent = rows.filter((r) => r.synced).map((r) => r.id);
+    setLoading(true);
+    try {
+      await updateSyncMembers(applied, sent);
+    } catch (e) {
+      setLoading(false);
+      toast(
+        e instanceof ApiError
+          ? e.message
+          : "Sync/Async could not be updated. Please try again.",
+        "error",
+      );
+      return; // ticks stay on screen so the user can press Submit again
+    }
+    toast("Sync/Async updated successfully");
+    await load(applied, sent);
   };
 
   const tick = (ids: string[], on: boolean) => {
@@ -160,7 +175,7 @@ const DpuSyncAsync: React.FC = () => {
   return (
     <ReportPage
       title="Member Sync Async"
-      subtitle="Choose the centre and press Submit. Tick the farmers, then press Submit again to save."
+      subtitle="Choose the centre to see its farmers. Tick or untick the farmers, then press Submit to save."
     >
       <Reveal delay={0.05}>
         <Card>
@@ -187,9 +202,9 @@ const DpuSyncAsync: React.FC = () => {
             <div className="flex items-end">
               <Button
                 className="w-full"
-                icon={<Search size={16} />}
+                icon={<Save size={16} />}
                 loading={loading}
-                disabled={!vlc}
+                disabled={!vlc || !dirty}
                 onClick={() => void submit()}
               >
                 Submit
@@ -218,7 +233,7 @@ const DpuSyncAsync: React.FC = () => {
           {loading ? (
             <MilkLoader label="Loading farmers…" />
           ) : error ? (
-            <ErrorBlock message={error} onRetry={() => void submit()} />
+            <ErrorBlock message={error} onRetry={() => void load(applied ?? vlc)} />
           ) : (
             <DataTable
               columns={columns}
@@ -230,7 +245,7 @@ const DpuSyncAsync: React.FC = () => {
                 <p className="px-6 py-10 text-center text-sm text-mute">
                   {applied
                     ? "No farmers found for this centre."
-                    : "Choose a centre and press Submit to see its farmers."}
+                    : "Choose a centre to see its farmers."}
                 </p>
               }
             />
