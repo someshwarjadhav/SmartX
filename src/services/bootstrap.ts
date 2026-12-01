@@ -8,7 +8,13 @@ import {
   vaultSave,
 } from "../lib/portal/vault";
 import { mapLoginResponse, type LoginProfile } from "./auth/auth.api.ts";
-import { getCenter, getDpuCenter, parseCenters } from "./center/center.api.ts";
+import {
+  cleanCentreName,
+  getCenter,
+  getDpuCenter,
+  parseCenters,
+} from "./center/center.api.ts";
+import { pick } from "./utils/loose";
 import { parseMenu, getMenu, type MenuNode } from "./menu/menu.api.ts";
 import {
   EMPTY_REPORT_CONFIG,
@@ -43,6 +49,9 @@ interface RawData {
   stations?: Record<string, string> | null;
 
   extra?: ExtraCentre[] | null;
+
+  /** real VLC names from the VLC master list (villageId -> name) */
+  names?: Record<string, string> | null;
 }
 interface ExtraCentre {
   id: string;
@@ -73,6 +82,10 @@ let loaded = false;
 let rawData: RawData | null = null;
 let errors: Record<string, string> = {};
 let masterStations: Record<string, string> = {};
+let masterNames: Record<string, string> = {};
+
+/** set to false to silence the "[SmartX][names]" console logs */
+const NAME_LOG = true;
 
 export const getCenters = (): Center[] => data.centers;
 export const getMenuTree = (): MenuNode[] => data.menu;
@@ -202,16 +215,117 @@ const idsWithMaster = (profile: LoginProfile, villages: VlcRecord[]): string =>
     .filter(Boolean)
     .join(",");
 
+
+const masterNamesOf = (villages: VlcRecord[]): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const v of villages) {
+    const n = cleanCentreName(v.address || v.villageName || "");
+    if (v.villageId && n) out[v.villageId] = n;
+  }
+  return out;
+};
+
+/** names that the login reply sends for many VLCs (dairy / plant name) are not VLC names - drop them */
+const loginNamesOf = (profile: LoginProfile): Record<string, string> => {
+  const src = profile.vlccNames ?? {};
+  const count = new Map<string, number>();
+  for (const n of Object.values(src)) {
+    const k = n.trim().toLowerCase();
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const hints = new Set(
+    [profile.mccName, profile.dairyName]
+      .map((x) => (x ?? "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const out: Record<string, string> = {};
+  for (const [id, n] of Object.entries(src)) {
+    const k = n.trim().toLowerCase();
+    if (!k || hints.has(k) || (count.get(k) ?? 0) > 1) continue;
+    out[id] = n;
+  }
+  return out;
+};
+
+/** the master VLC name always wins over the getCenter name */
+const withMasterName = (c: Center): Center => {
+  const n = masterNames[c.id];
+  return n ? { ...c, name: n, label: n } : c;
+};
+
+function logNameBinding(
+  tag: string,
+  centers: Center[],
+  villages: VlcRecord[],
+  profile?: LoginProfile,
+) {
+  if (!NAME_LOG) return;
+  const rows = centers.map((c) => {
+    const api = c.raw ? pick(c.raw, ["villagename"]) : "";
+    const addr = c.raw ? pick(c.raw, ["villageagentaddress"]) : "";
+    const source = masterNames[c.id]
+      ? "master VLC"
+      : c.name
+        ? "getCenter"
+        : "NOT BOUND";
+    return {
+      id: c.id,
+      finalName: c.name || "(none)",
+      source,
+      getCenter_villagename: api,
+      getCenter_villageagentaddress: addr,
+    };
+  });
+  const fromMaster = rows.filter((r) => r.source === "master VLC").length;
+  const fromCentre = rows.filter((r) => r.source === "getCenter").length;
+  const unbound = rows.filter((r) => r.source === "NOT BOUND");
+  const have = new Set(centers.map((c) => c.id));
+  const notInCentres = villages
+    .filter((v) => v.villageId && !have.has(v.villageId))
+    .map((v) => v.villageId);
+  const dropped = profile
+    ? Object.entries(profile.vlccNames ?? {})
+        .filter(([id]) => !loginNamesOf(profile)[id])
+        .map(([id]) => id)
+    : [];
+  console.groupCollapsed(
+    `[SmartX][names][${tag}] ${centers.length} centres | ${villages.length} master VLCs | ` +
+      `bound: ${fromMaster} from master, ${fromCentre} from getCenter, ${unbound.length} NOT bound`,
+  );
+  console.table(rows);
+  if (unbound.length)
+    console.warn(
+      "[SmartX][names] centres with NO name (ids):",
+      unbound.map((r) => r.id),
+    );
+  if (notInCentres.length)
+    console.warn(
+      "[SmartX][names] master VLCs that are not in the centre list:",
+      notInCentres,
+    );
+  if (dropped.length)
+    console.warn(
+      "[SmartX][names] login names ignored (dairy/plant name shared by many VLCs):",
+      dropped,
+    );
+  if (!villages.length)
+    console.warn(
+      "[SmartX][names] VLC master list is EMPTY - names can only come from getCenter",
+    );
+  console.groupEnd();
+}
+
 function hydrate(raw: RawData) {
   rawData = raw;
   masterStations = raw.stations ?? {};
+  masterNames = raw.names ?? {};
   const fromApi = raw.centers ? parseCenters(raw.centers) : [];
   const known = new Set(fromApi.map((c) => c.id));
   data = {
     centers: [
       ...fromApi,
       ...extraToCenters(raw.extra).filter((c) => !known.has(c.id)),
-    ],
+    ].map(withMasterName),
     menu: raw.menu ? parseMenu(raw.menu) : [],
     report: raw.report ? parseReportConfig(raw.report) : EMPTY_REPORT_CONFIG,
   };
@@ -219,8 +333,10 @@ function hydrate(raw: RawData) {
 
 export function applySession(profile: LoginProfile) {
   const centers = data.centers;
-  const names: Record<string, string> = { ...(profile.vlccNames ?? {}) };
+  // weakest -> strongest: login names, getCenter names, VLC master names
+  const names: Record<string, string> = { ...loginNamesOf(profile) };
   for (const c of centers) if (c.name) names[c.id] = c.name;
+  Object.assign(names, masterNames);
 
   const stationByVlcc: Record<string, string> = {
     ...(profile.stationByVlcc ?? {}),
@@ -310,8 +426,22 @@ export async function loadSessionData(profile: LoginProfile): Promise<void> {
       st.status === "fulfilled" && Object.keys(st.value).length
         ? st.value
         : null,
+    names: null,
   };
+  if (vl.status === "fulfilled") {
+    const names = masterNamesOf(vl.value);
+    raw.names = Object.keys(names).length ? names : null;
+  } else {
+    errors["getVillageDetails"] =
+      vl.reason instanceof Error ? vl.reason.message : String(vl.reason);
+  }
   hydrate(raw);
+  logNameBinding(
+    "login",
+    data.centers,
+    vl.status === "fulfilled" ? vl.value : [],
+    profile,
+  );
 
   loaded = raw.centers !== null || !centerStationId;
   persist(userId ?? "", raw);
@@ -398,13 +528,20 @@ export async function refreshSessionCenters(): Promise<void> {
       if (!parsed.length) continue;
       const fresh = stationCodesOf(villages);
       if (Object.keys(fresh).length) masterStations = fresh;
+      const freshNames = masterNamesOf(villages);
+      if (Object.keys(freshNames).length) masterNames = freshNames;
       const extra = missingFromCentres(villages, parsed);
-      data = { ...data, centers: [...parsed, ...extraToCenters(extra)] };
+      data = {
+        ...data,
+        centers: [...parsed, ...extraToCenters(extra)].map(withMasterName),
+      };
+      logNameBinding("refresh", data.centers, villages, profile);
       rawData = {
         ...(rawData ?? { centers: null, menu: null, report: null }),
         centers,
         extra: extra.length ? extra : null,
         stations: Object.keys(masterStations).length ? masterStations : null,
+        names: Object.keys(masterNames).length ? masterNames : null,
       };
       persist(profile.userId ?? "", rawData);
       applySession(profile);

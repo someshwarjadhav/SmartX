@@ -19,7 +19,17 @@ export const SAMPLE_HEADERS = [
 export interface ParseResult {
   records: FarmerRecord[];
   invalid: number;
+  /** why rows were skipped ("Row 3: ..."), at most the first few */
+  reasons: string[];
 }
+
+/** a cell as plain text: numbers are written out in full (no 8.3E+10, no .0), spaces / line breaks are trimmed */
+const cellText = (v: unknown): string => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return Number.isFinite(v) ? (Number.isInteger(v) ? v.toFixed(0) : String(v)) : '';
+  return String(v).replace(/[\r\n\t]+/g, ' ').trim();
+};
+const digitsOnly = (v: string): string => v.replace(/\D/g, '');
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -41,7 +51,7 @@ const ALIASES: Record<string, string[]> = {
 function pick(row: Record<string, unknown>, field: string): string {
   const wanted = ALIASES[field] ?? [];
   for (const key of Object.keys(row)) {
-    if (wanted.includes(norm(key))) return String(row[key] ?? '').trim();
+    if (wanted.includes(norm(key))) return cellText(row[key]);
   }
   return '';
 }
@@ -51,39 +61,54 @@ const isActive = (v: string): boolean => !['inactive', 'no', 'n', '0', 'false'].
 export async function parseFarmerSheet(file: File, validCentreIds?: string[]): Promise<ParseResult> {
   const XLSX = await import('xlsx');
   const book = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-  const sheet = book.Sheets[book.SheetNames[0] ?? ''];
-  if (!sheet) return { records: [], invalid: 0 };
+  // first sheet that really has rows (an exported file can start with an empty sheet)
+  const sheet = book.SheetNames.map((n) => book.Sheets[n]).find((sh) => sh && XLSX.utils.sheet_to_json(sh, { defval: '' }).length > 0);
+  if (!sheet) return { records: [], invalid: 0, reasons: ['The file has no rows.'] };
 
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '', raw: true });
   const records: FarmerRecord[] = [];
+  const reasons: string[] = [];
+  const seen = new Set<string>();
   let invalid = 0;
+  const skip = (line: number, why: string): void => {
+    invalid += 1;
+    if (reasons.length < 5) reasons.push(`Row ${line}: ${why}`);
+  };
 
-  for (const row of rows) {
-    const vlcId = pick(row, 'vlcId').padStart(7, '0');
+  rows.forEach((row, i) => {
+    const line = i + 2;
+    if (!Object.values(row).some((v) => cellText(v) !== '')) { invalid += 0; return; }
+    const vlcId = digitsOnly(pick(row, 'vlcId')).padStart(7, '0');
     const farmerId = Number(pick(row, 'farmerId'));
-    const name = pick(row, 'name').toUpperCase();
-    if (!(validCentreIds ? validCentreIds.includes(vlcId) : findCentre(vlcId)) || !Number.isInteger(farmerId) || farmerId < 1 || !name) {
-      invalid += 1;
-      continue;
-    }
+    const name = pick(row, 'name').replace(/\s+/g, ' ').toUpperCase();
+    if (!(validCentreIds ? validCentreIds.includes(vlcId) : findCentre(vlcId))) return skip(line, `village id ${vlcId} does not belong to your centres`);
+    if (!Number.isInteger(farmerId) || farmerId < 1) return skip(line, 'farmer id is missing or not a number');
+    if (!name) return skip(line, 'farmer name is missing');
+    const key = `${vlcId}:${farmerId}`;
+    if (seen.has(key)) return skip(line, `farmer id ${farmerId} is repeated`);
+    seen.add(key);
+
     const activeText = pick(row, 'active');
+    // blank / 0 placeholders from other software are not real values: they must not reach the server as "0"
+    const aadhaar = digitsOnly(pick(row, 'aadhaar'));
+    const mobile = digitsOnly(pick(row, 'mobile')).slice(-10);
     records.push({
       vlcId,
       farmerId,
       name,
       bankHolder: pick(row, 'bankHolder').toUpperCase() || name,
       address: pick(row, 'address'),
-      mobile: pick(row, 'mobile'),
+      mobile: /^[6-9]\d{9}$/.test(mobile) ? mobile : '',
       bankName: pick(row, 'bankName'),
-      ifsc: pick(row, 'ifsc').toUpperCase(),
-      accountNo: pick(row, 'accountNo'),
-      aadhaar: pick(row, 'aadhaar'),
+      ifsc: pick(row, 'ifsc').replace(/\s+/g, '').toUpperCase(),
+      accountNo: digitsOnly(pick(row, 'accountNo')),
+      aadhaar: /^\d{12}$/.test(aadhaar) ? aadhaar : '',
       active: activeText === '' ? true : isActive(activeText),
       cow: pick(row, 'cow').toLowerCase(),
     });
-  }
+  });
 
-  return { records, invalid };
+  return { records, invalid, reasons };
 }
 
 /**

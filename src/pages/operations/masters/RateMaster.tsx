@@ -87,7 +87,7 @@ const UploadCard: React.FC<{
   onSaved: (centreIds: string[]) => void;
 }> = ({ chart, setChart, onSaved }) => {
   const toast = useToast();
-  const allCentres = useCentreOptions();
+  const allCentres = useCentreOptions(true);
   // Plant/MCC Name: the VLC list below shows only the centres of the picked plant ("All" = every centre)
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const centres = useMemo(
@@ -447,7 +447,7 @@ const ShowRatesCard: React.FC<{
   savedVersion: number;
 }> = ({ savedCentreId, savedVersion }) => {
   const toast = useToast();
-  const centres = useCentreOptions();
+  const centres = useCentreOptions(true);
   const first = centres[0]?.id ?? "";
 
   const [source, setSource] = useState("");

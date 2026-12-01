@@ -123,7 +123,7 @@ const payableOf = (r: Row): number | null => {
 };
 
 const CashPaymentSummary: React.FC = () => {
-  const allOptions = useCentreOptions();
+  const allOptions = useCentreOptions(true);
   // Plant/MCC Name: the VLC list shows only the centres of the picked plant ("All" = every centre).
   // `allOptions` stays the full list, so names in an already shown result keep their labels.
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
