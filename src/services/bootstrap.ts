@@ -23,6 +23,8 @@ import {
 } from "./settings/plantSettings.api.ts";
 import type { Center } from "./mappers/center.mapper.ts";
 import {
+  findUnlistedVillages,
+  getMaxVlcc,
   getMccRoute,
   getVillageDetails,
   type VlcRecord,
@@ -37,9 +39,9 @@ interface RawData {
   centers: unknown;
   menu: unknown;
   report: unknown;
-  /** VLC id -> custom station id, read from the VLC master API (getVillageDetails). Missing in data saved by older versions. */
+
   stations?: Record<string, string> | null;
-  /** Active VLCs that exist in the VLC master but were NOT returned by the centre API. They are added to the centre dropdowns. */
+
   extra?: ExtraCentre[] | null;
 }
 interface ExtraCentre {
@@ -122,14 +124,26 @@ export const getSavedLoginRecord = (): unknown =>
   vaultLoad<StoredLogin>(LOGIN_KEY)?.record ?? null;
 export const isSessionDataLoaded = () => loaded;
 
-/** Every VLC of the MCC (all routes) from the VLC master API. Empty when the API gives nothing. */
 async function loadMasterVillages(profile: LoginProfile): Promise<VlcRecord[]> {
   const mccid = (profile.mccId ?? "").trim();
   const plantid = (profile.plantId ?? "").trim();
   if (!mccid) return [];
   const routes = await getMccRoute(mccid, plantid);
+
+  const slots = await getMaxVlcc(mccid, plantid).catch(() => null);
   const lists = await Promise.all(
-    routes.map((r) => getVillageDetails(mccid, r.routeId).catch(() => [])),
+    routes.map(async (r) => {
+      const listed = await getVillageDetails(mccid, r.routeId).catch(
+        () => [] as VlcRecord[],
+      );
+      const unlisted = await findUnlistedVillages(listed, {
+        mccid,
+        routeId: r.routeId,
+        startId: slots?.startId,
+        endId: slots?.endId,
+      }).catch(() => [] as VlcRecord[]);
+      return [...listed, ...unlisted];
+    }),
   );
   const seen = new Set<string>();
   const out: VlcRecord[] = [];
@@ -142,7 +156,6 @@ async function loadMasterVillages(profile: LoginProfile): Promise<VlcRecord[]> {
   return out;
 }
 
-/** VLC id -> custom station id from the VLC master (every route of the MCC). */
 const stationCodesOf = (villages: VlcRecord[]): Record<string, string> => {
   const out: Record<string, string> = {};
   for (const v of villages)
@@ -151,7 +164,6 @@ const stationCodesOf = (villages: VlcRecord[]): Record<string, string> => {
   return out;
 };
 
-/** Active VLC-master villages the centre API did not return (so they would be missing from every centre dropdown). */
 const missingFromCentres = (
   villages: VlcRecord[],
   centers: Center[],
@@ -180,13 +192,13 @@ const extraToCenters = (extra: ExtraCentre[] | null | undefined): Center[] =>
     routeId: e.routeId,
   }));
 
-/**
- * Ids to ask the centre API for: the login SessionID ids PLUS every VLC in the VLC master.
- * The login ids are fixed at sign-in time, so a VLC created later was never requested
- * and never reached the centre dropdowns.
- */
 const idsWithMaster = (profile: LoginProfile, villages: VlcRecord[]): string =>
-  [...new Set([...(profile.vlccIds ?? []), ...villages.map((v) => v.villageId)])]
+  [
+    ...new Set([
+      ...(profile.vlccIds ?? []),
+      ...villages.map((v) => v.villageId),
+    ]),
+  ]
     .filter(Boolean)
     .join(",");
 
@@ -209,9 +221,10 @@ export function applySession(profile: LoginProfile) {
   const centers = data.centers;
   const names: Record<string, string> = { ...(profile.vlccNames ?? {}) };
   for (const c of centers) if (c.name) names[c.id] = c.name;
-  // custom station id of every VLC - weakest source first, the strongest one (VLC master) last:
-  // login CustomStationId (only when it lines up with SessionID) < centre API < VLC master API
-  const stationByVlcc: Record<string, string> = { ...(profile.stationByVlcc ?? {}) };
+
+  const stationByVlcc: Record<string, string> = {
+    ...(profile.stationByVlcc ?? {}),
+  };
   for (const c of centers)
     if (c.stationId && c.stationId !== c.id) stationByVlcc[c.id] = c.stationId;
   Object.assign(stationByVlcc, masterStations);
@@ -233,8 +246,7 @@ async function loadCenters(
   villagesP: Promise<VlcRecord[]>,
 ): Promise<unknown> {
   const villages = await villagesP.catch(() => [] as VlcRecord[]);
-  // vlccIds (login SessionID) FIRST: that is what the old SmartX sends, and it returns every VLC.
-  // centerStationId is the login CustomStationId text ("7090500,JNS0100,..."): it matches only one VLC, so it must not win.
+
   const candidates = [
     idsWithMaster(profile, villages),
     profile.vlccIds?.join(","),
@@ -310,10 +322,11 @@ export function saveLogin(username: string, record: unknown) {
   vaultSave(LOGIN_KEY, { username, record } satisfies StoredLogin);
 }
 
-
 export function getLoginUsername(): string {
   const login = vaultLoad<StoredLogin>(LOGIN_KEY);
-  return (login && typeof login.username === "string" ? login.username : "").trim();
+  return (
+    login && typeof login.username === "string" ? login.username : ""
+  ).trim();
 }
 
 export function restoreSession(): LoginProfile | null {
