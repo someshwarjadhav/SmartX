@@ -18,13 +18,26 @@ import { Button } from "../../../components/operations/ui/Button";
 import { Badge } from "../../../components/operations/ui/Badge";
 import { StatCard } from "../../../components/operations/ui/StatCard";
 import { Field, Input, Select } from "../../../components/operations/ui/Fields";
-import { DataTable, type Column } from "../../../components/operations/ui/DataTable";
+import {
+  DataTable,
+  type Column,
+} from "../../../components/operations/ui/DataTable";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
-import { CardTitle, ReportPage, Reveal } from "../../../components/operations/ReportKit";
+import {
+  CardTitle,
+  ReportPage,
+  Reveal,
+} from "../../../components/operations/ReportKit";
 import { useToast } from "../../../context/ToastContext";
 import { getSession, patchSessionVlcc } from "../../../services/session";
-import { refreshSessionCenters } from "../../../services/bootstrap";
+import { useAuth } from "../../../context/AuthContext";
+import { loginApi } from "../../../services/auth/auth.api";
+import { AuthorizeModal } from "../../../components/operations/ui/AuthorizeModal";
+import {
+  getLoginUsername,
+  refreshSessionCenters,
+} from "../../../services/bootstrap";
 import { SHOW_CUSTOMER_ID } from "../../../services/config";
 import { ApiError } from "../../../services/http/errors";
 import { GLOBALS } from "../../../lib/portal/global";
@@ -62,10 +75,18 @@ const Err: React.FC<{ text?: string }> = ({ text }) =>
 const invalid = (e?: string) =>
   e ? "border-danger focus:border-danger focus:ring-danger/20" : "";
 
-const Section: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
+const Section: React.FC<{ title: string; hint?: string }> = ({
+  title,
+  hint,
+}) => (
   <div className="flex items-center gap-3">
-    <p className="shrink-0 text-xs font-bold uppercase tracking-wider text-brand">{title}</p>
-    <span className="h-px flex-1 bg-gradient-to-r from-line to-transparent" aria-hidden />
+    <p className="shrink-0 text-xs font-bold uppercase tracking-wider text-brand">
+      {title}
+    </p>
+    <span
+      className="h-px flex-1 bg-gradient-to-r from-line to-transparent"
+      aria-hidden
+    />
     {hint && <p className="hidden text-xs text-mute sm:block">{hint}</p>}
   </div>
 );
@@ -75,38 +96,70 @@ const PassInput: React.FC<{
   onChange: (v: string) => void;
   disabled?: boolean;
   label: string;
-}> = ({ value, onChange, disabled, label }) => {
-  const [show, setShow] = useState(false);
-  return (
-    <div className="relative">
-      <Input
-        type={show ? "text" : "password"}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        inputMode="numeric"
-        aria-label={label}
-        autoComplete="new-password"
-        disabled={disabled}
-        value={value}
-        className="pr-10"
-        onChange={(e) => onChange(digits(e.target.value, 10))}
-      />
-      <button
-        type="button"
-        aria-label={show ? "Hide password" : "Show password"}
-        onClick={() => setShow((s) => !s)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-mute hover:text-ink"
-      >
-        {show ? <EyeOff size={16} /> : <Eye size={16} />}
-      </button>
-    </div>
-  );
-};
+  /** true once the person authorized with their sign-in password */
+  revealed: boolean;
+  /** eye clicked while hidden -> parent opens the "Authorize here to see Password" popup */
+  onRequestReveal: () => void;
+  onHide: () => void;
+}> = ({
+  value,
+  onChange,
+  disabled,
+  label,
+  revealed,
+  onRequestReveal,
+  onHide,
+}) => (
+  <div className="relative">
+    <Input
+      type={revealed ? "text" : "password"}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      inputMode="numeric"
+      aria-label={label}
+      autoComplete="new-password"
+      disabled={disabled}
+      value={value}
+      className="pr-10"
+      onChange={(e) => onChange(digits(e.target.value, 10))}
+    />
+    <button
+      type="button"
+      aria-label={
+        revealed ? "Hide password" : "Show password (needs authorization)"
+      }
+      onClick={() => (revealed ? onHide() : onRequestReveal())}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-mute hover:text-ink"
+    >
+      {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+    </button>
+  </div>
+);
 
 const VlcMaster: React.FC = () => {
   const toast = useToast();
+  const { user } = useAuth();
   const sess = getSession();
+
+  // eye on Current / New password -> ask for the sign-in password first
+  type PassKey = "current" | "new";
+  const [authFor, setAuthFor] = useState<PassKey | null>(null);
+  const [revealed, setRevealed] = useState<Record<PassKey, boolean>>({
+    current: false,
+    new: false,
+  });
+  const hideBoth = () => setRevealed({ current: false, new: false });
+  const verifyPassword = async (pw: string): Promise<true | string> => {
+    const username = getLoginUsername() || user?.email || "";
+    if (!username) return "Session expired. Please sign in again.";
+    try {
+      await loginApi(username, pw); // same sign-in API, only to check the password (session is not changed)
+      return true;
+    } catch (e) {
+      return e instanceof ApiError ? e.message : "Incorrect password";
+    }
+  };
 
   const mccid =
     sess?.mccLoginId ||
@@ -124,10 +177,7 @@ const VlcMaster: React.FC = () => {
 
   const [baseRows, setRows] = useState<VlcRecord[]>([]);
   const [extra, setExtra] = useState<VlcRecord[]>([]);
-  const rows = useMemo(
-    () => [...baseRows, ...extra],
-    [baseRows, extra],
-  );
+  const rows = useMemo(() => [...baseRows, ...extra], [baseRows, extra]);
   const [listLoading, setListLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -187,10 +237,9 @@ const VlcMaster: React.FC = () => {
     setListLoading(true);
     getVillageDetails(mccid, routeId)
       .then((l) => alive && setRows(l))
-      .catch((e) => {
+      .catch(() => {
         if (!alive) return;
         setRows([]);
-        toast(msg(e, "The VLC list could not be loaded."), "warn");
       })
       .finally(() => alive && setListLoading(false));
     return () => {
@@ -199,13 +248,22 @@ const VlcMaster: React.FC = () => {
   }, [mccid, routeId, tick]);
 
   const stat = useMemo(() => {
-    const n = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+    const n = (v?: string) =>
+      v !== undefined && v !== "" && Number.isFinite(Number(v))
+        ? Number(v)
+        : null;
     const used = n(slots?.used) ?? (slots ? null : rows.length);
     const allocated = n(slots?.allocated);
     const available =
       n(slots?.available) ??
-      (allocated !== null && used !== null ? Math.max(allocated - used, 0) : null);
-    return { allocated: allocated ?? 0, used: used ?? 0, available: available ?? 0 };
+      (allocated !== null && used !== null
+        ? Math.max(allocated - used, 0)
+        : null);
+    return {
+      allocated: allocated ?? 0,
+      used: used ?? 0,
+      available: available ?? 0,
+    };
   }, [slots, rows.length]);
 
   const nextId = useMemo(
@@ -281,6 +339,7 @@ const VlcMaster: React.FC = () => {
   const shown = (k: keyof VlcInput) => (submitted ? errors[k] : undefined);
 
   const resetForm = useCallback(() => {
+    hideBoth();
     setEditing(null);
     setSubmitted(false);
     setForm(emptyVlc(nextId));
@@ -314,13 +373,9 @@ const VlcMaster: React.FC = () => {
   const submit = async () => {
     setSubmitted(true);
     const first = Object.values(errors)[0];
-    if (first) return toast(first, "warn");
-    if (!routeId) return toast("Select the MCC / BMC first", "warn");
-    if (!editing && /sequence/i.test(seqError))
-      return toast(
-        "No station id sequence is set up for this MCC/BMC. Ask the admin to allocate station ids first.",
-        "warn",
-      );
+    if (first) return;
+    if (!routeId) return;
+    if (!editing && /sequence/i.test(seqError)) return;
     if (
       !editing &&
       slots?.available !== undefined &&
@@ -328,12 +383,8 @@ const VlcMaster: React.FC = () => {
       Number(slots.available) <= 0 &&
       !nextId
     )
-      return toast("No station id is available for this MCC/BMC.", "warn");
-    if (!editing && !nextId && !/^\d{5,}$/.test(form.villageId.trim()))
-      return toast(
-        "Station id could not be fetched. Enter the full VLC id (e.g. 5010102).",
-        "warn",
-      );
+      return;
+    if (!editing && !nextId && !/^\d{5,}$/.test(form.villageId.trim())) return;
     if (saving) return;
     if (
       !editing &&
@@ -343,10 +394,7 @@ const VlcMaster: React.FC = () => {
           form.villageName.trim().toLowerCase(),
       )
     )
-      return toast(
-        `A VLC named "${form.villageName.trim()}" already exists in this list. Use a different name.`,
-        "warn",
-      );
+      return;
     setSaving(true);
     try {
       const ctx = {
@@ -360,10 +408,7 @@ const VlcMaster: React.FC = () => {
       let stationId = editing ? editing.villageId : nextId || typed;
       if (!editing && /^\d{5,}$/.test(stationId)) {
         const free = await findFreeVillageId(stationId, slots?.endId ?? "");
-        if (!free) {
-          toast("No free station id found in the allocated range.", "warn");
-          return;
-        }
+        if (!free) return;
         stationId = free;
       }
       const saved: VlcInput = {
@@ -376,18 +421,16 @@ const VlcMaster: React.FC = () => {
       toast(editing ? "VLC updated successfully!" : "VLC saved successfully!");
       try {
         await syncStations(saved, !!editing);
-      } catch (e) {
-        toast(
-          msg(e, "The VLC is saved, but the customer id could not be linked."),
-          "warn",
-        );
+      } catch {
+        // VLC is saved; customer-id linking failed silently
       }
+      hideBoth();
       setEditing(null);
-        setSubmitted(false);
+      setSubmitted(false);
       setForm(emptyVlc());
       refresh();
-    } catch (e) {
-      toast(msg(e, "The VLC could not be saved"), "warn");
+    } catch {
+      // save failed - no warning toast
     } finally {
       setSaving(false);
     }
@@ -407,6 +450,7 @@ const VlcMaster: React.FC = () => {
         } as VlcRecord;
     } catch {}
     setOpening(null);
+    hideBoth();
     setEditing(r);
     setSubmitted(false);
     setForm({
@@ -431,7 +475,7 @@ const VlcMaster: React.FC = () => {
   };
 
   const exportList = async () => {
-    if (!rows.length) return toast("There is nothing to export", "warn");
+    if (!rows.length) return;
     await exportVlcMaster(rows, "VillageMaster");
     toast("Excel file downloaded");
   };
@@ -485,7 +529,10 @@ const VlcMaster: React.FC = () => {
   ];
 
   return (
-    <ReportPage title="VLC Master" subtitle="Create and edit collection centres (VLCs), their contact, device serial and login password.">
+    <ReportPage
+      title="VLC Master"
+      subtitle="Create and edit collection centres (VLCs), their contact, device serial and login password."
+    >
       {error ? (
         <Card>
           <ErrorBlock message={error} onRetry={refresh} />
@@ -493,10 +540,42 @@ const VlcMaster: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-            <StatCard compact tone="text-brand" label="Allocated Station Id" icon={<Hash />} value={stat.allocated} loading={slotsLoading} hint="Station ids given to this MCC/BMC" />
-            <StatCard compact tone="text-warn" label="Used Station Id" icon={<Layers />} value={stat.used} loading={slotsLoading} hint="Already linked to a VLC" />
-            <StatCard compact tone="text-ok" label="Available Station Id" icon={<CheckCircle2 />} value={stat.available} loading={slotsLoading} hint="Free to give to a new VLC" />
-            <StatCard compact tone="text-brand" label="VLCs Listed" icon={<Building2 />} value={rows.length} loading={listLoading} hint="Centres under this MCC/BMC" />
+            <StatCard
+              compact
+              tone="text-brand"
+              label="Allocated Station Id"
+              icon={<Hash />}
+              value={stat.allocated}
+              loading={slotsLoading}
+              hint="Station ids given to this MCC/BMC"
+            />
+            <StatCard
+              compact
+              tone="text-warn"
+              label="Used Station Id"
+              icon={<Layers />}
+              value={stat.used}
+              loading={slotsLoading}
+              hint="Already linked to a VLC"
+            />
+            <StatCard
+              compact
+              tone="text-ok"
+              label="Available Station Id"
+              icon={<CheckCircle2 />}
+              value={stat.available}
+              loading={slotsLoading}
+              hint="Free to give to a new VLC"
+            />
+            <StatCard
+              compact
+              tone="text-brand"
+              label="VLCs Listed"
+              icon={<Building2 />}
+              value={rows.length}
+              loading={listLoading}
+              hint="Centres under this MCC/BMC"
+            />
           </div>
 
           {!editing && /sequence/i.test(seqError) && (
@@ -553,7 +632,10 @@ const VlcMaster: React.FC = () => {
                     </Field>
                   </div>
 
-                  <Section title="Centre details" hint="Id, name and type of the VLC" />
+                  <Section
+                    title="Centre details"
+                    hint="Id, name and type of the VLC"
+                  />
                   <div className="grid items-end gap-4 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,16rem)_auto]">
                     <Field label="VLC ID">
                       <Input
@@ -623,7 +705,10 @@ const VlcMaster: React.FC = () => {
                     </Field>
                   </div>
 
-                  <Section title="Device & password" hint="PCB serial and login password for the machine" />
+                  <Section
+                    title="Device & password"
+                    hint="PCB serial and login password for the machine"
+                  />
                   <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                     <Field label="PCB SerialNo">
                       <Input
@@ -640,6 +725,11 @@ const VlcMaster: React.FC = () => {
                         label="Current password"
                         value={form.currentPass}
                         onChange={(v) => set("currentPass", v)}
+                        revealed={revealed.current}
+                        onRequestReveal={() => setAuthFor("current")}
+                        onHide={() =>
+                          setRevealed((r) => ({ ...r, current: false }))
+                        }
                       />
                     </Field>
                     <Field label="New Password">
@@ -650,6 +740,11 @@ const VlcMaster: React.FC = () => {
                             disabled={!form.passApply}
                             value={form.newPass}
                             onChange={(v) => set("newPass", v)}
+                            revealed={revealed.new}
+                            onRequestReveal={() => setAuthFor("new")}
+                            onHide={() =>
+                              setRevealed((r) => ({ ...r, new: false }))
+                            }
                           />
                         </div>
                         <button
@@ -712,9 +807,17 @@ const VlcMaster: React.FC = () => {
             <Card>
               <CardHeader
                 title={<CardTitle icon={Building2}>VLC list</CardTitle>}
-                subtitle={rows.length ? `${rows.length} centres under this MCC/BMC` : undefined}
+                subtitle={
+                  rows.length
+                    ? `${rows.length} centres under this MCC/BMC`
+                    : undefined
+                }
                 action={
-                  <Button size="sm" icon={<Download size={15} />} onClick={() => void exportList()}>
+                  <Button
+                    size="sm"
+                    icon={<Download size={15} />}
+                    onClick={() => void exportList()}
+                  >
                     Excel Export
                   </Button>
                 }
@@ -736,6 +839,15 @@ const VlcMaster: React.FC = () => {
           </Reveal>
         </>
       )}
+
+      <AuthorizeModal
+        open={authFor !== null}
+        onClose={() => setAuthFor(null)}
+        verify={verifyPassword}
+        onAuthorized={() => {
+          if (authFor) setRevealed((r) => ({ ...r, [authFor]: true }));
+        }}
+      />
     </ReportPage>
   );
 };

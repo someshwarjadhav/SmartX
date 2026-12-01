@@ -310,6 +310,12 @@ export function saveLogin(username: string, record: unknown) {
   vaultSave(LOGIN_KEY, { username, record } satisfies StoredLogin);
 }
 
+
+export function getLoginUsername(): string {
+  const login = vaultLoad<StoredLogin>(LOGIN_KEY);
+  return (login && typeof login.username === "string" ? login.username : "").trim();
+}
+
 export function restoreSession(): LoginProfile | null {
   const login = vaultLoad<StoredLogin>(LOGIN_KEY);
   if (!login || !("record" in login)) return null;
