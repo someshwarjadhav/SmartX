@@ -222,8 +222,12 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     aliases: ["farmerwisecollection", "farmerwise"],
   },
   {
+    to: "/reports/vlcc-collection",
+    aliases: ["vlcccollection", "vlccollection"],
+  },
+  {
     to: "/reports/vlcc",
-    aliases: ["vlcccollection", "vlccollection", "vlcccollectionreport"],
+    aliases: ["vlcccollectionreport", "vlccollectionreport"],
   },
   { to: "/reports/cleaning", aliases: ["cleaningreport", "cleaning"] },
   { to: "/reports/eko-calibration", aliases: ["ekocalibration"] },

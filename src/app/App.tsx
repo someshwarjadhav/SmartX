@@ -17,6 +17,7 @@ const FarmerCollection = lazy(() => import('../pages/collection/FarmerCollection
 const FarmerCollectionReport = lazy(() => import('../pages/collection/FarmerCollectionReport'));
 const FarmerwiseCollection = lazy(() => import('../pages/collection/FarmerwiseCollection'));
 const UnionwiseCollection = lazy(() => import('../pages/collection/UnionwiseCollection'));
+const VlccCollection = lazy(() => import('../pages/collection/VlccCollection'));
 const VlccCollectionReport = lazy(() => import('../pages/collection/VlccCollectionReport'));
 const VlcStatus = lazy(() => import('../pages/collection/VlcStatus'));
 const VarianceReport = lazy(() => import('../pages/collection/VarianceReport'));
@@ -74,6 +75,7 @@ const PAGES: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   '/collections': FarmerCollection,
   '/reports/farmer-collection-report': FarmerCollectionReport,
   '/reports/farmerwise': FarmerwiseCollection,
+  '/reports/vlcc-collection': VlccCollection,
   '/reports/vlcc': VlccCollectionReport,
   '/reports/unionwise': UnionwiseCollection,
   '/reports/vlc-status': VlcStatus,

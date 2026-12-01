@@ -144,7 +144,6 @@ const defaults = (): Filters => {
 };
 
 /** STIPL layout: Station Id + Village are ONE merged cell for the whole centre, Date is merged over its shifts. */
-const MILK_LABEL: Record<MilkKind, string> = { cow: 'Cow', buffalo: 'Buffalo', mix: 'Mix' };
 const MILK_RANK: Record<MilkKind, number> = { cow: 0, buffalo: 1, mix: 2 };
 const stationKey = (r: VlccRow): string => r.stationId;
 const dateKey = (r: VlccRow): string => `${r.stationId}|${r.date}`;
@@ -153,15 +152,6 @@ const COLUMNS: GroupColumn<VlccRow>[] = [
   { key: 'station', header: 'Station Id', group: stationKey, cell: (r) => <span className="tnum rounded-md bg-soft px-2 py-0.5 text-xs font-semibold">{r.stationCode}</span> },
   { key: 'village', header: 'Village', group: stationKey, cell: (r) => <span className="font-semibold">{r.village}</span> },
   { key: 'date', header: 'Date', group: dateKey, cell: (r) => <span className="tnum whitespace-nowrap">{fmtDateLong(r.date)}</span> },
-  {
-    key: 'kind',
-    header: 'Milk',
-    cell: (r) => (
-      <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold', r.milk === 'cow' ? 'bg-cow/15 text-cow' : r.milk === 'buffalo' ? 'bg-brand/10 text-brand' : 'bg-mix/15 text-mix')}>
-        {MILK_LABEL[r.milk]}
-      </span>
-    ),
-  },
   {
     key: 'shift',
     header: 'Shift',
@@ -250,16 +240,35 @@ const VlccCollectionReport: React.FC = () => {
       title: 'Vlcc collection report',
       subtitle: `${applied.plant === 'all' ? 'All' : centres.find((c) => c.mccId === applied.plant)?.plantName ?? ''}  |  ${allVlc ? 'All' : centres.find((c) => c.id === applied.vlcId)?.label ?? ''}  |  ${applied.shift === 'both' ? 'Morning & Evening' : applied.shift}  |  ${applied.milkType === 'both' ? 'Cow & Buffalo' : applied.milkType}  |  ${fmtDate(applied.fromDate)} to ${fmtDate(applied.toDate)}`,
       columns: tbl.pick([
-        { header: 'Station Id' }, { header: 'Village' }, { header: 'Date' }, { header: 'Milk' }, { header: 'Shift' }, { header: 'Total Liter', type: 'dec2' },
+        { header: 'Station Id' }, { header: 'Village' }, { header: 'Date' }, { header: 'Shift' }, { header: 'Total Liter', type: 'dec2' },
         { header: 'Avg Fat', type: 'dec2' }, { header: 'Avg SNF', type: 'dec2' }, { header: 'Avg Rate', type: 'dec2' }, { header: 'Total Amount', type: 'dec2' },
       ] as ExportTable['columns']),
-      rows: rows.map((r) => tbl.pick<string | number>([r.stationCode, r.village, fmtDateLong(r.date), MILK_LABEL[r.milk], r.shift, r.totalLiter, r.avgFat, r.avgSnf, r.avgRate, r.totalAmount])),
-      totals: tbl.pickTotals(['Total', `${rows.length} rows`, '', '', '', 0, 0, 0, 0, 0]),
+      rows: rows.map((r) => tbl.pick<string | number>([r.stationCode, r.village, fmtDateLong(r.date), r.shift, r.totalLiter, r.avgFat, r.avgSnf, r.avgRate, r.totalAmount])),
+      totals: tbl.pickTotals(['Total', `${rows.length} rows`, '', '', 0, 0, 0, 0, 0]),
       merge,
     });
   };
 
-  const actions: ExportAction[] = reportActions({ build: buildTable, count: rows.length, unit: 'rows', toast: toast.show, without: ['print'] });
+  // Excel Export = the old SmartX sheet: header on row 1, one plain line per row (Station Id / Village repeated), no title, no merge, no Total row
+  const r1 = (n: number): number => Math.round(n * 10) / 10;
+  const r2 = (n: number): number => Math.round(n * 100) / 100;
+  const versionExcel = (): ExportTable => {
+    const single = applied.vlcId && applied.vlcId !== 'all' ? codeOf.get(applied.vlcId) || applied.vlcId : '';
+    return {
+      filename: single || 'vlcccollectionreport',
+      exactFileName: true,
+      noTotals: true,
+      sheetName: 'VLCC Collection',
+      title: 'VLCC Collection',
+      columns: [
+        { header: 'Station Id' }, { header: 'Village' }, { header: 'Date' }, { header: 'Shift' },
+        { header: 'Total Liter', type: 'general' }, { header: 'Avg Fat', type: 'general' }, { header: 'Avg SNF', type: 'general' }, { header: 'Avg Rate', type: 'general' }, { header: 'Total Amount', type: 'general' },
+      ] as ExportTable['columns'],
+      rows: rows.map((r) => [r.stationCode, r.village, fmtDateLong(r.date), r.shift, r2(r.totalLiter), r1(r.avgFat), r1(r.avgSnf), r1(r.avgRate), r2(r.totalAmount)]),
+    };
+  };
+
+  const actions: ExportAction[] = reportActions({ build: buildTable, versionExcel, count: rows.length, unit: 'rows', toast: toast.show, without: ['print'] });
 
   return (
     <div className="space-y-4 sm:space-y-5">

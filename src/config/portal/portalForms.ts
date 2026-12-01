@@ -140,7 +140,7 @@ export const NAV_MODULES: NavModule[] = [
         "Vlcc Collection",
         "/base/vlcc-collection",
         "vlcc-collection",
-        "/reports/vlcc",
+        "/reports/vlcc-collection",
       ),
       form(
         "Vlcc Collection Report",

@@ -34,6 +34,10 @@ export interface ExportTable {
   /** true = no Total row in the Excel (only the Athare Farmer Collection sheet, which is plain data). Every other Excel gets a Total row. */
   noTotals?: boolean;
   title: string;
+  /** true = the CSV keeps dates exactly as given ("01 Nov 2026") instead of the short 01-Nov-26 form */
+  keepDates?: boolean;
+  /** sheet name of the plain (STIPL old style) Excel; default "Sheet1" */
+  sheetName?: string;
   subtitle?: string;
   columns: ExportColumn[];
   rows: Array<Array<string | number>>;
@@ -230,7 +234,7 @@ function csvDate(v: string): string | null {
 export function exportCSV(t: ExportTable): void {
   // a real CSV (see lib/csv.ts): Excel opens it without the "file format and extension don't match" warning
   const tot = totalsOf(t);
-  const plain = (r: Array<string | number>) => r.map((v) => (typeof v === 'number' ? v : csvDate(v) ?? v));
+  const plain = (r: Array<string | number>) => r.map((v) => (typeof v === 'number' || t.keepDates ? v : csvDate(v) ?? v));
   const rows = [...t.rows, ...(tot && t.rows.length > 0 ? [tot] : [])].map(plain);
   save(new Blob([toCsv(t.columns.map((c) => c.header), rows)], { type: 'text/csv;charset=utf-8' }), `${t.filename}.csv`);
 }
@@ -454,7 +458,7 @@ export function exportPlainExcel(t: ExportTable): Promise<void> {
       });
     }
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.utils.book_append_sheet(wb, ws, t.sheetName ?? 'Sheet1');
     XLSX.writeFile(wb, t.exactFileName ? exactExcelFileName(t.filename) : excelFileName(t.filename), { compression: true });
   });
 }
