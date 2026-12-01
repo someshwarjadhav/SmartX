@@ -59,21 +59,15 @@ const DpuSyncAsync: React.FC = () => {
       sent = rows.filter((r) => r.synced).map((r) => r.id);
       try {
         await updateSyncMembers(applied, sent);
-      } catch (e) {
+      } catch {
+       
         updateFailed = true;
-        toast(
-          e instanceof ApiError
-            ? e.message
-            : "The Sync/Async status could not be saved.",
-          "warn",
-        );
       }
     }
 
     try {
       let list = await getSyncMembers(vlc);
-      // Keep the ticks exactly as the user set them on screen for this centre
-      // (saved or not): the list reply is not used to overwrite them.
+      
       if (sent && applied === vlc) {
         const keep = new Set(sent);
         list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
@@ -99,7 +93,6 @@ const DpuSyncAsync: React.FC = () => {
     }
   };
 
-  // ticking only changes the screen; the server is called when Submit is pressed
   const tick = (ids: string[], on: boolean) => {
     setRows((prev) =>
       prev.map((r) => (ids.includes(r.id) ? { ...r, synced: on } : r)),
