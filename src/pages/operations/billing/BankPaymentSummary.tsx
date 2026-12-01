@@ -56,7 +56,7 @@ const TD = "whitespace-nowrap border-b border-line/70 px-3 py-2.5 tnum";
 const BankPaymentSummary: React.FC = () => {
   const toast = useToast();
   const today = todayISO();
-  const centres = useCentreOptions();
+  const centres = useCentreOptions(true);
   // Plant/MCC Name: the VLC list shows only the centres of the picked plant ("All" = every centre).
   // `centres` stays the full list, so names in an already shown result keep their labels.
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();

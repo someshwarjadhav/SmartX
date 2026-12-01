@@ -507,10 +507,10 @@ const FarmerImport: React.FC<ImportProps> = ({ onImport, validCentreIds }) => {
     if (!file) return;
     setBusy(true);
     try {
-      const { records, invalid } = await parseFarmerSheet(file, validCentreIds);
+      const { records, invalid, reasons } = await parseFarmerSheet(file, validCentreIds);
       if (records.length === 0) {
         setError(
-          "No valid farmer rows found. Download the sample file and follow its columns.",
+          `No valid farmer rows found. ${reasons.join(" | ")} Download the sample file and follow its columns.`.replace(/\s+/g, " "),
         );
         return;
       }

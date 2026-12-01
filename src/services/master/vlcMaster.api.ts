@@ -318,7 +318,7 @@ export async function getVillageDetails(
 ): Promise<VlcRecord[]> {
   let primary: VlcRecord[] = [];
   let firstError: unknown = null;
-  for (const r of [routeid, ` ${routeid}`]) {
+  for (const r of routeid.trim() ? [routeid, ` ${routeid}`] : []) {
     try {
       primary = await listForm(mccid, r, routeid);
       if (primary.length) break;
@@ -334,8 +334,9 @@ export async function getVillageDetails(
 
   // The route-wise list can leave out centres that the old portal shows. Ask for the whole MCC
   // too ("0" / blank = all routes) and add what is missing for this route.
+  // only "0" (= all routes). A blank routeid= gives 400 Bad Request on this API.
   const all = await Promise.all(
-    ["0", ""].map((r) => listForm(mccid, r, "").catch(() => [] as VlcRecord[])),
+    ["0"].map((r) => listForm(mccid, r, "").catch(() => [] as VlcRecord[])),
   );
   const have = new Set(primary.map((x) => x.villageId));
   const extra: VlcRecord[] = [];
