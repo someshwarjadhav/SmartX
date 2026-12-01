@@ -147,43 +147,33 @@ const UploadCard: React.FC<{
       setFile(parsed);
       setFileName(f.name);
       setChart(emptyGrid());
-    } catch (e) {
+    } catch {
       setFile(null);
       setFileName("");
       setChart(emptyGrid());
       if (fileRef.current) fileRef.current.value = "";
-      toast(msg(e, "This file could not be read."), "warn");
     }
   };
 
-  const needFile = () => {
-    if (!file) toast("Choose the rate Excel file first", "warn");
-    return !!file;
-  };
-
   const show = () => {
-    if (needFile() && file) setChart(file.grid);
+    if (file) setChart(file.grid);
     else setChart(emptyGrid());
   };
 
   const download = () => {
-    if (!chart.rows.length)
-      return toast("There is no rate chart to download", "warn");
+    if (!chart.rows.length) return;
     void downloadGrid(chart, `RateChart_${date}`);
   };
 
   const exportFile = () => {
-    if (!chart.rows.length)
-      return toast("There is no rate chart to export", "warn");
+    if (!chart.rows.length) return;
     exportRateFileCsv(chart, `RateFile_${date}`);
   };
 
   const saveAll = async () => {
-    if (!needFile() || !file || saving) return;
+    if (!file || saving) return;
     const types = MILK_TYPES.filter((m) => milk[m.code]).map((m) => m.code);
-    if (!picked.size) return toast("Select at least one VLC", "warn");
-    if (!types.length) return toast("Select Cow, Buffalo or Mix", "warn");
-    if (!date) return toast("Choose the rate effective date", "warn");
+    if (!picked.size || !types.length || !date) return;
 
     setSaving(true);
     let done = 0;
@@ -191,31 +181,29 @@ const UploadCard: React.FC<{
     const savedCentres = new Set<string>();
     let reason = "";
 
-    let stop = false;
-    for (const id of picked) {
-      if (stop) break;
-      for (const type of types) {
-        try {
-          await saveRateExcel({
-            stationid: id,
-            json: file.json,
-            milktype: type,
-            shift: shiftWise ? SHIFT_CODE[shiftPick] : SHIFT_DEFAULT,
-            effectivedate: date,
-            ...(Number(currentRate) > 0 ? { currentrate: currentRate } : {}),
-          });
-          done++;
-          savedCentres.add(id);
-        } catch (e) {
-          failed.push(`${id}/${type}`);
-          reason = msg(e, "The rate chart could not be saved.");
-          if (!done && /request layouts/.test(reason)) {
-            stop = true;
-            break;
-          }
-        }
+    // one encrypted call per milk type, with all selected centres together
+    const ids = [...picked].join(",");
+    const jobs = types.map((type) => ({ id: ids, type }));
+
+    const runJob = async ({ id, type }: { id: string; type: string }) => {
+      try {
+        await saveRateExcel({
+          stationid: id,
+          json: file.json,
+          milktype: type,
+          shift: shiftWise ? SHIFT_CODE[shiftPick] : SHIFT_DEFAULT,
+          effectivedate: date,
+          ...(Number(currentRate) > 0 ? { currentrate: currentRate } : {}),
+        });
+        done++;
+        id.split(",").forEach((c) => savedCentres.add(c));
+      } catch (e) {
+        failed.push(`${id}/${type}`);
+        reason = msg(e, "The rate chart could not be saved.");
       }
-    }
+    };
+    await Promise.all(jobs.map(runJob));
+
     setSaving(false);
     if (savedCentres.size) onSaved([...savedCentres]);
     if (!failed.length) {
@@ -280,52 +268,52 @@ const UploadCard: React.FC<{
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
           <div className="min-w-0 space-y-4">
-          <PlantSelectField
-            value={plant}
-            onChange={changePlant}
-            options={plantOptions}
-          />
-          <div className="max-h-64 min-w-0 overflow-y-auto rounded-xl border border-line bg-panel [scrollbar-color:rgb(var(--mute))_transparent] [scrollbar-width:thin]">
-            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-soft px-3 py-2">
-              <input
-                type="checkbox"
-                aria-label="Select all VLC"
-                className="h-4 w-4 accent-brand"
-                checked={allShown}
-                onChange={(e) => toggleAll(e.target.checked)}
-              />
-              <span className="text-sm font-bold">Select VLC</span>
-              <div className="min-w-0 flex-1">
-                <Input
-                  icon={<Search size={14} />}
-                  className="h-8 text-xs"
-                  placeholder="Search…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+            <PlantSelectField
+              value={plant}
+              onChange={changePlant}
+              options={plantOptions}
+            />
+            <div className="max-h-64 min-w-0 overflow-y-auto rounded-xl border border-line bg-panel [scrollbar-color:rgb(var(--mute))_transparent] [scrollbar-width:thin]">
+              <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-soft px-3 py-2">
+                <input
+                  type="checkbox"
+                  aria-label="Select all VLC"
+                  className="h-4 w-4 accent-brand"
+                  checked={allShown}
+                  onChange={(e) => toggleAll(e.target.checked)}
                 />
+                <span className="text-sm font-bold">Select VLC</span>
+                <div className="min-w-0 flex-1">
+                  <Input
+                    icon={<Search size={14} />}
+                    className="h-8 text-xs"
+                    placeholder="Search…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
               </div>
+              <ul>
+                {shown.map((c) => (
+                  <li key={c.id}>
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-soft/60">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-brand"
+                        checked={picked.has(c.id)}
+                        onChange={(e) => toggleOne(c.id, e.target.checked)}
+                      />
+                      {c.label}
+                    </label>
+                  </li>
+                ))}
+                {!shown.length && (
+                  <li className="px-3 py-4 text-center text-xs text-mute">
+                    No centre found
+                  </li>
+                )}
+              </ul>
             </div>
-            <ul>
-              {shown.map((c) => (
-                <li key={c.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-soft/60">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-brand"
-                      checked={picked.has(c.id)}
-                      onChange={(e) => toggleOne(c.id, e.target.checked)}
-                    />
-                    {c.label}
-                  </label>
-                </li>
-              ))}
-              {!shown.length && (
-                <li className="px-3 py-4 text-center text-xs text-mute">
-                  No centre found
-                </li>
-              )}
-            </ul>
-          </div>
           </div>
 
           <div className="min-w-0 space-y-5">
@@ -541,7 +529,7 @@ const ShowRatesCard: React.FC<{
   };
 
   const show = useCallback(async () => {
-    if (!chosen) return toast("Choose a milk type and a rate date", "warn");
+    if (!chosen) return;
     setShowing(true);
     setGridNote(null);
     try {
@@ -560,18 +548,11 @@ const ShowRatesCard: React.FC<{
     } finally {
       setShowing(false);
     }
-  }, [chosen, source, toast]);
-
-  const needChosen = (): boolean => {
-    if (!chosen) toast("Choose a milk type and a rate date", "warn");
-    return !!chosen;
-  };
+  }, [chosen, source]);
 
   const askUpdate = () => {
-    if (!needChosen()) return;
-    if (!target) return toast("Choose the target center", "warn");
-    const rangeError = validateDateRange(from, to);
-    if (rangeError) return toast(rangeError, "warn");
+    if (!chosen || !target) return;
+    if (validateDateRange(from, to)) return;
     setAction("update");
   };
 
@@ -631,7 +612,7 @@ const ShowRatesCard: React.FC<{
   };
 
   const download = () => {
-    if (!grid.rows.length) return toast("Press Show first", "warn");
+    if (!grid.rows.length) return;
     void downloadGrid(
       grid,
       `Rate_${source}_${chosen?.milkType ?? ""}_${chosen ? toIsoDate(chosen.date) : ""}`,
