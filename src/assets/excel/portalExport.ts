@@ -30,7 +30,7 @@ function download(name: string, mime: string, content: string) {
 }
 
 export function exportCSV<T>(name: string, cols: ExportCol<T>[], rows: T[]) {
-  // a real CSV (see lib/csv.ts): Excel opens it without the "file format and extension don't match" warning
+
   download(`${name}.csv`, 'text/csv;charset=utf-8', toCsv(cols.map((c) => c.header), rows.map((r) => cols.map((c) => cellValue(c.value(r))))));
 }
 
@@ -42,21 +42,14 @@ const cellValue = (v: string | number): string | number => {
 };
 
 
-/**
- * Total row for a plain list: columns are picked by their heading.
- *   Sum               Qty / Liter / Kg / Amount / Incentive / Deduction / Payable ... (any other money or quantity column)
- *   Weighted average  Fat / Snf / Clr / Water (weighted by the Liter / Qty column)
- *   Amount / Qty      Rate
- *   No total          ids, codes, mobile, account no, IFSC, dates, shift ... and any column that is not all numbers
- * Returns undefined when nothing can be totalled (then no Total row is written).
- */
+
 const SKIP_TOTAL = /\b(id|code|sr|sno|s\.no|no|number|mobile|phone|contact|account|acc|ifsc|pin|aadhaar|aadhar|rank|priority|year|month|days?|date|time|shift|sample|branch|reg|temp|temperature|reading|ph|density)\b/i;
 const AVG_TOTAL = /^(avg\.?\s*|average\s*)?(fat|snf|clr|water|degree)\b/i;
 const RATE_TOTAL = /\b(rate|price)\b/i;
 const QTY_HEAD = /^(total\s*)?(qty|quantity|liters?|litres?|ltr)\b/i;
 const AMOUNT_HEAD = /^(total\s*)?amount$/i;
 
-function autoTotals(head: string[], body: Array<Array<string | number>>): Array<string | number> | undefined {
+function autoTotals(head: string[], body: Array<Array<string | number>>, avgMode: 'simple' | 'weighted' = 'weighted'): Array<string | number> | undefined {
   if (body.length === 0) return undefined;
   const numeric = head.map((_, i) => body.every((r) => r[i] === '' || r[i] === undefined || typeof r[i] === 'number') && body.some((r) => typeof r[i] === 'number'));
   const col = (i: number): number[] => body.map((r) => Number(r[i]) || 0);
@@ -68,6 +61,11 @@ function autoTotals(head: string[], body: Array<Array<string | number>>): Array<
   const out: Array<string | number> = head.map((h, i) => {
     const t = h.trim();
     if (!numeric[i] || SKIP_TOTAL.test(t)) return '';
+    if (avgMode === 'simple' && (AVG_TOTAL.test(t) || RATE_TOTAL.test(t))) {
+      // plain average of the column (same as the old portal)
+      any = true;
+      return round(sum(i) / body.length);
+    }
     if (AVG_TOTAL.test(t)) {
       const w = qty >= 0 ? sum(qty) : 0;
       if (qty < 0 || i === qty) return '';
@@ -94,6 +92,8 @@ function autoTotals(head: string[], body: Array<Array<string | number>>): Array<
 export interface ExcelOptions {
   /** false = no Total row (lists where a total makes no sense, e.g. calibration readings) */
   total?: boolean;
+  /** how Avg Fat / Snf / Rate in the Total row are calculated: 'weighted' (default, by Qty) or 'simple' (plain average) */
+  avgMode?: 'simple' | 'weighted';
 }
 
 export function exportExcel<T>(name: string, cols: ExportCol<T>[], rows: T[], options: ExcelOptions = {}): Promise<void> {
@@ -102,7 +102,7 @@ export function exportExcel<T>(name: string, cols: ExportCol<T>[], rows: T[], op
   const head = cols.map((c) => c.header);
   const body = rows.map((r) => cols.map((c) => cellValue(c.value(r))));
   // header row + data rows + one bold Total row (no title / generated / footer lines)
-  const totals = options.total === false ? undefined : autoTotals(head, body);
+  const totals = options.total === false ? undefined : autoTotals(head, body, options.avgMode);
   const aoa: Array<Array<string | number>> = [head, ...body, ...(totals ? [totals] : [])];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   if (totals) {

@@ -285,7 +285,7 @@ const IntakeHero: React.FC<{
               title="View VLCC collection status"
               className="cursor-pointer rounded-lg text-left underline decoration-white/35 decoration-dotted decoration-2 underline-offset-[10px] transition hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
             >
-              {nf(today.litres)}
+              {nf(today.litres, 2)}
               <span className="ml-1.5 text-xl font-semibold text-white/60">
                 L
               </span>
@@ -399,7 +399,7 @@ const KpiMosaic: React.FC<KpiProps> = ({ summary, centres, period }) => {
       id: "litres",
       label: "Milk received",
       icon: Milk,
-      value: nf(summary.litres.value),
+      value: nf(summary.litres.value, 2),
       unit: "L",
       delta: summary.litres.delta,
       spark: summary.litres.spark,
@@ -697,7 +697,7 @@ const MilkMix: React.FC<{ mix: Record<MilkKind, number>; period: string }> = ({
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <p className="tnum font-display text-xl font-bold leading-none">
-              {nf(total)}
+              {nf(total, 2)}
             </p>
             <p className="mt-1 text-xs text-mute">litres</p>
           </div>
@@ -974,10 +974,10 @@ const LiveFeed: React.FC<{ rows: CollectionEntry[]; loading: boolean }> = ({
               </div>
               <div className="text-right">
                 <p className="tnum text-[15px] font-semibold">
-                  {nf(r.litres, 1)} L
+                  {nf(r.litres, 2)} L
                 </p>
                 <p className="tnum mt-0.5 text-xs text-mute">
-                  Fat {nf(r.fat, 1)} · SNF {nf(r.snf, 1)}
+                  Fat {nf(r.fat, 2)} · SNF {nf(r.snf, 2)}
                 </p>
               </div>
             </li>
@@ -1062,7 +1062,7 @@ const CentreTable: React.FC<{ rows: CentreRow[]; period: string }> = ({
                         />
                       </div>
                       <span className="tnum w-20 text-right font-semibold">
-                        {nf(r.litres)}
+                        {nf(r.litres, 2)}
                       </span>
                     </div>
                     <p className="tnum mt-0.5 text-right text-[11px] text-mute">
@@ -1070,8 +1070,8 @@ const CentreTable: React.FC<{ rows: CentreRow[]; period: string }> = ({
                     </p>
                   </td>
                   <td className="tnum px-2 py-3 text-right">{nf(r.farmers)}</td>
-                  <td className="tnum px-2 py-3 text-right">{nf(r.fat, 1)}</td>
-                  <td className="tnum px-2 py-3 text-right">{nf(r.snf, 1)}</td>
+                  <td className="tnum px-2 py-3 text-right">{nf(r.fat, 2)}</td>
+                  <td className="tnum px-2 py-3 text-right">{nf(r.snf, 2)}</td>
                   <td className="px-4 py-3 text-right sm:px-5">
                     <Badge tone={s.tone} dot>
                       {s.label}
@@ -1140,7 +1140,7 @@ const TopSuppliers: React.FC<{ rows: SupplierRow[]; period: string }> = ({
                     {r.name}
                   </p>
                   <p className="tnum shrink-0 text-[15px] font-semibold">
-                    {nf(r.litres)} L
+                    {nf(r.litres, 2)} L
                   </p>
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-3 text-xs text-mute">
