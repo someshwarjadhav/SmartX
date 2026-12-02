@@ -137,6 +137,22 @@ export const getSavedLoginRecord = (): unknown =>
   vaultLoad<StoredLogin>(LOGIN_KEY)?.record ?? null;
 export const isSessionDataLoaded = () => loaded;
 
+/** every village id (SessionID) of the login record, before any filtering by getCenter */
+export function getLoginVlccIds(): string[] {
+  const record = getSavedLoginRecord();
+  if (!record) return [];
+  try {
+    return (
+      mapLoginResponse(
+        record,
+        vaultLoad<StoredLogin>(LOGIN_KEY)?.username || "",
+      ).vlccIds ?? []
+    );
+  } catch {
+    return [];
+  }
+}
+
 async function loadMasterVillages(profile: LoginProfile): Promise<VlcRecord[]> {
   const mccid = (profile.mccId ?? "").trim();
   const plantid = (profile.plantId ?? "").trim();
@@ -154,6 +170,7 @@ async function loadMasterVillages(profile: LoginProfile): Promise<VlcRecord[]> {
         routeId: r.routeId,
         startId: slots?.startId,
         endId: slots?.endId,
+        ids: profile.vlccIds,
       }).catch(() => [] as VlcRecord[]);
       return [...listed, ...unlisted];
     }),
