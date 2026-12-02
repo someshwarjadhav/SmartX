@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider, bootTheme } from './context/ThemeContext';
+import ServerGate from './components/system/ServerGate';
 import './styles/index.css';
 
 bootTheme();
@@ -15,11 +16,14 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <DataProvider>
-            <HashRouter>
-              <App />
-            </HashRouter>
-          </DataProvider>
+          {/* server down -> Maintenance page comes before the login page */}
+          <ServerGate>
+            <DataProvider>
+              <HashRouter>
+                <App />
+              </HashRouter>
+            </DataProvider>
+          </ServerGate>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
