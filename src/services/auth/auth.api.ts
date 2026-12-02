@@ -10,6 +10,7 @@ import { DPU_HOST } from "../http/dpuEndpoints";
 //   staticLoginActive,
 // } from "../../config/portal/staticLogin";
 import { ApiError } from "../http/errors";
+import { reportServerDown } from "../health";
 
 export interface LoginProfile {
   name: string;
@@ -335,11 +336,15 @@ async function postJson(
       signal: controller.signal,
     });
 
+    // gateway errors = the server behind the site is down -> Maintenance page
+    if (res.status === 502 || res.status === 503 || res.status === 504) reportServerDown();
+
     const text = await res.text();
     const isHtml = (res.headers.get("content-type") ?? "").includes(
       "text/html",
     );
     if (isHtml) {
+      reportServerDown();
       throw new ApiError(
         "The sign-in service is not reachable right now. Please try again later.",
       );
@@ -358,6 +363,8 @@ async function postJson(
       throw new ApiError(
         "The server took too long to respond. Please try again.",
       );
+    // server not reachable at all (the person's own offline state is ignored inside reportServerDown)
+    reportServerDown();
     throw new ApiError(
       "Cannot reach the server. Check your internet connection and try again.",
     );

@@ -243,7 +243,7 @@ const VlccCollectionReport: React.FC = () => {
     });
   };
 
-  // Excel Export = the old SmartX sheet: header on row 1, one plain line per row (Station Id / Village repeated), no title, no merge, no Total row
+  // Excel Export = the old SmartX sheet: header on row 1, one plain line per row (Station Id / Village repeated), no title, no merge, and a Total row at the bottom
   const r1 = (n: number): number => Math.round(n * 10) / 10;
   const r2 = (n: number): number => Math.round(n * 100) / 100;
   const versionExcel = (): ExportTable => {
@@ -251,7 +251,6 @@ const VlccCollectionReport: React.FC = () => {
     return {
       filename: single || 'vlcccollectionreport',
       exactFileName: true,
-      noTotals: true,
       sheetName: 'VLCC Collection',
       title: 'VLCC Collection',
       columns: [
@@ -259,6 +258,8 @@ const VlccCollectionReport: React.FC = () => {
         { header: 'Total Liter', type: 'general' }, { header: 'Avg Fat', type: 'general' }, { header: 'Avg SNF', type: 'general' }, { header: 'Avg Rate', type: 'general' }, { header: 'Total Amount', type: 'general' },
       ] as ExportTable['columns'],
       rows: rows.map((r) => [r.stationCode, r.village, fmtDateLong(r.date), r.shift, r2(r.totalLiter), r1(r.avgFat), r1(r.avgSnf), r1(r.avgRate), r2(r.totalAmount)]),
+      // Total row at the bottom: Total Liter / Total Amount = sum, Avg Fat / Avg SNF = weighted by litres, Avg Rate = amount / litres
+      totals: ['Total', '', '', '', 0, 0, 0, 0, 0],
     };
   };
 
