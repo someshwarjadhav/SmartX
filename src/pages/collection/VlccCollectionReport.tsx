@@ -22,9 +22,7 @@ import { Panel } from '../../components/ui/Panel';
 import { Segmented } from '../../components/ui/Segmented';
 import { StatCard } from '../../components/ui/StatCard';
 import { TableToolbar } from '../../components/ui/TableToolbar';
-import { Toast } from '../../components/ui/Toast';
 import { usePagination } from '../../hooks/usePagination';
-import { useToast } from '../../hooks/useToast';
 import { cn } from '../../lib/cn';
 import { fmtDate, fmtDateLong, nf, toISO } from '../../lib/format';
 import { validateDateRange, validatePastLimit } from '../../lib/dateRange';
@@ -48,7 +46,7 @@ interface Filters {
   toDate: string;
 }
 
-/** One table row = one VLC, one date, one milk type, one shift. */
+/** One table row = one VLC, one date, one shift (all milk types combined). */
 interface VlccRow {
   id: string;
   stationId: string;
@@ -57,7 +55,7 @@ interface VlccRow {
   village: string;
   date: string;
   shift: Shift;
-  /** Cow / Buffalo / Mix - every milk type is its own row, so the two are never added together */
+  /** Cow + Buffalo of the same shift are combined into this one row (like the old SmartX report) */
   milk: MilkKind;
   totalLiter: number;
   avgFat: number;
@@ -144,7 +142,6 @@ const defaults = (): Filters => {
 };
 
 /** STIPL layout: Station Id + Village are ONE merged cell for the whole centre, Date is merged over its shifts. */
-const MILK_RANK: Record<MilkKind, number> = { cow: 0, buffalo: 1, mix: 2 };
 const stationKey = (r: VlccRow): string => r.stationId;
 const dateKey = (r: VlccRow): string => `${r.stationId}|${r.date}`;
 
@@ -176,7 +173,6 @@ const VlccCollectionReport: React.FC = () => {
   const [applied, setApplied] = useState<Filters>(defaults);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const toast = useToast();
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
   const allVlc = applied.vlcId === 'all';
   const askIds = useMemo(() => centreIdsFor(centres, applied.plant, applied.vlcId), [centres, applied.plant, applied.vlcId]);
@@ -187,8 +183,8 @@ const VlccCollectionReport: React.FC = () => {
   const codeOf = useMemo(() => new Map(centres.map((c) => [c.id, c.code?.trim() || ''])), [centres]);
   const rows = useMemo(() => {
     const groups = new Map<string, typeof live.rows>();
-    for (const r of live.rows) { const key = `${r.vlccid}|${r.date}|${r.milk}|${r.shift}`; groups.set(key, [...(groups.get(key) ?? []), r]); }
-    return [...groups].map(([id, list]) => { const first = list[0]; const litres = list.reduce((a, r) => a + r.liter, 0); const amount = list.reduce((a, r) => a + r.amount, 0); return { id, stationId: first?.vlccid ?? '', stationCode: codeOf.get(first?.vlccid ?? '') || first?.vlccid || '', village: first?.village ?? '', date: first?.date ?? '', shift: first?.shift ?? 'Morning', milk: first?.milk ?? 'mix', totalLiter: litres, avgFat: litres ? list.reduce((a, r) => a + r.fat*r.liter, 0)/litres : 0, avgSnf: litres ? list.reduce((a, r) => a + r.snf*r.liter, 0)/litres : 0, avgRate: litres ? amount/litres : 0, totalAmount: amount }; }).sort((a,b)=>a.stationId.localeCompare(b.stationId)||a.date.localeCompare(b.date)||(MILK_RANK[a.milk]-MILK_RANK[b.milk])||(a.shift === b.shift ? 0 : a.shift === 'Morning' ? -1 : 1));
+    for (const r of live.rows) { const key = `${r.vlccid}|${r.date}|${r.shift}`; groups.set(key, [...(groups.get(key) ?? []), r]); }
+    return [...groups].map(([id, list]) => { const first = list[0]; const litres = list.reduce((a, r) => a + r.liter, 0); const amount = list.reduce((a, r) => a + r.amount, 0); return { id, stationId: first?.vlccid ?? '', stationCode: codeOf.get(first?.vlccid ?? '') || first?.vlccid || '', village: first?.village ?? '', date: first?.date ?? '', shift: first?.shift ?? 'Morning', milk: new Set(list.map((r) => r.milk)).size === 1 ? (first?.milk ?? 'mix') : 'mix', totalLiter: litres, avgFat: litres ? list.reduce((a, r) => a + r.fat*r.liter, 0)/litres : 0, avgSnf: litres ? list.reduce((a, r) => a + r.snf*r.liter, 0)/litres : 0, avgRate: litres ? amount/litres : 0, totalAmount: amount }; }).sort((a,b)=>a.stationId.localeCompare(b.stationId)||a.date.localeCompare(b.date)||(a.shift === b.shift ? 0 : a.shift === 'Morning' ? -1 : 1));
   }, [live.rows, codeOf]);
   const pager = usePagination(rows);
 
@@ -207,12 +203,10 @@ const VlccCollectionReport: React.FC = () => {
     const rangeError = validateDateRange(draft.fromDate, draft.toDate) ?? validatePastLimit(draft.fromDate);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, 'warn');
       return;
     }
     if (!scope.centre) {
       setError(MSG.noCentreInPlant);
-      toast.show(MSG.noCentreInPlant, 'warn');
       return;
     }
     setError(undefined);
@@ -268,7 +262,7 @@ const VlccCollectionReport: React.FC = () => {
     };
   };
 
-  const actions: ExportAction[] = reportActions({ build: buildTable, versionExcel, count: rows.length, unit: 'rows', toast: toast.show, without: ['print'] });
+  const actions: ExportAction[] = reportActions({ build: buildTable, versionExcel, count: rows.length, unit: 'rows', toast: () => undefined, without: ['print'] });
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -325,7 +319,6 @@ const VlccCollectionReport: React.FC = () => {
       </Panel>
       </div>
 
-      <Toast message={toast.message} onClose={toast.close} />
     </div>
   );
 };
