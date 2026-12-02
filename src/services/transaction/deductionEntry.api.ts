@@ -52,6 +52,12 @@ export interface RowCalc {
   error: string | null;
 }
 
+/**
+ * `allowOverRemaining` is the "Is 0" tick on the screen: both the remaining-amount check and the bill-amount check are skipped,
+ * so a deduction can be taken even when Rem Ded Amount is 0 or when it is more than the bill amount. Payable is reduced by the
+ * typed amount (it can go minus). Like the old SmartX, Rem Ded Amount is then 0 on the screen and is sent as 0 in the save.
+ * Only the "cannot be negative" check always stays.
+ */
 export function calcRow(
   row: DeductionRow,
   deduction: number,
@@ -70,7 +76,7 @@ export function calcRow(
       remaining: money(row.original),
       error: `Deduction is more than the remaining amount (${two(row.original)}).`,
     };
-  if (d > money(row.billAmount))
+  if (!allowOverRemaining && d > money(row.billAmount))
     return {
       payable: money(row.billAmount),
       remaining: money(row.original),
@@ -78,7 +84,7 @@ export function calcRow(
     };
   return {
     payable: money(row.billAmount - d),
-    remaining: money(row.original - d),
+    remaining: allowOverRemaining ? 0 : money(row.original - d),
     error: null,
   };
 }
@@ -95,6 +101,7 @@ const WRAP_KEYS = [
   "rows",
   "list",
 ];
+
 
 function listOf(reply: unknown): Obj[] {
   let v = reply;
@@ -126,7 +133,7 @@ function listOf(reply: unknown): Obj[] {
     if (!isObj(v)) return [];
     const obj: Obj = v;
     const keys = Object.keys(obj).filter((k) => WRAP_KEYS.includes(norm(k)));
-
+    // a list / object wins over a text; a text is used only when it looks like JSON or encrypted data (not "Data fetched")
     const key =
       keys.find((k) => typeof obj[k] === "object" && obj[k] !== null) ??
       keys.find((k) => {
@@ -179,6 +186,11 @@ async function readWith(path: string, queries: string[]): Promise<unknown> {
   throw last;
 }
 
+/* ------------------------------------------------------------------ deduction types */
+
+// The old portal's Deduction Entry asks getbillhead with the fixed station 7010101 (see the rar), not with the VLC:
+// the bill heads (Advance, Cattle Feed ...) are kept per union / plant station, so the VLC id alone can answer "nothing".
+// Last resort only.
 const FALLBACK_HEAD_STATION = "7010101";
 
 function parseTypes(reply: unknown): DeductionType[] {
@@ -294,7 +306,7 @@ export async function getDeductions(q: ListQuery): Promise<DeductionRow[]> {
       original: money(remaining + deduction),
     });
   }
-
+  // old portal: farmers whose bill amount is 0 are not listed
   const shown = rows.filter((r) => r.billAmount > 0);
   return shown;
 }
@@ -322,9 +334,14 @@ export function saveLayouts(
         Farmerid: numeric ? toNum(row.farmerId) : row.farmerId,
         FarmerName: row.farmerName,
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
-        remainingamount: numeric ? calc.remaining : two(calc.remaining),
+        
+        remainingamount: numeric
+          ? calc.remaining
+          : s.allowOverRemaining
+            ? "0"
+            : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
-
+        
         iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });
@@ -386,7 +403,8 @@ export function saveLayouts(
 
 export async function saveDeductions(s: SaveInput): Promise<string> {
   const bad = s.rows.find(
-    ({ row, deduction }) => calcRow(row, deduction, s.allowOverRemaining).error,
+    ({ row, deduction }) =>
+      calcRow(row, deduction, s.allowOverRemaining).error,
   );
   if (bad)
     throw new ApiError(
