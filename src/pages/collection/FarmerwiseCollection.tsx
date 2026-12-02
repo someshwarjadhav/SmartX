@@ -216,8 +216,8 @@ const defaults = (): Filters => {
     plant,
     vlcId: "",
     farmerId: "",
-    milkType: "cow",
-    shift: "Morning",
+    milkType: "both",
+    shift: "both",
     fromDate: today,
     toDate: today,
   };

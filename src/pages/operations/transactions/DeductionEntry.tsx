@@ -36,7 +36,7 @@ const msg = (e: unknown, fallback: string) =>
 
 const th =
   "whitespace-nowrap border-b border-line bg-soft/70 px-4 py-3 text-left text-xs font-semibold text-mute first:rounded-tl-xl last:rounded-tr-xl";
-// One table, two looks: stacked farmer cards on smaller screens and a table once there is room for all columns.
+
 const td =
   "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] items-center gap-3 py-1.5 text-right text-sm before:min-w-0 before:break-words before:text-left before:text-xs before:font-semibold before:text-mute before:content-[attr(data-label)] xl:table-cell xl:whitespace-nowrap xl:border-b xl:border-line/70 xl:px-4 xl:py-3 xl:text-left xl:before:hidden";
 
@@ -52,6 +52,8 @@ const DeductionEntry: React.FC = () => {
   const [typesTick, setTypesTick] = useState(0);
   const [from, setFrom] = useState(todayISO());
   const [to, setTo] = useState(todayISO());
+
+  const [isZero, setIsZero] = useState(false);
 
   const [rows, setRows] = useState<DeductionRow[]>([]);
 
@@ -103,8 +105,7 @@ const DeductionEntry: React.FC = () => {
 
   const show = async () => {
     if (!vlcId || !typeCode || loading) return;
-    const rangeError = validateDateRange(from, to);
-    if (rangeError) return toast(rangeError, "warn");
+    if (validateDateRange(from, to)) return;
     clearRequestMemo();
     reset();
     setLoading(true);
@@ -130,14 +131,13 @@ const DeductionEntry: React.FC = () => {
     }
   };
 
-  // every row with what is typed for it and the numbers that follow from it
   const view = useMemo(
     () =>
       rows.map((row) => {
         const text = typed[row.farmerId] ?? two(row.deduction);
-        return { row, text, calc: calcRow(row, toNum(text)) };
+        return { row, text, calc: calcRow(row, toNum(text), isZero) };
       }),
-    [rows, typed],
+    [rows, typed, isZero],
   );
 
   const totals = useMemo(
@@ -157,10 +157,8 @@ const DeductionEntry: React.FC = () => {
   const commit = (id: string) => {
     const v = view.find((x) => x.row.farmerId === id);
     if (!v) return;
-    if (v.calc.error) {
-      toast(`Farmer ${id}: ${v.calc.error}`, "warn");
-      setText(id, two(0));
-    } else setText(id, two(toNum(v.text)));
+
+    if (!v.calc.error) setText(id, two(toNum(v.text)));
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>, id: string) => {
@@ -175,9 +173,7 @@ const DeductionEntry: React.FC = () => {
 
   const submit = async () => {
     if (saving || !loaded || view.length === 0) return;
-    const bad = view.find((v) => v.calc.error);
-    if (bad)
-      return toast(`Farmer ${bad.row.farmerId}: ${bad.calc.error}`, "warn");
+    if (view.some((v) => v.calc.error)) return;
     setSaving(true);
     try {
       const reply = await saveDeductions({
@@ -185,13 +181,14 @@ const DeductionEntry: React.FC = () => {
         reftype: typeCode,
         from,
         to,
+        allowOverRemaining: isZero,
         rows: view.map((v) => ({ row: v.row, deduction: toNum(v.text) })),
       });
       toast(reply || "Deduction saved");
       setSaving(false);
       await show(); // like the old portal: the list is loaded again after saving
     } catch (e) {
-      toast(msg(e, "The deduction could not be saved."), "warn");
+      setError(msg(e, "The deduction could not be saved."));
     } finally {
       setSaving(false);
     }
@@ -220,30 +217,43 @@ const DeductionEntry: React.FC = () => {
                 ))}
               </Select>
             </Field>
-            <Field
-              label="Deduction Type"
-              className="sm:col-span-1 lg:col-span-2"
-            >
-              <Select
-                value={typeCode}
-                disabled={typesLoading || types.length === 0}
-                onChange={(e) => {
-                  setTypeCode(e.target.value);
-                  reset();
-                }}
-              >
-                {types.length === 0 && (
-                  <option value="">
-                    {typesLoading ? "Loading…" : "No type found"}
-                  </option>
-                )}
-                {types.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <div className="min-w-0 sm:col-span-1 lg:col-span-2">
+              <Field label="Deduction Type">
+                <Select
+                  value={typeCode}
+                  disabled={typesLoading || types.length === 0}
+                  onChange={(e) => {
+                    setTypeCode(e.target.value);
+                    reset();
+                  }}
+                >
+                  {types.length === 0 && (
+                    <option value="">
+                      {typesLoading ? "Loading…" : "No type found"}
+                    </option>
+                  )}
+                  {types.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <label className="mt-2 flex w-fit max-w-full cursor-pointer select-none items-start gap-2 text-sm font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={isZero}
+                  onChange={(e) => setIsZero(e.target.checked)}
+                  className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-line accent-brand"
+                />
+                <span className="min-w-0 break-words">
+                  Is 0
+                  <span className="ml-1 text-xs font-normal text-mute">
+                    (allow deduction even when Rem Ded Amount is 0)
+                  </span>
+                </span>
+              </label>
+            </div>
 
             <Field label="From Date">
               <PastDateInput
@@ -279,7 +289,9 @@ const DeductionEntry: React.FC = () => {
                 className="h-11 w-full min-w-0 bg-ok px-3 text-white hover:bg-ok/90 sm:px-4"
                 icon={<Save size={16} />}
                 loading={saving}
-                disabled={!loaded || view.length === 0}
+                disabled={
+                  !loaded || view.length === 0 || view.some((v) => v.calc.error)
+                }
                 onClick={() => void submit()}
               >
                 Submit
