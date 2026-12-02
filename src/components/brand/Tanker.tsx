@@ -5,6 +5,9 @@ import { cn } from "../../lib/cn";
 interface Props {
   percent?: number;
   autoPlay?: boolean;
+  /** Play the login animation once (truck arrives, milk fills) and then stay
+   *  parked at `percent`. Use on the dashboard instead of `autoPlay`. */
+  arrive?: boolean;
   caption?: string;
   className?: string;
 }
@@ -48,6 +51,7 @@ const Wheel: React.FC<{ cx: number }> = ({ cx }) => (
 export const Tanker: React.FC<Props> = ({
   percent = 100,
   autoPlay = false,
+  arrive = false,
   caption = "of daily target",
   className,
 }) => {
@@ -58,6 +62,7 @@ export const Tanker: React.FC<Props> = ({
   const pctRef = useRef<SVGTextElement>(null);
   const noteRef = useRef<SVGTextElement>(null);
   const levelRef = useRef(0);
+  const mountRef = useRef<number | null>(null);
 
   const apply = useCallback(
     (
@@ -116,6 +121,34 @@ export const Tanker: React.FC<Props> = ({
     const from = levelRef.current;
     const to = clamp(percent, 0, 100);
     const t0 = performance.now();
+
+    if (arrive && !reduce) {
+      // Same motion as the login screen, but it plays only once: the truck
+      // drives in, milk fills up to `percent`, then everything stops.
+      if (mountRef.current === null) mountRef.current = t0;
+      const mount = mountRef.current;
+      const fillDur = Math.max(1200, FILL * (Math.abs(to - from) / 100 + 0.25));
+      const tick = (now: number) => {
+        const ak = clamp((now - mount) / ENTER, 0, 1);
+        const x = -OFFSCREEN * (1 - easeOutCubic(ak));
+        const arriving = ak < 1;
+        const fk = clamp((now - Math.max(t0, mount + ENTER)) / fillDur, 0, 1);
+        const lv = from + (to - from) * easeInOutSine(fk);
+        levelRef.current = lv;
+        const filling = !arriving && fk < 1 && to > from;
+        apply(
+          lv,
+          x,
+          arriving,
+          filling,
+          arriving ? "Arriving" : filling ? "Filling" : caption,
+        );
+        if (arriving || fk < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    }
+
     const dur = reduce ? 0 : 1500;
     const tick = (now: number) => {
       const k = dur === 0 ? 1 : Math.min(1, (now - t0) / dur);
@@ -126,7 +159,7 @@ export const Tanker: React.FC<Props> = ({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [autoPlay, percent, caption, apply]);
+  }, [autoPlay, arrive, percent, caption, apply]);
 
   return (
     <svg

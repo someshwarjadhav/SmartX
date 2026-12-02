@@ -204,6 +204,10 @@ const DashboardHeader: React.FC<HeaderProps> = ({
   );
 };
 
+/** Tanker capacity (litres) used to decide how full the dashboard tanker looks.
+ *  More milk received = fuller tanker. Change this to match your real tanker. */
+const TANKER_CAPACITY_L = 10000;
+
 const IntakeHero: React.FC<{
   today: {
     litres: number;
@@ -220,6 +224,11 @@ const IntakeHero: React.FC<{
 }> = ({ today, todayCentres = [], todayDate = "", loading }) => {
   const [statusOpen, setStatusOpen] = useState(false);
   const isToday = todayDate === todayISO();
+  const fillPercent = loading
+    ? 0
+    : today.litres > 0
+      ? Math.min(100, Math.max(4, (today.litres / TANKER_CAPACITY_L) * 100))
+      : 0;
   return (
     <section
       aria-label="Milk intake"
@@ -332,7 +341,7 @@ const IntakeHero: React.FC<{
         </div>
 
         <div className="mx-auto w-full max-w-[560px] pt-2">
-          <Tanker autoPlay />
+          <Tanker arrive percent={fillPercent} caption="In tank" />
         </div>
       </div>
       <VlccStatusModal
