@@ -36,6 +36,7 @@ import { loginApi } from "../../../services/auth/auth.api";
 import { AuthorizeModal } from "../../../components/operations/ui/AuthorizeModal";
 import {
   getLoginUsername,
+  getLoginVlccIds,
   refreshSessionCenters,
 } from "../../../services/bootstrap";
 import { SHOW_CUSTOMER_ID } from "../../../services/config";
@@ -50,13 +51,14 @@ import {
   getMaxVlcc,
   PASS_MAX,
   getMccRoute,
+  getMccVillages,
   getVillageById,
   findFreeVillageId,
   findUnlistedVillages,
-  getVillageDetails,
   isAlreadyExists,
   nextIdFromRows,
   putVillageStations,
+  rowSignature,
   updateVillage,
   VLC_TYPES,
   type VlcInput,
@@ -66,11 +68,11 @@ import {
 } from "../../../services/master/vlcMaster.api.ts";
 import { exportVlcMaster } from "../../../assets/excel/vlcMaster.excel.ts";
 
-// readable text for a failed call (raw database errors are never shown as they are)
+
 const msg = (e: unknown, fallback: string) => {
   const m = e instanceof ApiError ? e.message : "";
   if (!m) return fallback;
-  // raw database "truncated" errors are not shown on screen at all
+  
   if (/truncat/i.test(m)) return "";
   return m;
 };
@@ -78,9 +80,17 @@ const msg = (e: unknown, fallback: string) => {
 const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
 const randomPass = () => String(Math.floor(100000 + Math.random() * 900000));
 
-const Err: React.FC<{ text?: string }> = ({ text }) =>
+
+const Err: React.FC<{ text?: string; float?: boolean }> = ({ text, float }) =>
   text ? (
-    <span className="mt-1 block text-xs font-semibold text-danger">{text}</span>
+    <span
+      role="alert"
+      className={`mt-1 block text-xs font-semibold leading-tight text-danger ${
+        float ? "md:absolute md:left-0 md:top-full md:whitespace-nowrap" : ""
+      }`}
+    >
+      {text}
+    </span>
   ) : null;
 
 const invalid = (e?: string) =>
@@ -107,9 +117,9 @@ const PassInput: React.FC<{
   onChange: (v: string) => void;
   disabled?: boolean;
   label: string;
-  /** true once the person authorized with their sign-in password */
+  
   revealed: boolean;
-  /** eye clicked while hidden -> parent opens the "Authorize here to see Password" popup */
+ 
   onRequestReveal: () => void;
   onHide: () => void;
 }> = ({
@@ -149,13 +159,13 @@ const PassInput: React.FC<{
 );
 
 const VlcMaster: React.FC = () => {
-  // Only 2 toasts on this page: "VLC saved/updated" and the "slot fulfilled" message. Everything else is inline.
+  
   const toast = useToast();
   const [banner, setBanner] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const { user } = useAuth();
   const sess = getSession();
 
-  // eye on Current / New password -> ask for the sign-in password first
+
   type PassKey = "current" | "new";
   const [authFor, setAuthFor] = useState<PassKey | null>(null);
   const [revealed, setRevealed] = useState<Record<PassKey, boolean>>({
@@ -167,7 +177,7 @@ const VlcMaster: React.FC = () => {
     const username = getLoginUsername() || user?.email || "";
     if (!username) return "Session expired. Please sign in again.";
     try {
-      await loginApi(username, pw); // same sign-in API, only to check the password (session is not changed)
+      await loginApi(username, pw); 
       return true;
     } catch (e) {
       return e instanceof ApiError ? e.message : "Incorrect password";
@@ -188,11 +198,8 @@ const VlcMaster: React.FC = () => {
   const [slots, setSlots] = useState<VlcSlots | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(true);
 
-  // list API rows + VLCs the list API leaves out (found by id), so every VLC of the MCC is shown
-  const [baseRows, setRows] = useState<VlcRecord[]>([]);
-  const [extra, setExtra] = useState<VlcRecord[]>([]);
-  const rows = useMemo(() => [...baseRows, ...extra], [baseRows, extra]);
-  const [listLoading, setListLoading] = useState(false);
+  const [rows, setRows] = useState<VlcRecord[]>([]);
+  const [listLoading, setListLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [seqError, setSeqError] = useState("");
@@ -241,25 +248,45 @@ const VlcMaster: React.FC = () => {
     };
   }, [mccid, plantid, tick]);
 
+  
   useEffect(() => {
-    if (!routeId) {
+    if (slotsLoading) return; 
+    if (!routes.length) {
       setRows([]);
       setListLoading(false);
       return;
     }
     let alive = true;
     setListLoading(true);
-    getVillageDetails(mccid, routeId)
-      .then((l) => alive && setRows(l))
-      .catch(() => {
-        if (!alive) return;
-        setRows([]);
-      })
-      .finally(() => alive && setListLoading(false));
+    (async () => {
+      const base = await getMccVillages(
+        mccid,
+        routes.map((r) => r.routeId),
+      ).catch(() => [] as VlcRecord[]);
+      const more = await findUnlistedVillages(base, {
+        mccid,
+        routeId: "", 
+        startId: slots?.startId,
+        endId: slots?.endId,
+       
+        ids: getLoginVlccIds(),
+      }).catch(() => [] as VlcRecord[]);
+      if (alive) {
+       
+        const seen = new Set(base.map(rowSignature));
+        const extra = more.filter((r) => {
+          const sig = rowSignature(r);
+          if (seen.has(sig)) return false;
+          seen.add(sig);
+          return true;
+        });
+        setRows([...base, ...extra]);
+      }
+    })().finally(() => alive && setListLoading(false));
     return () => {
       alive = false;
     };
-  }, [mccid, routeId, tick]);
+  }, [mccid, routes, slotsLoading, slots?.startId, slots?.endId, tick]);
 
   const stat = useMemo(() => {
     const n = (v?: string) =>
@@ -280,13 +307,13 @@ const VlcMaster: React.FC = () => {
     };
   }, [slots, rows.length]);
 
-  // allocated station ids are all used -> no new VLC can be added (editing is still allowed)
+  
   const SLOT_FULL_MSG =
     "You cannot add further villages, your slot has been fulfilled.";
   const slotsFull =
     !slotsLoading && stat.allocated > 0 && stat.used >= stat.allocated;
 
-  // allocated == used -> tell the user right away (once per MCC/BMC), not only when Submit is pressed
+  
   const warnedFull = useRef("");
   useEffect(() => {
     if (slotsFull && !editing && warnedFull.current !== routeId) {
@@ -295,34 +322,59 @@ const VlcMaster: React.FC = () => {
     }
   }, [slotsFull, editing, routeId, toast]);
 
-  // the server's "next id" can lag behind; never offer an id that is already in the list
   const nextId = useMemo(() => {
     const fromServer = slots?.nextVillageId || "";
-    const fromRows = nextIdFromRows(rows);
+    const fromRows = nextIdFromRows(rows, slots?.startId, slots?.endId);
     if (!fromServer) return fromRows;
     if (!fromRows) return fromServer;
     return Number(fromRows) > Number(fromServer) ? fromRows : fromServer;
-  }, [slots?.nextVillageId, rows]);
+  }, [slots?.nextVillageId, slots?.startId, slots?.endId, rows]);
 
-  // VLCs that the list API leaves out (just added / no rate yet) are looked up by id
+  
+  const suggestedCustom = useMemo(() => {
+    
+    const nums = [
+      ...rows.map((r) => r.customId),
+      ...Object.values(getSession()?.stationByVlcc ?? {}),
+    ].filter((v) => /^\d{1,12}$/.test(v));
+    if (!nums.length) return ""; 
+    const byLen = new Map<number, string[]>();
+    for (const v of nums) byLen.set(v.length, [...(byLen.get(v.length) ?? []), v]);
+    const group = [...byLen.entries()].sort((x, y) => y[1].length - x[1].length)[0]![1];
+    const top = Math.max(...group.map(Number)) + 1;
+    return String(top).padStart(group[0]!.length, "0");
+  }, [rows]);
+ 
+  const autoId = suggestedCustom;
   useEffect(() => {
-    if (listLoading || !routeId) {
-      setExtra([]);
-      return;
-    }
-    let alive = true;
-    findUnlistedVillages(baseRows, {
-      mccid,
-      routeId,
-      startId: slots?.startId,
-      endId: slots?.endId,
-    })
-      .then((found) => alive && setExtra(found))
-      .catch(() => alive && setExtra([]));
-    return () => {
-      alive = false;
-    };
-  }, [baseRows, slots?.startId, slots?.endId, routeId, listLoading, mccid]);
+    if (!listLoading)
+      console.info(
+        `[SmartX][vlc] rows: ${rows.length} | with customer id: ${rows.filter((r) => r.customId).length} | suggested VLC ID: ${suggestedCustom || "(none)"}`,
+      );
+  }, [listLoading, rows, suggestedCustom]);
+
+  useEffect(() => {
+    if (listLoading) return;
+    const loginIds = getLoginVlccIds();
+    const dupLogin = loginIds.filter((v, i) => loginIds.indexOf(v) !== i);
+    const listedCustom = new Set(rows.map((r) => r.customId));
+    const sessionMap = getSession()?.stationByVlcc ?? {};
+    const missing = Object.entries(sessionMap)
+      .filter(([, c]) => !listedCustom.has(c))
+      .map(([villageId, customId]) => ({ villageId, customId }));
+    const byId = new Map<string, string[]>();
+    for (const r of rows)
+      byId.set(r.villageId, [...(byId.get(r.villageId) ?? []), r.customId || r.villageName]);
+    const sharedIds = [...byId.entries()].filter(([, v]) => v.length > 1);
+    console.info("[SmartX][vlc][debug] customer ids known to login but NOT in list:", missing);
+    console.info("[SmartX][vlc][debug] village ids repeated in login record:", dupLogin);
+    console.info("[SmartX][vlc][debug] village ids shared by more than one listed row:", sharedIds);
+  }, [listLoading, rows]);
+  const customTouched = useRef(false);
+  useEffect(() => {
+    if (editing || customTouched.current || !autoId) return;
+    setForm((f) => (f.villageId ? f : { ...f, villageId: autoId }));
+  }, [editing, autoId, form.villageId]);
 
   const errors = useMemo(() => {
     const e: Partial<Record<keyof VlcInput, string>> = {};
@@ -345,6 +397,7 @@ const VlcMaster: React.FC = () => {
   const shown = (k: keyof VlcInput) => (submitted ? errors[k] : undefined);
 
   const resetForm = useCallback(() => {
+    customTouched.current = false;
     setBanner(null);
     hideBoth();
     setEditing(null);
@@ -354,11 +407,15 @@ const VlcMaster: React.FC = () => {
 
   const refresh = () => setTick((t) => t + 1);
 
-  const syncStations = async (saved: VlcInput, wasEdit: boolean) => {
+  const syncStations = async (
+    saved: VlcInput,
+    wasEdit: boolean,
+    prevCustom: string,
+  ) => {
     const id = saved.villageId.trim();
     const customId = saved.customerId.trim() || id;
     const prev = getSession();
-    const known = prev?.stationByVlcc?.[id] ?? "";
+    const known = prevCustom || prev?.stationByVlcc?.[id] || "";
     const changed = !wasEdit || customId !== (known || id);
 
     patchSessionVlcc({
@@ -369,8 +426,26 @@ const VlcMaster: React.FC = () => {
 
     if (SHOW_CUSTOMER_ID && changed) {
       const ses = getSession();
-      const ids = ses?.vlccIds ?? [id];
-      const customs = ids.map((v) => ses?.stationByVlcc?.[v] || v);
+     
+      const ids = [
+        ...new Set([...getLoginVlccIds(), ...(ses?.vlccIds ?? []), id]),
+      ];
+      const byId = new Map(rows.map((r) => [r.villageId, r.customId]));
+      
+      const unknown = ids.filter(
+        (v) => v !== id && !byId.get(v) && !ses?.stationByVlcc?.[v],
+      );
+      for (let i = 0; i < unknown.length; i += 10) {
+        await Promise.all(
+          unknown.slice(i, i + 10).map(async (v) => {
+            const r = await getVillageById(v).catch(() => null);
+            if (r?.customId) byId.set(v, r.customId);
+          }),
+        );
+      }
+      const customs = ids.map((v) =>
+        v === id ? customId : byId.get(v) || ses?.stationByVlcc?.[v] || v,
+      );
       const loginId = GLOBALS.userid || ses?.mccLoginId || GLOBALS.id || "";
       await putVillageStations(ids, customs, String(loginId));
     }
@@ -414,7 +489,8 @@ const VlcMaster: React.FC = () => {
     try {
       const ctx = {
         mccid,
-        routeid: routeId,
+        // an existing VLC is saved under ITS route (else the server answers "Village not found")
+        routeid: editing?.routeId || routeId,
         userId,
         rateId: editing?.rateId,
         dpuId: editing?.dpuId,
@@ -437,8 +513,7 @@ const VlcMaster: React.FC = () => {
       };
       if (editing) await updateVillage(saved, ctx);
       else {
-        // the server is the judge of which id is free: if it says "already exists",
-        // take the next id and try again (up to 30 times)
+       
         let tries = 0;
         for (;;) {
           try {
@@ -458,11 +533,12 @@ const VlcMaster: React.FC = () => {
       }
       const done = editing ? "VLC updated successfully!" : "VLC saved successfully!";
       try {
-        await syncStations(saved, !!editing);
+        await syncStations(saved, !!editing, editing?.customId ?? "");
       } catch {
-        // VLC is saved; customer-id linking failed silently
+       
       }
       hideBoth();
+      customTouched.current = false;
       setEditing(null);
       setSubmitted(false);
       setForm(emptyVlc());
@@ -481,19 +557,30 @@ const VlcMaster: React.FC = () => {
     let rec = r;
     try {
       const got = await getVillageById(r.villageId);
-      if (got)
-        rec = {
-          ...r,
-          ...Object.fromEntries(
-            Object.entries(got).filter(([, v]) => v !== ""),
-          ),
-        } as VlcRecord;
+      if (got) {
+        const sameIdCount = rows.filter((x) => x.villageId === r.villageId).length;
+        const gotClean = Object.fromEntries(
+          Object.entries(got).filter(([, v]) => v !== ""),
+        );
+        
+        rec =
+          sameIdCount > 1
+            ? ({
+                ...gotClean,
+                ...Object.fromEntries(
+                  Object.entries(r).filter(([, v]) => v !== ""),
+                ),
+              } as VlcRecord)
+            : ({ ...r, ...gotClean } as VlcRecord);
+      }
     } catch {}
     setOpening(null);
     setBanner(null);
     hideBoth();
     setEditing(rec);
     setSubmitted(false);
+    if (rec.routeId && routes.some((x) => x.routeId === rec.routeId))
+      setRouteId(rec.routeId);
 
     // same rules as the old form: flag 0 -> show 000000 as new password, flag 1 -> show saved new password
     const applied = rec.ekoPassFlag === "1";
@@ -536,6 +623,12 @@ const VlcMaster: React.FC = () => {
       header: "Village Name",
       sort: (r) => r.villageName,
       cell: (r) => r.villageName || "—",
+    },
+    {
+      key: "route",
+      header: "Route",
+      cell: (r) =>
+        routes.find((x) => x.routeId === r.routeId)?.routeName || r.routeId || "—",
     },
     { key: "agent", header: "Agent Name", cell: (r) => r.agentName || "—" },
     { key: "contact", header: "Contact", cell: (r) => r.contact || "—" },
@@ -688,38 +781,35 @@ const VlcMaster: React.FC = () => {
                     title="Centre details"
                     hint="Id, name and type of the VLC"
                   />
-                  <div className="grid items-end gap-4 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,16rem)_auto]">
+                 
+                  <div className="grid items-end gap-4 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,16rem)_auto] md:pb-4">
                     <Field label="VLC ID">
-                      <Input
-                        inputMode="numeric"
-                        // new VLC: the next free id is shown here and given by the server (not typed)
-                        value={editing || !nextId ? form.villageId : nextId}
-                        readOnly={!editing && !!nextId}
-                        title={
-                          !editing && nextId
-                            ? "Auto generated - the next free VLC id"
-                            : undefined
-                        }
-                        placeholder={editing ? undefined : "Auto generated"}
-                        className={`${invalid(shown("villageId"))} ${
-                          !editing && nextId
-                            ? "cursor-not-allowed bg-soft/60 font-semibold"
-                            : ""
-                        }`}
-                        onChange={(e) =>
-                          set("villageId", digits(e.target.value, 12))
-                        }
-                      />
-                      <Err text={shown("villageId")} />
+                      <div className="relative">
+                        <Input
+                          inputMode="numeric"
+                          
+                          value={form.villageId}
+                          placeholder={autoId || "Customer id"}
+                          title="Filled automatically - you can change it and type your own id."
+                          className={invalid(shown("villageId"))}
+                          onChange={(e) => {
+                            customTouched.current = true;
+                            set("villageId", digits(e.target.value, 12));
+                          }}
+                        />
+                        <Err float text={shown("villageId")} />
+                      </div>
                     </Field>
                     <Field label="VLC Name">
-                      <Input
-                        value={form.villageName}
-                        maxLength={60}
-                        className={invalid(shown("villageName"))}
-                        onChange={(e) => set("villageName", e.target.value)}
-                      />
-                      <Err text={shown("villageName")} />
+                      <div className="relative">
+                        <Input
+                          value={form.villageName}
+                          maxLength={60}
+                          className={invalid(shown("villageName"))}
+                          onChange={(e) => set("villageName", e.target.value)}
+                        />
+                        <Err float text={shown("villageName")} />
+                      </div>
                     </Field>
                     <Field label="VLC Type">
                       <Select
@@ -748,7 +838,7 @@ const VlcMaster: React.FC = () => {
                   </div>
 
                   <Section title="Contact" />
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-4 md:grid-cols-2 md:pb-4">
                     <Field label="Contact Person">
                       <Input
                         value={form.agentName}
@@ -757,15 +847,17 @@ const VlcMaster: React.FC = () => {
                       />
                     </Field>
                     <Field label="Contact">
-                      <Input
-                        inputMode="numeric"
-                        value={form.contact}
-                        className={invalid(shown("contact"))}
-                        onChange={(e) =>
-                          set("contact", digits(e.target.value, 10))
-                        }
-                      />
-                      <Err text={shown("contact")} />
+                      <div className="relative">
+                        <Input
+                          inputMode="numeric"
+                          value={form.contact}
+                          className={invalid(shown("contact"))}
+                          onChange={(e) =>
+                            set("contact", digits(e.target.value, 10))
+                          }
+                        />
+                        <Err float text={shown("contact")} />
+                      </div>
                     </Field>
                   </div>
 
@@ -832,7 +924,7 @@ const VlcMaster: React.FC = () => {
                           setForm((f) => ({
                             ...f,
                             passApply: e.target.checked,
-                            // ticked: start a fresh new password; un-ticked: back to 000000
+                           
                             newPass: e.target.checked
                               ? f.newPass === DEFAULT_PASS
                                 ? ""
@@ -909,7 +1001,7 @@ const VlcMaster: React.FC = () => {
                 </div>
               ) : (
                 <DataTable
-                  key={routeId}
+                  key="mcc"
                   columns={cols}
                   rows={rows}
                   rowKey={(r) => r.key}

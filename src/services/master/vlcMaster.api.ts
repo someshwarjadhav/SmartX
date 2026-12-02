@@ -42,9 +42,9 @@ export interface VlcRecord {
   active: boolean;
   pcbNo: string;
   ekoPass: string;
-  /** new password saved on the server (ekonewpass) */
+  
   ekoNewPass: string;
-  /** "1" = a password change is pending/applied, "0" = not (ekopassflag) */
+
   ekoPassFlag: string;
   type: string;
   routeId: string;
@@ -70,13 +70,9 @@ export interface VlcInput {
   passApply: boolean;
 }
 
-/** default password the machine uses when no change is applied (same as the old Angular form) */
+
 export const DEFAULT_PASS = "000000";
-/**
- * Max password length the database column accepts. A longer value makes the server answer
- * "String or binary data would be truncated" and nothing is saved. If the column is made bigger, raise this number.
- * No min length and no character rules (digits-only like 123456 is fine).
- */
+
 export const PASS_MAX = 6;
 export const cleanPass = (v: string) => v.replace(/\s/g, "").slice(0, PASS_MAX);
 
@@ -232,13 +228,39 @@ export async function getMaxVlcc(
   return Object.values(out).some(Boolean) ? out : null;
 }
 
-export function nextIdFromRows(rows: Array<{ villageId: string }>): string {
+export function nextIdFromRows(
+  rows: Array<{ villageId: string }>,
+  startId?: string,
+  endId?: string,
+): string {
+  const lo = Number(startId);
+  const hi = Number(endId);
   const ids = rows
     .map((r) => r.villageId.trim())
     .filter((v) => /^\d{5,}$/.test(v))
-    .map(Number);
+    .map(Number)
+   
+    .filter(
+      (n) =>
+        (!Number.isFinite(lo) || lo <= 0 || n >= lo) &&
+        (!Number.isFinite(hi) || hi <= 0 || hi < lo || n <= hi),
+    );
   return ids.length ? String(Math.max(...ids) + 1) : "";
 }
+
+
+export const rowSignature = (r: VlcRecord): string =>
+  [
+    r.villageId,
+    r.customId,
+    r.villageName,
+    r.agentName,
+    r.contact,
+    r.pcbNo,
+    r.mccId,
+  ]
+    .map((v) => (v ?? "").trim().toLowerCase())
+    .join("|");
 
 const INACTIVE = /^(0|false|n|no|closed|(in|de)[\s_-]?active(d)?)$/i;
 const flag = (v: string) => !INACTIVE.test(v.trim());
@@ -248,8 +270,15 @@ function mapVillage(r: Obj, i: number, routeId: string): VlcRecord {
   const status = pick(r, ["villagestatus", "status", "isactive"]);
   const ses = getSession();
 
+
+  const beneficiaryRaw = pick(r, ["beneficiaryname"]);
+  const fromBeneficiary =
+    /^\d{3,}$/.test(beneficiaryRaw) && beneficiaryRaw !== villageId
+      ? beneficiaryRaw
+      : "";
   const customId =
     pick(r, ["customstationid", "customvillageid"]) ||
+    fromBeneficiary ||
     ses?.stationByVlcc?.[villageId] ||
     "";
   const displayId = customId || pick(r, ["stationid"]) || villageId;
@@ -332,18 +361,18 @@ export async function getVillageDetails(
     return primary.map((x, i) => ({ ...x, key: `${x.villageId || "x"}:${i}` }));
   }
 
-  // The route-wise list can leave out centres that the old portal shows. Ask for the whole MCC
-  // too ("0" / blank = all routes) and add what is missing for this route.
-  // only "0" (= all routes). A blank routeid= gives 400 Bad Request on this API.
   const all = await Promise.all(
     ["0"].map((r) => listForm(mccid, r, "").catch(() => [] as VlcRecord[])),
   );
-  const have = new Set(primary.map((x) => x.villageId));
+  const have = new Set(primary.map(rowSignature));
   const extra: VlcRecord[] = [];
   for (const row of all.flat()) {
-    if (!row.villageId || have.has(row.villageId)) continue;
+    if (!row.villageId) continue;
+    const sig = rowSignature(row);
+  
+    if (have.has(sig)) continue;
     if (row.routeId && row.routeId !== routeid) continue;
-    have.add(row.villageId);
+    have.add(sig);
     extra.push({ ...row, routeId: routeid });
   }
   const merged = [...primary, ...extra].map((x, i) => ({
@@ -352,6 +381,30 @@ export async function getVillageDetails(
   }));
   if (!merged.length && firstError) throw firstError;
   return merged;
+}
+
+
+export async function getMccVillages(
+  mccid: string,
+  routeIds: string[],
+): Promise<VlcRecord[]> {
+  const perRoute = await Promise.all(
+    routeIds.map((r) =>
+      getVillageDetails(mccid, r, true).catch(() => [] as VlcRecord[]),
+    ),
+  );
+  const all = await listForm(mccid, "0", "").catch(() => [] as VlcRecord[]);
+ 
+  const seen = new Set<string>();
+  const out: VlcRecord[] = [];
+  for (const row of [...perRoute.flat(), ...all]) {
+    if (!row.villageId) continue;
+    const sig = rowSignature(row);
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    out.push(row);
+  }
+  return out.map((x, i) => ({ ...x, key: `${x.villageId}:${i}` }));
 }
 
 export async function getVillageById(
@@ -370,12 +423,20 @@ export async function getVillageById(
  * The list API (getVillageDetails) does not return every VLC - centres that were just added
  * (or have no rate yet) are missing, although the old portal shows them. Station ids are
  * sequential, so we look the missing ones up one by one with getVillageId:
- *   1. gaps between the first allocated id and the last listed id
- *   2. ids after the last listed id, in windows of 10, until a window finds nothing
+ *   0. ids that the login record lists
+ *   1. EVERY gap inside the allocated range (always - the login id list can be incomplete)
+ *   2. ids after the last found id, in windows of 10, until a window finds nothing
  */
 export async function findUnlistedVillages(
   known: VlcRecord[],
-  opts: { mccid: string; routeId: string; startId?: string; endId?: string },
+  opts: {
+    mccid: string;
+    routeId: string;
+    startId?: string;
+    endId?: string;
+    /** every village id of the login (SessionID). These are looked up directly, so no VLC of the login is missed. */
+    ids?: string[];
+  },
 ): Promise<VlcRecord[]> {
   const have = new Set(known.map((r) => r.villageId));
   const nums = known
@@ -383,7 +444,12 @@ export async function findUnlistedVillages(
     .filter((v) => /^\d{5,}$/.test(v))
     .map(Number);
   const start = Number(opts.startId);
-  const first = Number.isFinite(start) && start > 0 ? start : nums.length ? Math.min(...nums) : 0;
+  const first =
+    Number.isFinite(start) && start > 0
+      ? start
+      : nums.length
+        ? Math.min(...nums)
+        : 0;
   if (!first) return [];
   const last = nums.length ? Math.max(...nums) : first - 1;
   const endRaw = Number(opts.endId);
@@ -392,7 +458,7 @@ export async function findUnlistedVillages(
   const mine = (r: VlcRecord | null, id: number): r is VlcRecord =>
     !!r &&
     r.villageId === String(id) &&
-    (!r.routeId || r.routeId === opts.routeId) &&
+    (!opts.routeId || !r.routeId || r.routeId === opts.routeId) &&
     (!r.mccId || !opts.mccid || r.mccId === opts.mccid);
 
   const lookup = async (ids: number[]) =>
@@ -406,21 +472,97 @@ export async function findUnlistedVillages(
     ).filter((r): r is VlcRecord => r !== null);
 
   const out: VlcRecord[] = [];
-  const gaps: number[] = [];
-  for (let id = first; id <= Math.min(last, cap) && gaps.length < 100; id++)
-    if (!have.has(String(id))) gaps.push(id);
-  out.push(...(await lookup(gaps)));
 
-  let next = Math.max(last, first - 1) + 1;
+  // 0. ids that the login record itself lists (SessionID) - the most reliable source
+  const explicit = [...new Set(opts.ids ?? [])]
+    .map((v) => v.trim())
+    .filter((v) => /^\d{5,}$/.test(v) && !have.has(v))
+    .map(Number);
+  const notFound: number[] = [];
+  const errored: number[] = [];
+  const wrongRoute: number[] = [];
+  for (let i = 0; i < explicit.length; i += 10) {
+    const chunk = explicit.slice(i, i + 10);
+    const got = await Promise.all(
+      chunk.map(async (id) => {
+        // a lookup that FAILS (timeout / busy server) is tried again, so one VLC is not lost by a hiccup
+        let r: VlcRecord | null = null;
+        let failed = false;
+        for (let t = 0; t < 3; t++) {
+          try {
+            r = await getVillageById(String(id));
+            failed = false;
+            break;
+          } catch {
+            failed = true;
+            await new Promise((ok) => setTimeout(ok, 400 * (t + 1)));
+          }
+        }
+        if (failed) errored.push(id);
+        return { id, r };
+      }),
+    );
+    for (const { id, r } of got) {
+      if (!r || r.villageId !== String(id)) notFound.push(id);
+      // routeId "" = whole MCC: a VLC of another route is NOT left out
+      else if (opts.routeId && r.routeId && r.routeId !== opts.routeId)
+        wrongRoute.push(id);
+      else {
+        out.push(r);
+        have.add(r.villageId);
+      }
+    }
+  }
+  if (explicit.length)
+    console.info(
+      `[SmartX][vlc] login ids: ${(opts.ids ?? []).length} | already in list: ${known.length} | ` +
+        `found by id: ${out.length} | other route: ${wrongRoute.length} | no record: ${notFound.length} | failed calls: ${errored.length}`,
+      { wrongRoute, notFound, errored },
+    );
+
+
+  const afterLogin = out.map((r) => Number(r.villageId)).filter(Number.isFinite);
+  const lo = first;
+  const hi = Math.min(
+    cap,
+    Math.max(
+      lo,
+      ...afterLogin,
+      
+      ...nums.filter((n) => n >= lo && n <= cap),
+    ),
+  );
+  const gaps: number[] = [];
+  for (let id = lo; id <= hi && gaps.length < 300; id++)
+    if (!have.has(String(id))) gaps.push(id);
+  let gapFound = 0;
+  for (let i = 0; i < gaps.length; i += 10) {
+    const got = await lookup(gaps.slice(i, i + 10));
+    for (const r of got) have.add(r.villageId);
+    out.push(...got);
+    gapFound += got.length;
+  }
+  console.info(
+    `[SmartX][vlc] gap ids checked: ${gaps.length} | VLCs found in gaps: ${gapFound}`,
+  );
+
+
+  const foundNums = out.map((r) => Number(r.villageId)).filter(Number.isFinite);
+  let next = Math.max(last, first - 1, ...foundNums) + 1;
   for (let w = 0; w < 6 && next <= cap; w++) {
     const ids: number[] = [];
     for (let i = 0; i < 10 && next + i <= cap; i++) ids.push(next + i);
     const found = await lookup(ids.filter((id) => !have.has(String(id))));
     if (!found.length) break;
+    for (const r of found) have.add(r.villageId);
     out.push(...found);
     next += 10;
   }
-  return out.map((r, i) => ({ ...r, key: `${r.villageId}:u${i}`, routeId: r.routeId || opts.routeId }));
+  return out.map((r, i) => ({
+    ...r,
+    key: `${r.villageId}:u${i}`,
+    routeId: r.routeId || opts.routeId,
+  }));
 }
 
 export async function findFreeVillageId(
@@ -457,8 +599,10 @@ export function toPayload(
   return {
     villageid: f.villageId.trim(),
 
+    // beneficiaryname carries the CUSTOMER (station) id. A custom id typed now must win over the old
+    // beneficiary value loaded in edit mode, otherwise a changed station id is never saved.
     beneficiaryname:
-      f.beneficiary.trim() || f.customerId.trim() || f.villageId.trim(),
+      f.customerId.trim() || f.beneficiary.trim() || f.villageId.trim(),
     villagename: name,
     villageagentname: f.agentName.trim(),
     villageagentaddress: name,
