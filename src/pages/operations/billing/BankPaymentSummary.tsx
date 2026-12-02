@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Landmark, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field } from "../../../components/operations/ui/Fields"; //Select
+import { Field } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { MultiSelect } from "../../../components/operations/ui/MultiSelect";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
@@ -58,8 +58,7 @@ const BankPaymentSummary: React.FC = () => {
   const toast = useToast();
   const today = todayISO();
   const centres = useCentreOptions(true);
-  // Plant/MCC Name: the VLC list shows only the centres of the picked plant ("All" = every centre).
-  // `centres` stays the full list, so names in an already shown result keep their labels.
+
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const plantCentres = centres.filter((c) => belongs(c.id));
 
@@ -94,9 +93,7 @@ const BankPaymentSummary: React.FC = () => {
   const totals = useMemo(() => {
     const qty = sum(rows, (r) => r.totalQty);
     const amount = sum(rows, (r) => r.totalAmount);
-    // PAYMENT_AVERAGE (src/config/averageMode.ts):
-    //  'simple'   = plain average of the farmers' figures (same as the old portal)
-    //  'weighted' = Avg Fat / Snf weighted by Total Qty, Avg Rate = Total Amount / Total Qty
+
     const simple = PAYMENT_AVERAGE === "simple";
     const wavg = (pick: (r: PayRow) => number) =>
       simple
@@ -178,7 +175,7 @@ const BankPaymentSummary: React.FC = () => {
     if (!ready) return;
     const name = `${applied.type}-bank-payment-summary-${applied.from}-to-${applied.to}`;
     if (kind === "csv") {
-      exportCSV(name, cols, rows);
+      exportCSV(name, cols, rows, { idsAsText: true });
       toast("CSV file downloaded");
     } else if (kind === "xls") {
       // Excel version: 3 = Bansi sheet, 2 (Athare has no own payment sheet) and 1 = normal Excel (with the Total row)
@@ -245,7 +242,10 @@ const BankPaymentSummary: React.FC = () => {
           .catch(() => toast("The Excel file could not be created", "error"));
         return;
       }
-      exportExcel(name, cols, rows, { avgMode: PAYMENT_AVERAGE });
+      exportExcel(name, cols, rows, {
+        avgMode: PAYMENT_AVERAGE,
+        idsAsText: true,
+      });
       toast("XLS file downloaded");
     } else {
       const lead = cols.length - 8;
