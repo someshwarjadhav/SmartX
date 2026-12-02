@@ -318,7 +318,7 @@ export interface SaveInput {
   to: string;
   /** every listed farmer with the deduction typed for him */
   rows: Array<{ row: DeductionRow; deduction: number }>;
-  /** the "Is 0" tick: skip the remaining-amount check (remaining is saved minus when the deduction is more than it) */
+
   allowOverRemaining?: boolean;
 }
 
@@ -334,14 +334,14 @@ export function saveLayouts(
         Farmerid: numeric ? toNum(row.farmerId) : row.farmerId,
         FarmerName: row.farmerName,
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
-        // old SmartX sends "0" here; with the "Is 0" tick calc.remaining is 0
+        
         remainingamount: numeric
           ? calc.remaining
           : s.allowOverRemaining
             ? "0"
             : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
-        // "Is 0" tick: 1 when ticked, 0 when not ticked (sent with every farmer row)
+        
         iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });

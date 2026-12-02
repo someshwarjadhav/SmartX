@@ -248,7 +248,6 @@ const DeductionEntry: React.FC = () => {
                 />
                 <span className="min-w-0 break-words">
                   Is Zero Deduction Allowed?
-                  
                 </span>
               </label>
             </div>
