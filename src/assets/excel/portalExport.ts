@@ -29,10 +29,15 @@ function download(name: string, mime: string, content: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export function exportCSV<T>(name: string, cols: ExportCol<T>[], rows: T[]) {
-
-  download(`${name}.csv`, 'text/csv;charset=utf-8', toCsv(cols.map((c) => c.header), rows.map((r) => cols.map((c) => cellValue(c.value(r))))));
+export function exportCSV<T>(name: string, cols: ExportCol<T>[], rows: T[], options: { idsAsText?: boolean } = {}) {
+  // a real CSV (see lib/csv.ts): Excel opens it without the "file format and extension don't match" warning
+  download(`${name}.csv`, 'text/csv;charset=utf-8', toCsv(cols.map((c) => c.header), rows.map((r) => cols.map((c) => cellFor(c.header, c.value(r), options.idsAsText)))));
 }
+
+
+const TEXT_HEAD = /\b(account|a\/c|acc|ifsc|mobile|phone|contact|aadhaar|aadhar|pan)\b/i;
+const cellFor = (head: string, v: string | number, idsAsText = false): string | number =>
+  idsAsText && TEXT_HEAD.test(head) ? String(v ?? '').trim() : cellValue(v);
 
 const cellValue = (v: string | number): string | number => {
   if (typeof v === 'number') return v;
@@ -42,7 +47,14 @@ const cellValue = (v: string | number): string | number => {
 };
 
 
-
+/**
+ * Total row for a plain list: columns are picked by their heading.
+ *   Sum               Qty / Liter / Kg / Amount / Incentive / Deduction / Payable ... (any other money or quantity column)
+ *   Weighted average  Fat / Snf / Clr / Water (weighted by the Liter / Qty column)
+ *   Amount / Qty      Rate
+ *   No total          ids, codes, mobile, account no, IFSC, dates, shift ... and any column that is not all numbers
+ * Returns undefined when nothing can be totalled (then no Total row is written).
+ */
 const SKIP_TOTAL = /\b(id|code|sr|sno|s\.no|no|number|mobile|phone|contact|account|acc|ifsc|pin|aadhaar|aadhar|rank|priority|year|month|days?|date|time|shift|sample|branch|reg|temp|temperature|reading|ph|density)\b/i;
 const AVG_TOTAL = /^(avg\.?\s*|average\s*)?(fat|snf|clr|water|degree)\b/i;
 const RATE_TOTAL = /\b(rate|price)\b/i;
@@ -94,13 +106,15 @@ export interface ExcelOptions {
   total?: boolean;
   /** how Avg Fat / Snf / Rate in the Total row are calculated: 'weighted' (default, by Qty) or 'simple' (plain average) */
   avgMode?: 'simple' | 'weighted';
+  /** true = Account No / IFSC / Mobile ... columns are written as text (full number shown in Excel). Default: off. */
+  idsAsText?: boolean;
 }
 
 export function exportExcel<T>(name: string, cols: ExportCol<T>[], rows: T[], options: ExcelOptions = {}): Promise<void> {
   return oneExcelAtATime(async () => {
   const XLSX = await loadXlsx();
   const head = cols.map((c) => c.header);
-  const body = rows.map((r) => cols.map((c) => cellValue(c.value(r))));
+  const body = rows.map((r) => cols.map((c) => cellFor(c.header, c.value(r), options.idsAsText)));
   // header row + data rows + one bold Total row (no title / generated / footer lines)
   const totals = options.total === false ? undefined : autoTotals(head, body, options.avgMode);
   const aoa: Array<Array<string | number>> = [head, ...body, ...(totals ? [totals] : [])];
