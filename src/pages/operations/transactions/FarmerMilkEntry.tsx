@@ -868,28 +868,27 @@ const FarmerMilkEntry: React.FC = () => {
                 </Select>
               </Field>
               <Field label="Farmer Name">
-                <Input
-                  list="farmer-milk-farmers"
-                  autoComplete="off"
-                  disabled={isAll}
-                  placeholder={
-                    isAll
-                      ? "Select a VLC first"
-                      : farmerState === "loading"
-                        ? "Loading farmers…"
-                        : "Select or type farmer"
-                  }
+                <Select
+                  disabled={isAll || farmerState === "loading"}
                   value={farmerText}
                   onChange={(e) => setFarmerText(e.target.value)}
                   onFocus={() => {
                     if (farmerState === "error") setFarmerTry((n) => n + 1);
                   }}
-                />
-                <datalist id="farmer-milk-farmers">
+                >
+                  <option value="">
+                    {isAll
+                      ? "Select a VLC first"
+                      : farmerState === "loading"
+                        ? "Loading farmers…"
+                        : "Select farmer"}
+                  </option>
                   {farmers.map((f) => (
-                    <option key={f.key} value={farmerLabel(f)} />
+                    <option key={f.key} value={farmerLabel(f)}>
+                      {farmerLabel(f)}
+                    </option>
                   ))}
-                </datalist>
+                </Select>
               </Field>
               <Field label="Shift">
                 <Select

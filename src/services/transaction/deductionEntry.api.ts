@@ -52,7 +52,11 @@ export interface RowCalc {
   error: string | null;
 }
 
-export function calcRow(row: DeductionRow, deduction: number): RowCalc {
+export function calcRow(
+  row: DeductionRow,
+  deduction: number,
+  allowOverRemaining = false,
+): RowCalc {
   const d = money(deduction);
   if (!(d >= 0))
     return {
@@ -60,7 +64,7 @@ export function calcRow(row: DeductionRow, deduction: number): RowCalc {
       remaining: money(row.original),
       error: "Deduction cannot be negative.",
     };
-  if (d > money(row.original))
+  if (!allowOverRemaining && d > money(row.original))
     return {
       payable: money(row.billAmount),
       remaining: money(row.original),
@@ -92,10 +96,6 @@ const WRAP_KEYS = [
   "list",
 ];
 
-/**
- * The list inside a reply. dpu.ts already opens { data: "<encrypted>" }; the old portal's { Success, Message: "<encrypted>" }
- * shape is opened here too (XOR + base64 with VITE_ENCRYPTION_KEY), and JSON that arrives as text is parsed.
- */
 function listOf(reply: unknown): Obj[] {
   let v = reply;
   for (let i = 0; i < 5; i++) {
@@ -126,7 +126,7 @@ function listOf(reply: unknown): Obj[] {
     if (!isObj(v)) return [];
     const obj: Obj = v;
     const keys = Object.keys(obj).filter((k) => WRAP_KEYS.includes(norm(k)));
-    // a list / object wins over a text; a text is used only when it looks like JSON or encrypted data (not "Data fetched")
+
     const key =
       keys.find((k) => typeof obj[k] === "object" && obj[k] !== null) ??
       keys.find((k) => {
@@ -179,11 +179,6 @@ async function readWith(path: string, queries: string[]): Promise<unknown> {
   throw last;
 }
 
-/* ------------------------------------------------------------------ deduction types */
-
-// The old portal's Deduction Entry asks getbillhead with the fixed station 7010101 (see the rar), not with the VLC:
-// the bill heads (Advance, Cattle Feed ...) are kept per union / plant station, so the VLC id alone can answer "nothing".
-// Last resort only.
 const FALLBACK_HEAD_STATION = "7010101";
 
 function parseTypes(reply: unknown): DeductionType[] {
@@ -299,7 +294,7 @@ export async function getDeductions(q: ListQuery): Promise<DeductionRow[]> {
       original: money(remaining + deduction),
     });
   }
-  // old portal: farmers whose bill amount is 0 are not listed
+
   const shown = rows.filter((r) => r.billAmount > 0);
   return shown;
 }
@@ -311,21 +306,26 @@ export interface SaveInput {
   to: string;
   /** every listed farmer with the deduction typed for him */
   rows: Array<{ row: DeductionRow; deduction: number }>;
+
+  allowOverRemaining?: boolean;
 }
 
 export function saveLayouts(
   s: SaveInput,
   path: string = SAVE_PATH,
 ): SaveAttempt[] {
+  const isZeroFlag = s.allowOverRemaining ? 1 : 0;
   const details = (numeric: boolean) =>
     s.rows.map(({ row, deduction }) => {
-      const calc = calcRow(row, deduction);
+      const calc = calcRow(row, deduction, s.allowOverRemaining);
       return {
         Farmerid: numeric ? toNum(row.farmerId) : row.farmerId,
         FarmerName: row.farmerName,
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
         remainingamount: numeric ? calc.remaining : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
+
+        iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });
 
@@ -386,11 +386,11 @@ export function saveLayouts(
 
 export async function saveDeductions(s: SaveInput): Promise<string> {
   const bad = s.rows.find(
-    ({ row, deduction }) => calcRow(row, deduction).error,
+    ({ row, deduction }) => calcRow(row, deduction, s.allowOverRemaining).error,
   );
   if (bad)
     throw new ApiError(
-      `Farmer ${bad.row.farmerId}: ${calcRow(bad.row, bad.deduction).error}`,
+      `Farmer ${bad.row.farmerId}: ${calcRow(bad.row, bad.deduction, s.allowOverRemaining).error}`,
       "config",
     );
   if (!s.rows.length) throw new ApiError("There is nothing to save.", "config");
