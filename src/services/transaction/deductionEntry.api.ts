@@ -52,7 +52,12 @@ export interface RowCalc {
   error: string | null;
 }
 
-
+/**
+ * `allowOverRemaining` is the "Is 0" tick on the screen: both the remaining-amount check and the bill-amount check are skipped,
+ * so a deduction can be taken even when Rem Ded Amount is 0 or when it is more than the bill amount. Payable is reduced by the
+ * typed amount (it can go minus). Like the old SmartX, Rem Ded Amount is then 0 on the screen and is sent as 0 in the save.
+ * Only the "cannot be negative" check always stays.
+ */
 export function calcRow(
   row: DeductionRow,
   deduction: number,
@@ -79,9 +84,7 @@ export function calcRow(
     };
   return {
     payable: money(row.billAmount - d),
-    remaining: allowOverRemaining
-      ? Math.max(0, money(row.original - d))
-      : money(row.original - d),
+    remaining: allowOverRemaining ? 0 : money(row.original - d),
     error: null,
   };
 }
@@ -130,7 +133,7 @@ function listOf(reply: unknown): Obj[] {
     if (!isObj(v)) return [];
     const obj: Obj = v;
     const keys = Object.keys(obj).filter((k) => WRAP_KEYS.includes(norm(k)));
-
+    // a list / object wins over a text; a text is used only when it looks like JSON or encrypted data (not "Data fetched")
     const key =
       keys.find((k) => typeof obj[k] === "object" && obj[k] !== null) ??
       keys.find((k) => {
@@ -183,6 +186,11 @@ async function readWith(path: string, queries: string[]): Promise<unknown> {
   throw last;
 }
 
+/* ------------------------------------------------------------------ deduction types */
+
+// The old portal's Deduction Entry asks getbillhead with the fixed station 7010101 (see the rar), not with the VLC:
+// the bill heads (Advance, Cattle Feed ...) are kept per union / plant station, so the VLC id alone can answer "nothing".
+// Last resort only.
 const FALLBACK_HEAD_STATION = "7010101";
 
 function parseTypes(reply: unknown): DeductionType[] {
@@ -310,7 +318,7 @@ export interface SaveInput {
   to: string;
   /** every listed farmer with the deduction typed for him */
   rows: Array<{ row: DeductionRow; deduction: number }>;
- 
+  /** the "Is 0" tick: skip the remaining-amount check (remaining is saved minus when the deduction is more than it) */
   allowOverRemaining?: boolean;
 }
 
@@ -326,9 +334,14 @@ export function saveLayouts(
         Farmerid: numeric ? toNum(row.farmerId) : row.farmerId,
         FarmerName: row.farmerName,
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
-        remainingamount: numeric ? calc.remaining : two(calc.remaining),
+        // old SmartX sends "0" here; with the "Is 0" tick calc.remaining is 0
+        remainingamount: numeric
+          ? calc.remaining
+          : s.allowOverRemaining
+            ? "0"
+            : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
-       
+        // "Is 0" tick: 1 when ticked, 0 when not ticked (sent with every farmer row)
         iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });
