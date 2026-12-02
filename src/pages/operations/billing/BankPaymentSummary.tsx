@@ -24,6 +24,7 @@ import { PlantSelectField } from "../../../components/operations/ReportFilters";
 import { useToast } from "../../../context/ToastContext";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
 import { nf, todayISO } from "../../../lib/portal/format";
+import { PAYMENT_AVERAGE } from "../../../config/averageMode";
 import { cn } from "../../../lib/portal/cn";
 import {
   exportCSV,
@@ -90,16 +91,32 @@ const BankPaymentSummary: React.FC = () => {
 
   const labelOf = (id: string) => centres.find((c) => c.id === id)?.label ?? id;
 
-  const totals = useMemo(
-    () => ({
-      qty: sum(rows, (r) => r.totalQty),
-      amount: sum(rows, (r) => r.totalAmount),
+  const totals = useMemo(() => {
+    const qty = sum(rows, (r) => r.totalQty);
+    const amount = sum(rows, (r) => r.totalAmount);
+    // PAYMENT_AVERAGE (src/config/averageMode.ts):
+    //  'simple'   = plain average of the farmers' figures (same as the old portal)
+    //  'weighted' = Avg Fat / Snf weighted by Total Qty, Avg Rate = Total Amount / Total Qty
+    const simple = PAYMENT_AVERAGE === "simple";
+    const wavg = (pick: (r: PayRow) => number) =>
+      simple
+        ? rows.length
+          ? sum(rows, pick) / rows.length
+          : 0
+        : qty
+          ? sum(rows, (r) => pick(r) * r.totalQty) / qty
+          : 0;
+    return {
+      qty,
+      amount,
+      avgFat: wavg((r) => r.avgFat),
+      avgSnf: wavg((r) => r.avgSnf),
+      avgRate: simple ? wavg((r) => r.avgRate) : qty ? amount / qty : 0,
       incentive: sum(rows, (r) => r.totalIncentive),
       deduction: sum(rows, (r) => r.deduction),
       payable: sum(rows, (r) => r.payable),
-    }),
-    [rows],
-  );
+    };
+  }, [rows]);
 
   const changePlant = (p: string) => {
     setPlant(p);
@@ -108,15 +125,9 @@ const BankPaymentSummary: React.FC = () => {
   };
 
   const submit = async () => {
-    if (!picked.length) {
-      toast("Select at least one VLC", "warn");
-      return;
-    }
+    if (!picked.length) return;
     const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
-    if (rangeError) {
-      toast(rangeError, "warn");
-      return;
-    }
+    if (rangeError) return;
     const mine = ++ticket.current;
     const ids = plantCentres
       .map((c) => c.id)
@@ -132,11 +143,6 @@ const BankPaymentSummary: React.FC = () => {
       setStatus("ready");
       if (r.rows.length === 0 && r.failed.length === 0)
         toast("Please freeze Milk Bill Process !", "info");
-      if (r.failed.length)
-        toast(
-          `${r.failed.length} of ${r.total} VLC requests failed, so the list may be incomplete`,
-          "warn",
-        );
     } catch (e) {
       if (mine !== ticket.current) return;
       setResult(null);
@@ -239,10 +245,10 @@ const BankPaymentSummary: React.FC = () => {
           .catch(() => toast("The Excel file could not be created", "error"));
         return;
       }
-      exportExcel(name, cols, rows);
+      exportExcel(name, cols, rows, { avgMode: PAYMENT_AVERAGE });
       toast("XLS file downloaded");
     } else {
-      const lead = cols.length - 5;
+      const lead = cols.length - 8;
       exportPDF(name, cols, rows, {
         subtitle: `Bank Payment Summary · ${dmy(applied.from)} To ${dmy(applied.to)}`,
         meta: [
@@ -257,6 +263,9 @@ const BankPaymentSummary: React.FC = () => {
         ],
         totals: [
           { text: "Total", span: lead, align: "left" },
+          { text: f2(totals.avgFat) },
+          { text: f2(totals.avgSnf) },
+          { text: f2(totals.avgRate) },
           { text: f2(totals.qty) },
           { text: f2(totals.amount) },
           { text: f2(totals.incentive) },
@@ -424,10 +433,23 @@ const BankPaymentSummary: React.FC = () => {
                     <tr className="bg-soft font-bold">
                       <td
                         className={cn(TD, "border-t-2 border-t-brand")}
-                        colSpan={(multi ? 6 : 5) + 3}
+                        colSpan={multi ? 6 : 5}
                       >
                         Total ({total})
                       </td>
+                      {[totals.avgFat, totals.avgSnf, totals.avgRate].map(
+                        (v, i) => (
+                          <td
+                            key={i}
+                            className={cn(
+                              TD,
+                              "border-t-2 border-t-brand text-right",
+                            )}
+                          >
+                            {nf(v, 2)}
+                          </td>
+                        ),
+                      )}
                       <td
                         className={cn(
                           TD,
