@@ -247,10 +247,8 @@ const DeductionEntry: React.FC = () => {
                   className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-line accent-brand"
                 />
                 <span className="min-w-0 break-words">
-                  Is 0
-                  <span className="ml-1 text-xs font-normal text-mute">
-                    (allow deduction even when Rem Ded Amount is 0)
-                  </span>
+                  Is Zero Deduction Allowed?
+                  
                 </span>
               </label>
             </div>

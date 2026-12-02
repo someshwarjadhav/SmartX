@@ -52,6 +52,7 @@ export interface RowCalc {
   error: string | null;
 }
 
+
 export function calcRow(
   row: DeductionRow,
   deduction: number,
@@ -70,7 +71,7 @@ export function calcRow(
       remaining: money(row.original),
       error: `Deduction is more than the remaining amount (${two(row.original)}).`,
     };
-  if (d > money(row.billAmount))
+  if (!allowOverRemaining && d > money(row.billAmount))
     return {
       payable: money(row.billAmount),
       remaining: money(row.original),
@@ -78,7 +79,9 @@ export function calcRow(
     };
   return {
     payable: money(row.billAmount - d),
-    remaining: money(row.original - d),
+    remaining: allowOverRemaining
+      ? Math.max(0, money(row.original - d))
+      : money(row.original - d),
     error: null,
   };
 }
@@ -95,6 +98,7 @@ const WRAP_KEYS = [
   "rows",
   "list",
 ];
+
 
 function listOf(reply: unknown): Obj[] {
   let v = reply;
@@ -294,7 +298,7 @@ export async function getDeductions(q: ListQuery): Promise<DeductionRow[]> {
       original: money(remaining + deduction),
     });
   }
-
+  // old portal: farmers whose bill amount is 0 are not listed
   const shown = rows.filter((r) => r.billAmount > 0);
   return shown;
 }
@@ -306,7 +310,7 @@ export interface SaveInput {
   to: string;
   /** every listed farmer with the deduction typed for him */
   rows: Array<{ row: DeductionRow; deduction: number }>;
-
+ 
   allowOverRemaining?: boolean;
 }
 
@@ -324,7 +328,7 @@ export function saveLayouts(
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
         remainingamount: numeric ? calc.remaining : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
-
+       
         iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });
@@ -386,7 +390,8 @@ export function saveLayouts(
 
 export async function saveDeductions(s: SaveInput): Promise<string> {
   const bad = s.rows.find(
-    ({ row, deduction }) => calcRow(row, deduction, s.allowOverRemaining).error,
+    ({ row, deduction }) =>
+      calcRow(row, deduction, s.allowOverRemaining).error,
   );
   if (bad)
     throw new ApiError(
