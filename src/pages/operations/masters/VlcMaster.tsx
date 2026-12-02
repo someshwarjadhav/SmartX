@@ -36,9 +36,12 @@ import { loginApi } from "../../../services/auth/auth.api";
 import { AuthorizeModal } from "../../../components/operations/ui/AuthorizeModal";
 import {
   getLoginUsername,
+  getLoginStationLists,
   getLoginVlccIds,
   refreshSessionCenters,
+  saveLoginStationLists,
 } from "../../../services/bootstrap";
+import { addStationToLists } from "../../../services/stationLists";
 import { SHOW_CUSTOMER_ID } from "../../../services/config";
 import { ApiError } from "../../../services/http/errors";
 import { GLOBALS } from "../../../lib/portal/global";
@@ -345,7 +348,8 @@ const VlcMaster: React.FC = () => {
     return String(top).padStart(group[0]!.length, "0");
   }, [rows]);
  
-  const autoId = suggestedCustom;
+  // the box shows the VLC id given by the backend (next free id), NOT a suggested custom station id
+  const autoId = nextId;
   useEffect(() => {
     if (!listLoading)
       console.info(
@@ -413,7 +417,9 @@ const VlcMaster: React.FC = () => {
     prevCustom: string,
   ) => {
     const id = saved.villageId.trim();
-    const customId = saved.customerId.trim() || id;
+    // custom id: what was typed, else (edit) the one it already had, else its own id
+    const customId =
+      saved.customerId.trim() || (wasEdit ? prevCustom : "") || id;
     const prev = getSession();
     const known = prevCustom || prev?.stationByVlcc?.[id] || "";
     const changed = !wasEdit || customId !== (known || id);
@@ -425,29 +431,13 @@ const VlcMaster: React.FC = () => {
     });
 
     if (SHOW_CUSTOMER_ID && changed) {
+   
+      const next = addStationToLists(getLoginStationLists(), id, customId);
       const ses = getSession();
-     
-      const ids = [
-        ...new Set([...getLoginVlccIds(), ...(ses?.vlccIds ?? []), id]),
-      ];
-      const byId = new Map(rows.map((r) => [r.villageId, r.customId]));
-      
-      const unknown = ids.filter(
-        (v) => v !== id && !byId.get(v) && !ses?.stationByVlcc?.[v],
-      );
-      for (let i = 0; i < unknown.length; i += 10) {
-        await Promise.all(
-          unknown.slice(i, i + 10).map(async (v) => {
-            const r = await getVillageById(v).catch(() => null);
-            if (r?.customId) byId.set(v, r.customId);
-          }),
-        );
-      }
-      const customs = ids.map((v) =>
-        v === id ? customId : byId.get(v) || ses?.stationByVlcc?.[v] || v,
-      );
-      const loginId = GLOBALS.userid || ses?.mccLoginId || GLOBALS.id || "";
-      await putVillageStations(ids, customs, String(loginId));
+      const loginId = GLOBALS.userid || ses?.mccLoginId || "";
+      if (!loginId) throw new Error("Login id is missing");
+      await putVillageStations(next.ids, next.customs, String(loginId));
+      saveLoginStationLists(next);
     }
     void refreshSessionCenters();
   };
@@ -459,7 +449,7 @@ const VlcMaster: React.FC = () => {
       return;
     }
     setSubmitted(true);
-    // field errors are already shown under each field
+   
     if (Object.values(errors)[0]) return;
     if (!routeId) {
       setBanner({ tone: "error", text: "Select an MCC/BMC first." });
@@ -489,7 +479,7 @@ const VlcMaster: React.FC = () => {
     try {
       const ctx = {
         mccid,
-        // an existing VLC is saved under ITS route (else the server answers "Village not found")
+      
         routeid: editing?.routeId || routeId,
         userId,
         rateId: editing?.rateId,
@@ -509,7 +499,8 @@ const VlcMaster: React.FC = () => {
       const saved: VlcInput = {
         ...form,
         villageId: stationId,
-        customerId: typed !== stationId ? typed : "",
+        
+        customerId: typed !== stationId && typed !== nextId ? typed : "",
       };
       if (editing) await updateVillage(saved, ctx);
       else {
@@ -535,7 +526,7 @@ const VlcMaster: React.FC = () => {
       try {
         await syncStations(saved, !!editing, editing?.customId ?? "");
       } catch {
-       
+        toast("VLC saved, but the station list of the login could not be updated.", "error");
       }
       hideBoth();
       customTouched.current = false;
@@ -586,7 +577,7 @@ const VlcMaster: React.FC = () => {
     const applied = rec.ekoPassFlag === "1";
     const current = !rec.ekoPass || rec.ekoPass === "0" ? DEFAULT_PASS : rec.ekoPass;
     setForm({
-      villageId: rec.customId || rec.villageId,
+      villageId: rec.villageId,
       beneficiary: rec.beneficiary ?? "",
       customerId: "",
       villageName: rec.villageName,
@@ -789,7 +780,7 @@ const VlcMaster: React.FC = () => {
                           inputMode="numeric"
                           
                           value={form.villageId}
-                          placeholder={autoId || "Customer id"}
+                          placeholder={autoId || "VLC id"}
                           title="Filled automatically - you can change it and type your own id."
                           className={invalid(shown("villageId"))}
                           onChange={(e) => {

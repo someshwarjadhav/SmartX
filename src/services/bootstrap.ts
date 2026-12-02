@@ -15,6 +15,7 @@ import {
   parseCenters,
 } from "./center/center.api.ts";
 import { pick } from "./utils/loose";
+import { readStationLists, type StationLists } from "./stationLists";
 import { parseMenu, getMenu, type MenuNode } from "./menu/menu.api.ts";
 import {
   EMPTY_REPORT_CONFIG,
@@ -50,7 +51,7 @@ interface RawData {
 
   extra?: ExtraCentre[] | null;
 
-  /** real VLC names from the VLC master list (villageId -> name) */
+  
   names?: Record<string, string> | null;
 }
 interface ExtraCentre {
@@ -84,7 +85,7 @@ let errors: Record<string, string> = {};
 let masterStations: Record<string, string> = {};
 let masterNames: Record<string, string> = {};
 
-/** set to false to silence the "[SmartX][names]" console logs */
+
 const NAME_LOG = true;
 
 export const getCenters = (): Center[] => data.centers;
@@ -137,7 +138,6 @@ export const getSavedLoginRecord = (): unknown =>
   vaultLoad<StoredLogin>(LOGIN_KEY)?.record ?? null;
 export const isSessionDataLoaded = () => loaded;
 
-/** every village id (SessionID) of the login record, before any filtering by getCenter */
 export function getLoginVlccIds(): string[] {
   const record = getSavedLoginRecord();
   if (!record) return [];
@@ -151,6 +151,43 @@ export function getLoginVlccIds(): string[] {
   } catch {
     return [];
   }
+}
+
+type LoginObj = Record<string, unknown>;
+const isLoginObj = (v: unknown): v is LoginObj =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function loginUserRow(record: unknown): LoginObj | null {
+  const outer = Array.isArray(record) ? record[0] : record;
+  if (!isLoginObj(outer)) return null;
+  const dataKey = Object.keys(outer).find((k) => k.toLowerCase() === "data");
+  if (!dataKey) return outer;
+  const inner = outer[dataKey];
+  const first = Array.isArray(inner) ? inner[0] : inner;
+  return isLoginObj(first) ? first : null;
+}
+
+const keyOf = (row: LoginObj, name: string) =>
+  Object.keys(row).find((k) => k.toLowerCase() === name.toLowerCase());
+
+
+export function getLoginStationLists(): StationLists {
+  const row = loginUserRow(getSavedLoginRecord());
+  if (!row) return { ids: [], customs: [] };
+  const sid = keyOf(row, "SessionID");
+  const cid = keyOf(row, "CustomStationId");
+  return readStationLists(sid ? row[sid] : "", cid ? row[cid] : "");
+}
+
+export function saveLoginStationLists(lists: StationLists) {
+  const login = vaultLoad<StoredLogin>(LOGIN_KEY);
+  if (!login || !("record" in login)) return;
+  const record = JSON.parse(JSON.stringify(login.record ?? null));
+  const row = loginUserRow(record);
+  if (!row) return;
+  row[keyOf(row, "SessionID") ?? "SessionID"] = lists.ids.join(",");
+  row[keyOf(row, "CustomStationId") ?? "CustomStationId"] = lists.customs.join(",");
+  vaultSave(LOGIN_KEY, { ...login, record } satisfies StoredLogin);
 }
 
 async function loadMasterVillages(profile: LoginProfile): Promise<VlcRecord[]> {
@@ -242,7 +279,7 @@ const masterNamesOf = (villages: VlcRecord[]): Record<string, string> => {
   return out;
 };
 
-/** names that the login reply sends for many VLCs (dairy / plant name) are not VLC names - drop them */
+
 const loginNamesOf = (profile: LoginProfile): Record<string, string> => {
   const src = profile.vlccNames ?? {};
   const count = new Map<string, number>();
@@ -264,7 +301,7 @@ const loginNamesOf = (profile: LoginProfile): Record<string, string> => {
   return out;
 };
 
-/** the master VLC name always wins over the getCenter name */
+
 const withMasterName = (c: Center): Center => {
   const n = masterNames[c.id];
   return n ? { ...c, name: n, label: n } : c;
