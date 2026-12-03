@@ -7,13 +7,15 @@ import { Dropdown, type DropdownOption } from '../../ui/Dropdown';
 const base =
   'h-11 w-full rounded-xl border border-line bg-panel px-3.5 text-base text-ink outline-none placeholder:text-mute/70 transition hover:border-brand/50 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-soft/60 disabled:opacity-70 sm:text-sm';
 
-export const Field: React.FC<{ label: string; hint?: string; children: ReactNode; className?: string }> = ({ label, hint, children, className }) => {
+export const Field: React.FC<{ label: string; hint?: string; children: ReactNode; className?: string; group?: boolean }> = ({ label, hint, children, className, group }) => {
+  /* group = a row of buttons (Segmented): a <label> would forward every click to the first button, so a <div> is used */
+  const Tag = group ? 'div' : 'label';
   return (
-    <label className={cn('block min-w-0', className)}>
+    <Tag className={cn('block min-w-0', className)}>
       <span className="mb-1.5 block text-sm font-semibold">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-mute">{hint}</span>}
-    </label>
+    </Tag>
   );
 };
 
@@ -76,17 +78,24 @@ export const Select: React.FC<SelectHTMLAttributes<HTMLSelectElement>> = ({ clas
   );
 };
 
-export function Segmented<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string }) {
+export function Segmented<T extends string>({ value, onChange, options, className, label, fill, disabled }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; label?: string; fill?: boolean; disabled?: boolean }) {
   return (
-    <div className={cn('inline-flex rounded-xl border border-line bg-soft/70 p-1', className)} role="tablist">
+    <div
+      className={cn('inline-flex rounded-xl border border-line bg-soft/70 p-1', fill && 'flex w-full [&>button]:h-9 [&>button]:flex-1 [&>button]:basis-0 [&>button]:px-1.5 [&>button]:text-[13px] [&>button]:overflow-hidden [&>button]:text-ellipsis', disabled && 'pointer-events-none opacity-60', className)}
+      role={label ? 'radiogroup' : 'tablist'}
+      aria-label={label}
+    >
       {options.map((o) => (
         <button
           key={o.value}
-          role="tab"
-          aria-selected={value === o.value}
+          type="button"
+          role={label ? 'radio' : 'tab'}
+          aria-checked={label ? value === o.value : undefined}
+          aria-selected={label ? undefined : value === o.value}
+          disabled={disabled}
           onClick={() => onChange(o.value)}
           className={cn(
-            'h-8 rounded-lg px-3 text-sm font-semibold transition',
+            'h-8 min-w-0 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition',
             value === o.value ? 'bg-panel text-brand shadow-card' : 'text-mute hover:text-ink',
           )}
         >

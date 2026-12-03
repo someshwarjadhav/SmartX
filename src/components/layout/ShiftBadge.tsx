@@ -19,13 +19,15 @@ export const ShiftBadge: React.FC = () => {
       role="status"
       title={`${shift} shift: ${SHIFT_WINDOW[shift]}`}
       className={cn(
-        'inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold sm:h-9 sm:gap-1.5 sm:px-2.5',
+        'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-semibold sm:h-9 min-[520px]:px-2.5',
         morning ? 'border-warn/30 bg-warn/10 text-warn' : 'border-brand/30 bg-brand/10 text-brand',
       )}
     >
       {morning ? <Sunrise size={14} aria-hidden /> : <Sunset size={14} aria-hidden />}
-      <span className="hidden sm:inline">{shift} shift</span>
-      <span className="sm:hidden">{morning ? 'Morning' : 'Evening'}</span>
+      <span className="sr-only min-[520px]:not-sr-only">
+        {shift}
+        <span className="hidden xl:inline"> shift</span>
+      </span>
     </span>
   );
 };

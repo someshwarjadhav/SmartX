@@ -11,7 +11,7 @@ export const ModeToggle: React.FC<{ className?: string }> = ({ className = '' })
       onClick={toggleMode}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={dark ? 'Light mode' : 'Dark mode'}
-      className={`grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-line bg-panel text-mute transition hover:border-brand/60 hover:text-ink ${className}`}
+      className={`grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-panel text-mute transition hover:border-brand/60 hover:text-ink sm:h-10 sm:w-10 ${className}`}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span

@@ -22,7 +22,7 @@ import { Modal } from "../../../components/operations/ui/Modal";
 import { Pager } from "../../../components/operations/ui/Pager";
 import { TableTopBar } from "../../../components/operations/ui/ResultPerPage";
 import { DEFAULT_PAGE_SIZE } from "../../../lib/portal/global";
-import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import { CardTitle, ReportPage, Reveal } from "../../../components/operations/ReportKit";
@@ -847,14 +847,8 @@ const CalibrationCard: React.FC<{ ids: string[] }> = ({ ids }) => {
       <div className="space-y-5 px-4 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,28.5rem)_minmax(0,21rem)_auto]">
           <CenterSelect value={center} onChange={setCenter} ids={ids} />
-          <Field label="Shift">
-            <Select value={shift} onChange={(e) => setShift(e.target.value)}>
-              {SHIFTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
+          <Field label="Shift" group>
+            <Segmented fill label="Shift" value={shift} onChange={setShift} options={SHIFTS} />
           </Field>
           <Button
             className="w-full sm:col-span-2 lg:col-span-1 lg:w-auto"

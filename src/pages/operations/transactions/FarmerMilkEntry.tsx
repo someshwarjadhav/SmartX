@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
 import {
   DataTable,
   type Column,
@@ -70,6 +70,13 @@ const MILKS = [
   { Id: "B", Name: "Buffalo" },
   { Id: "M", Name: "Mix" },
 ];
+
+const BOTH = "Z";
+/** Shift picker of the entry form: Both saves the same entry for Morning and Evening (and shows both shifts) */
+const SHIFT_PICK = [...SHIFTS, { Id: BOTH, Name: "Both" }];
+const shiftsOf = (s: string): string[] =>
+  s === BOTH ? SHIFTS.map((x) => x.Id as string) : [s];
+const shiftHas = (sel: string, sh: string) => sel === BOTH || sel === sh;
 
 const num = (s: string) => {
   const n = parseFloat(s);
@@ -369,14 +376,16 @@ const FarmerMilkEntry: React.FC = () => {
       setNote(null);
       try {
         const results = await Promise.allSettled(
-          aIds.map((id) =>
-            getCollection({
-              vlccid: id,
-              shift: aShift,
-              milktype: aMilk,
-              fromdate: aDate,
-              todate: aDate,
-            }),
+          aIds.flatMap((id) =>
+            shiftsOf(aShift).map((sh) =>
+              getCollection({
+                vlccid: id,
+                shift: sh,
+                milktype: aMilk,
+                fromdate: aDate,
+                todate: aDate,
+              }),
+            ),
           ),
         );
         if (me !== stamp.current) return;
@@ -403,7 +412,7 @@ const FarmerMilkEntry: React.FC = () => {
         setRows(merged);
         if (failed > 0)
           setNote(
-            `${failed} of ${results.length} centres could not be loaded.`,
+            `${failed} of ${results.length} requests could not be loaded.`,
           );
       } catch (e) {
         if (me !== stamp.current) return;
@@ -454,9 +463,8 @@ const FarmerMilkEntry: React.FC = () => {
     setSnf("");
   };
 
-  const submit = async () => {
-    if (!valid || saving || !farmer) return;
-    setSaving(true);
+  const saveOne = async (sh: string, last: boolean): Promise<boolean> => {
+    if (!farmer) return false;
     const q = qtyN as number;
     const f = fatN as number;
     const s = snfN as number;
@@ -466,14 +474,18 @@ const FarmerMilkEntry: React.FC = () => {
     const tableIsOnThese =
       !!applied &&
       applied.ids.includes(vlc) &&
-      applied.shift === shift &&
+      shiftHas(applied.shift, sh) &&
       applied.milk === milk &&
       applied.date === date;
+    const tag =
+      shift === BOTH
+        ? `${SHIFTS.find((x) => x.Id === sh)?.Name ?? sh}: `
+        : "";
     try {
       const message = await postFarmerMilk({
         vlccid: vlc,
         farmerid: farmer.farmerId,
-        shift,
+        shift: sh,
         milktype: milk,
         entrydate: date,
         rateid: farmer.rateId || farmer.farmerId,
@@ -484,15 +496,17 @@ const FarmerMilkEntry: React.FC = () => {
         rate: String(rt),
         amount: am.toFixed(2),
       });
-      toast(message && message.length < 80 ? message : "Milk entry saved");
+      toast(
+        tag + (message && message.length < 80 ? message : "Milk entry saved"),
+      );
       forgetCachedLists();
       if (!tableIsOnThese) {
-        clearForm();
-        return;
+        if (last) clearForm();
+        return true;
       }
       const p: Pending = {
         vlc,
-        shift,
+        shift: sh,
         date,
         milk,
         farmerId: farmer.farmerId,
@@ -501,7 +515,7 @@ const FarmerMilkEntry: React.FC = () => {
         snf: s,
         row: {
           trdate: fmtDate(date),
-          shift,
+          shift: sh,
           vlccid: vlc,
           farmerid: farmer.farmerId,
           farmername: farmer.name || "",
@@ -516,7 +530,7 @@ const FarmerMilkEntry: React.FC = () => {
         },
       };
       setPending((x) => [...x, p]);
-      clearForm();
+      if (last) clearForm();
       await load(true);
 
       for (let i = 0; i < 5 && pendingRef.current.includes(p); i++) {
@@ -527,16 +541,31 @@ const FarmerMilkEntry: React.FC = () => {
       if (pendingRef.current.includes(p)) {
         setPending((x) => x.filter((y) => y !== p));
         toast(
-          "The portal list does not show this entry yet. Press Show to check again.",
+          `${tag}The portal list does not show this entry yet. Press Show to check again.`,
           "warn",
         );
       }
+      return true;
     } catch (e) {
       toast(
-        e instanceof ApiError ? e.message : "The entry could not be saved",
+        tag +
+          (e instanceof ApiError ? e.message : "The entry could not be saved"),
         "warn",
       );
       if (tableIsOnThese) await load(true);
+      return false;
+    }
+  };
+
+  /** Both = the same entry saved once for Morning and once for Evening; it stops at the first one that fails */
+  const submit = async () => {
+    if (!valid || saving || !farmer) return;
+    setSaving(true);
+    try {
+      const list = shiftsOf(shift);
+      for (let i = 0; i < list.length; i++) {
+        if (!(await saveOne(list[i], i === list.length - 1))) break;
+      }
     } finally {
       setSaving(false);
     }
@@ -550,7 +579,7 @@ const FarmerMilkEntry: React.FC = () => {
           (p) =>
             !!applied &&
             applied.ids.includes(p.vlc) &&
-            p.shift === applied.shift &&
+            shiftHas(applied.shift, p.shift) &&
             p.milk === applied.milk &&
             p.date === applied.date &&
             !rows.some((r) => matches(p, r)),
@@ -848,8 +877,8 @@ const FarmerMilkEntry: React.FC = () => {
               })
             }
           >
-            <div className="grid gap-4 px-5 pt-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 xl:grid-cols-5">
-              <Field label="Date">
+            <div className="grid gap-4 px-5 pt-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 xl:grid-cols-12">
+              <Field label="Date" className="xl:col-span-3">
                 <Input
                   type="date"
                   value={date}
@@ -857,7 +886,7 @@ const FarmerMilkEntry: React.FC = () => {
                   onChange={(e) => setDate(e.target.value)}
                 />
               </Field>
-              <Field label="VLC">
+              <Field label="VLC" className="xl:col-span-4">
                 <Select value={vlc} onChange={(e) => setVlc(e.target.value)}>
                   <option value={ALL}>{GLOBALLABELS.allCentres}</option>
                   {ids.map((id) => (
@@ -867,7 +896,7 @@ const FarmerMilkEntry: React.FC = () => {
                   ))}
                 </Select>
               </Field>
-              <Field label="Farmer Name">
+              <Field label="Farmer Name" className="xl:col-span-5">
                 <Select
                   disabled={isAll || farmerState === "loading"}
                   value={farmerText}
@@ -890,26 +919,23 @@ const FarmerMilkEntry: React.FC = () => {
                   ))}
                 </Select>
               </Field>
-              <Field label="Shift">
-                <Select
+              <Field label="Shift" group className="xl:col-span-4">
+                <Segmented
+                  fill
+                  label="Shift"
                   value={shift}
-                  onChange={(e) => setShift(e.target.value)}
-                >
-                  {SHIFTS.map((s) => (
-                    <option key={s.Id} value={s.Id}>
-                      {s.Name}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={setShift}
+                  options={SHIFT_PICK.map((s) => ({ value: s.Id as string, label: s.Name }))}
+                />
               </Field>
-              <Field label="Milk Type">
-                <Select value={milk} onChange={(e) => setMilk(e.target.value)}>
-                  {MILKS.map((m) => (
-                    <option key={m.Id} value={m.Id}>
-                      {m.Name}
-                    </option>
-                  ))}
-                </Select>
+              <Field label="Milk Type" group className="xl:col-span-4">
+                <Segmented
+                  fill
+                  label="Milk Type"
+                  value={milk}
+                  onChange={setMilk}
+                  options={MILKS.map((m) => ({ value: m.Id, label: m.Name }))}
+                />
               </Field>
             </div>
 

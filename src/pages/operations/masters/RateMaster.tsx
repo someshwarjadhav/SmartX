@@ -15,7 +15,7 @@ import {
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Modal } from "../../../components/operations/ui/Modal";
-import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { RateGridTable } from "../../../components/operations/RateGridTable";
@@ -635,7 +635,7 @@ const ShowRatesCard: React.FC<{
     <Card>
       <CardHeader title={<CardTitle icon={Tags}>Show Rates</CardTitle>} />
       <div className="space-y-5 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.8fr)_auto]">
           <Field label="Source Center">
             <CentreSelect
               centres={centres}
@@ -667,19 +667,19 @@ const ShowRatesCard: React.FC<{
               ))}
             </Select>
           </Field>
-          <Field label="Milk Type">
-            <Select
+          <Field label="Milk Type" group>
+            <Segmented
+              fill
+              label="Milk Type"
               value={milk}
               disabled={!milkOptions.length}
-              onChange={(e) => pickMilk(e.target.value)}
-            >
-              {!milkOptions.length && <option value="" />}
-              {milkOptions.map((m) => (
-                <option key={m} value={m}>
-                  {milkLabel(m)}
-                </option>
-              ))}
-            </Select>
+              onChange={pickMilk}
+              options={
+                milkOptions.length
+                  ? milkOptions.map((m) => ({ value: m, label: milkLabel(m) }))
+                  : [{ value: "", label: "—" }]
+              }
+            />
           </Field>
           <div className="flex items-end pb-2.5">
             <Check

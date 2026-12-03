@@ -8,7 +8,7 @@ import { Card, CardHeader } from '../../components/operations/ui/Card';
 import { Button } from '../../components/operations/ui/Button';
 import { Badge } from '../../components/operations/ui/Badge';
 import { Drawer } from '../../components/operations/ui/Modal';
-import { Field, Input, Select } from '../../components/operations/ui/Fields';
+import { Field, Input, Segmented, Select } from '../../components/operations/ui/Fields';
 import { PastDateInput } from '../../components/operations/ui/PastDateInput';
 import { DataTable, type Column } from '../../components/operations/ui/DataTable';
 import { PageHeader } from '../../components/operations/ui/PageHeader';
@@ -137,8 +137,8 @@ const Farmers: React.FC = () => {
         <div className="grid gap-x-4 gap-y-3 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:grid-cols-2 lg:grid-cols-4">
           <PlantMccField />
           <CentreField value={vlcc} onChange={setVlcc} />
-          <Field label={GLOBALLABELS.milkType}><Select value={milk} onChange={(e) => setMilk(e.target.value as MilkCode)}>{GLOBALSMILK.milkOptions.map((m) => <option key={m.Id} value={m.Id}>{m.Name}</option>)}</Select></Field>
-          <Field label={GLOBALLABELS.shift}><Select value={shift} onChange={(e) => setShift(e.target.value as ShiftCode)}>{GLOBALSSHIFT.shiftOptions.map((m) => <option key={m.Id} value={m.Id}>{m.Name}</option>)}</Select></Field>
+          <Field label={GLOBALLABELS.milkType} group className="sm:col-span-2"><Segmented fill label={GLOBALLABELS.milkType} value={milk} onChange={(v) => setMilk(v as MilkCode)} options={GLOBALSMILK.milkOptions.map((m) => ({ value: m.Id as string, label: m.Name }))} /></Field>
+          <Field label={GLOBALLABELS.shift} group className="sm:col-span-2"><Segmented fill label={GLOBALLABELS.shift} value={shift} onChange={(v) => setShift(v as ShiftCode)} options={GLOBALSSHIFT.shiftOptions.map((m) => ({ value: m.Id as string, label: m.Name }))} /></Field>
           <Field label="Show"><Select value={show} onChange={(e) => setShow(e.target.value as Show)}><option value="poured">Farmers who poured milk</option><option value="all">All registered farmers</option><option value="nomilk">Active, no milk</option><option value="inactive">Inactive</option></Select></Field>
           <Field label={GLOBALLABELS.fromDate}><PastDateInput type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label={GLOBALLABELS.toDate}><PastDateInput type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></Field>

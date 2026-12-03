@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import { Card, CardHeader } from '../../../components/operations/ui/Card';
 import { Button } from '../../../components/operations/ui/Button';
-import { Field, Input, Select } from '../../../components/operations/ui/Fields';
+import { Field, Input, Segmented, Select } from '../../../components/operations/ui/Fields';
 import { vlccOption } from '../../../services/vlcc/names';
 import { ApiError } from '../../../services/http/errors';
 import { ErrorBlock } from '../../../components/operations/Widget';
@@ -124,11 +124,15 @@ const DpuForm: React.FC<{ ids: string[] }> = ({ ids }) => {
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Morning Shift Start"><Input type="time" disabled={locked} value={s.mStart} onChange={(e) => set('mStart', e.target.value)} /></Field>
               <Field label="Morning Shift End"><Input type="time" disabled={locked} value={s.mEnd} onChange={(e) => set('mEnd', e.target.value)} /></Field>
-              <Field label="Milk Type">
-                <Select value={s.milkType} disabled={locked} onChange={(e) => set('milkType', e.target.value)}>
-                  {(DPU_MILK_TYPES.some((m) => m.value === s.milkType) ? DPU_MILK_TYPES : [{ value: s.milkType, label: s.milkType === '0' ? 'Default' : s.milkType }, ...DPU_MILK_TYPES])
-                    .map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-                </Select>
+              <Field label="Milk Type" group>
+                <Segmented
+                  fill
+                  label="Milk Type"
+                  value={s.milkType}
+                  disabled={locked}
+                  onChange={(v) => set('milkType', v)}
+                  options={DPU_MILK_TYPES.some((m) => m.value === s.milkType) ? DPU_MILK_TYPES : [{ value: s.milkType, label: s.milkType === '0' ? 'Default' : s.milkType }, ...DPU_MILK_TYPES]}
+                />
               </Field>
               <Field label="Evening Shift Start"><Input type="time" disabled={locked} value={s.eStart} onChange={(e) => set('eStart', e.target.value)} /></Field>
               <Field label="Evening Shift End"><Input type="time" disabled={locked} value={s.eEnd} onChange={(e) => set('eEnd', e.target.value)} /></Field>
