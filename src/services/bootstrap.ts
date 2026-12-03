@@ -481,6 +481,55 @@ export function clearSessionData() {
   Object.assign(GLOBALS, { userid: null, stationid: null });
 }
 
+
+export function addCenterLocally(c: {
+  id: string;
+  name: string;
+  stationId?: string;
+  routeId?: string;
+  active?: boolean;
+}): void {
+  const id = c.id.trim();
+  if (!id) return;
+  const name = cleanCentreName(c.name || "") || c.name.trim();
+  const known = data.centers.some((x) => x.id === id);
+  if (!known && c.active === false) return;
+  const extra: ExtraCentre = {
+    id,
+    name,
+    stationId: c.stationId || undefined,
+    routeId: c.routeId || undefined,
+  };
+  data = {
+    ...data,
+    centers: known
+      ? data.centers.map((x) =>
+          x.id === id
+            ? {
+                ...x,
+                name: name || x.name,
+                label: name || x.label,
+                stationId: c.stationId ?? x.stationId,
+              }
+            : x,
+        )
+      : [...data.centers, ...extraToCenters([extra])],
+  };
+  if (c.stationId && c.stationId !== id)
+    masterStations = { ...masterStations, [id]: c.stationId };
+  if (name) masterNames = { ...masterNames, [id]: name };
+  if (rawData) {
+    rawData = {
+      ...rawData,
+      extra: [...(rawData.extra ?? []).filter((e) => e.id !== id), extra],
+      stations: Object.keys(masterStations).length ? masterStations : null,
+      names: Object.keys(masterNames).length ? masterNames : null,
+    };
+    persist(vaultLoad<StoredData>(DATA_KEY)?.userId ?? "", rawData);
+  }
+  listeners.forEach((fn) => fn());
+}
+
 export async function refreshSessionCenters(): Promise<void> {
   const record = getSavedLoginRecord();
   if (!record) return;
