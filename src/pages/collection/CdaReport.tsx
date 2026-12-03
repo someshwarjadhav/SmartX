@@ -17,6 +17,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { Panel } from '../../components/ui/Panel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { usePagination } from '../../hooks/usePagination';
 import { useToast } from '../../hooks/useToast';
@@ -30,8 +32,6 @@ import type { MilkKind } from '../../types';
 import { getCdaReport, CDA_ALL_SHIFT_CODE, type CdaRaw, type CdaSide } from '../../services/report/cdaReport.api';
 import { MAX_PARALLEL_REQUESTS } from '../../services/config';
 import { todayIso } from '../../services/http/chunkCache';
-
-/* ---------- Types ---------- */
 
 type ShiftPick = Shift | 'both';
 type MilkPick = MilkKind | 'both';
@@ -73,11 +73,8 @@ type Diff = Pick<Metrics, 'weight' | 'fat' | 'snf' | 'rate' | 'amount'>;
 
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
-/* ---------- Numbers ---------- */
-
 const EMPTY: Metrics = { weight: 0, fat: 0, snf: 0, kgFat: 0, kgSnf: 0, rate: 0, amount: 0 };
 
-/** Days / shifts added up: litres and amount are summed, fat / SNF / rate are averages weighted by litres. */
 function metricsOf(items: CdaRaw[], pick: (r: CdaRaw) => CdaSide): Metrics {
   let qty = 0, kgFat = 0, kgSnf = 0, amount = 0, rateQty = 0;
   for (const r of items) {
@@ -95,16 +92,11 @@ function metricsOf(items: CdaRaw[], pick: (r: CdaRaw) => CdaSide): Metrics {
     snf: r2((kgSnf / qty) * 100),
     kgFat: r2(kgFat),
     kgSnf: r2(kgSnf),
-    // the server sends the rate when it has one, otherwise it is amount / litres
     rate: r2(rateQty > 0 ? rateQty / qty : amount / qty),
     amount: r2(amount),
   };
 }
 
-/**
- * Differences exactly as the client's "VLC Difference Report" sheet shows them:
- *   Composite-Actual = Actual - Composite, Dispatch-Actual = Actual - Dispatch, Composite-Dispatch = Dispatch - Composite
- */
 const delta = (from: Metrics, to: Metrics): Diff => ({
   weight: r2(to.weight - from.weight),
   fat: r2(to.fat - from.fat),
@@ -117,8 +109,6 @@ const isEmpty = (m: Metrics): boolean => !m.weight && !m.fat && !m.snf && !m.kgF
 
 const MILK_NAME: Record<'C' | 'B' | 'M', CdaRow['type']> = { C: 'Cow', B: 'Buffalo', M: 'Mix' };
 
-/* ---------- Table ---------- */
-
 const tone = (n: number): string => (n > 0 ? 'text-ok' : n < 0 ? 'text-danger' : '');
 
 const SET: Array<[keyof Metrics, string]> = [
@@ -130,7 +120,6 @@ const compositeActual = (r: Pick<CdaRow, 'composite' | 'actual'>): Diff => delta
 const dispatchActual = (r: Pick<CdaRow, 'dispatch' | 'actual'>): Diff => delta(r.dispatch, r.actual);
 const compositeDispatch = (r: Pick<CdaRow, 'composite' | 'dispatch'>): Diff => delta(r.composite, r.dispatch);
 
-/** what the last row of the sheet shows: all the rows added up */
 interface CdaTotal {
   type: string;
   composite: Metrics;
@@ -138,7 +127,6 @@ interface CdaTotal {
   actual: Metrics;
 }
 
-/** fixed widths (px) - names end with "..." (hover shows the whole name) so the long table does not stretch */
 const W = { id: 92, name: 190, type: 70, date: 92, metric: 78, amount: 96 };
 
 const setCols = (prefix: string, pick: (r: CdaRow) => Metrics): GroupColumn<CdaRow>[] =>
@@ -190,7 +178,6 @@ const HEADER_GROUPS = [
 
 const TOTAL_CELL = 'border border-line px-2.5 py-2.5 text-right font-bold tnum whitespace-nowrap';
 
-/** the bold last row of the table: Total / All selected VLCs / type / dates / every column added up */
 const TotalFooter: React.FC<{ total: CdaTotal; from: string; to: string }> = ({ total, from, to }) => {
   const m = (x: Metrics) => SET.map(([k]) => x[k]);
   const d = (x: Diff) => DIFF_SET.map(([k]) => x[k]);
@@ -214,8 +201,6 @@ const TotalFooter: React.FC<{ total: CdaTotal; from: string; to: string }> = ({ 
     </tfoot>
   );
 };
-
-/* ---------- Filter card ---------- */
 
 interface FilterProps {
   value: Filters;
@@ -283,18 +268,11 @@ const CdaFilters: React.FC<FilterProps> = ({ value, plantOptions, vlcOptions, on
   </section>
 );
 
-/* ---------- Page ---------- */
-
 const defaults = (): Filters => {
   const today = toISO(new Date());
   return { plant: '', vlcId: '', fromDate: today, toDate: today, shift: 'both', milk: 'both' };
 };
 
-/* ---------- remembered answers ----------
- * Every call (one VLC + milk type + shift + dates) is kept for a short time. Changing the milk type or the shift after Submit
- * therefore only asks the server for what is not loaded yet, and often shows the table at once.
- * Submit again with the same filters (or Retry) asks the server again. A range that includes today is never remembered.
- */
 type CdaTask = { vlccId: string; milk: 'C' | 'B' | 'M'; shift: string };
 const RECENT_KEEP_MS = 5 * 60_000;
 const OLD_KEEP_MS = 6 * 60 * 60_000;
@@ -327,7 +305,6 @@ const cdaSet = (from: string, to: string, t: CdaTask, rows: CdaRaw[]): void => {
   }
 };
 
-/** Runs the calls a few at a time, so a long VLC list never opens dozens of requests together. */
 async function pool<T>(items: T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const lane = async () => {
@@ -352,10 +329,9 @@ const CdaReport: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState({ failed: 0, total: 0 });
   const [error, setError] = useState<string | undefined>();
+  const [needle, setNeedle] = useState('');
 
-  // Plant/MCC -> VLC dropdowns: real plants / centres plus an "All" row; the first real plant and centre are selected by default
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
-  /** the centres a run covers: one VLC, or (All) every centre of the picked plant / of every plant */
   const idsOf = (f: Filters): string[] => centreIdsFor(centres, f.plant, f.vlcId);
   const labelOf = useMemo(() => new Map(centres.map((c) => [c.id, c.label])), [centres]);
   const shownVlc = scope.centre;
@@ -363,7 +339,6 @@ const CdaReport: React.FC = () => {
   const load = async (f: Filters, force = false) => {
     const id = ++runId.current;
     const milks: Array<'C' | 'B' | 'M'> = f.milk === 'cow' ? ['C'] : f.milk === 'buffalo' ? ['B'] : f.milk === 'mix' ? ['M'] : ['C', 'B', 'M'];
-    // "Both" shifts: one call when the server knows an "all shifts" code, otherwise Morning and Evening separately
     const shifts: string[] =
       f.shift === 'Morning' ? ['M']
       : f.shift === 'Evening' ? ['E']
@@ -371,7 +346,6 @@ const CdaReport: React.FC = () => {
       : ['M', 'E'];
     const tasks: CdaTask[] = idsOf(f).flatMap((vlccId) => milks.flatMap((milk) => shifts.map((shift) => ({ vlccId, milk, shift }))));
     const got: CdaRaw[] = [];
-    // calls that are already loaded are reused (not on Retry / Submit again with the same filters)
     const todo: CdaTask[] = [];
     for (const t of tasks) {
       const hit = force ? null : cdaGet(f.fromDate, f.toDate, t);
@@ -379,7 +353,6 @@ const CdaReport: React.FC = () => {
       else todo.push(t);
     }
     if (!todo.length) {
-      // everything is already here: show it at once, no loader
       setRaw(got);
       setFailed({ failed: 0, total: tasks.length });
       setError(undefined);
@@ -396,7 +369,6 @@ const CdaReport: React.FC = () => {
         got.push(...rows);
         cdaSet(f.fromDate, f.toDate, t, rows);
       } catch (e) {
-        // "Both" also asks for mix milk; a centre without mix milk may answer with an error, which is not a problem
         if (t.milk === 'M' && f.milk === 'both') {
           cdaSet(f.fromDate, f.toDate, t, []);
           return;
@@ -405,14 +377,13 @@ const CdaReport: React.FC = () => {
         firstError ||= e instanceof Error ? e.message : 'The CDA report could not be loaded.';
       }
     });
-    if (id !== runId.current) return; // a newer Show was pressed meanwhile
+    if (id !== runId.current) return;
     setRaw(got);
     setFailed({ failed: bad, total: tasks.length });
     setError(bad === todo.length && todo.length > 0 ? firstError : undefined);
     setLoading(false);
   };
 
-  /** the centres in the order of their id: the number in front of an id ("1. 500381") is the centre's station code, else its place here */
   const orderedIds = (f: Filters): string[] => [...idsOf(f)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const serialOf = (id: string, place: number): number => {
     const code = centres.find((c) => c.id === id)?.code?.trim() ?? '';
@@ -420,8 +391,7 @@ const CdaReport: React.FC = () => {
     return Number.isFinite(n) && n > 0 && n < 10000 ? n : place;
   };
 
-  /** one row for every VLC and milk type that has a record, the whole date range added up (From Date / To Date columns) */
-  const rows = useMemo<CdaRow[]>(() => {
+  const allRows = useMemo<CdaRow[]>(() => {
     const out: CdaRow[] = [];
     const kinds: Array<'C' | 'B' | 'M'> = applied.milk === 'cow' ? ['C'] : applied.milk === 'buffalo' ? ['B'] : applied.milk === 'mix' ? ['M'] : ['C', 'B', 'M'];
     orderedIds(applied).forEach((vlccId, i) => {
@@ -442,7 +412,19 @@ const CdaReport: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, applied, labelOf, centres]);
 
-  /** the Total row: the rows above added up (weight, Kg and amount are sums; fat / SNF / rate are averages weighted by weight) - the same numbers the Excel Total row formulas give */
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [
+        r.customId,
+        r.vlcc,
+        r.type,
+        ...SET.map(([k]) => r.composite[k]),
+        ...SET.map(([k]) => r.dispatch[k]),
+        ...SET.map(([k]) => r.actual[k]),
+      ]),
+    [allRows, needle],
+  );
+
   const total = useMemo<CdaTotal>(() => {
     const sum = (pick: (r: CdaRow) => Metrics): Metrics => {
       const ms = rows.map(pick);
@@ -472,34 +454,24 @@ const CdaReport: React.FC = () => {
     const rangeError = validateDateRange(draft.fromDate, draft.toDate) ?? validatePastLimit(draft.fromDate);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, 'warn');
       return;
     }
     if (!shownVlc || !idsOf({ ...draft, plant: scope.plant, vlcId: shownVlc }).length) {
       setError('No VLC is available for this login.');
-      toast.show('No VLC is available for this login.', 'warn');
       return;
     }
     setError(undefined);
     const next: Filters = { ...draft, plant: scope.plant, vlcId: shownVlc };
-    // Submit again with the same filters = a refresh from the server; new filters reuse what is already loaded
     const same = submitted && JSON.stringify(applied) === JSON.stringify(next);
     setApplied(next);
     setSubmitted(true);
     pager.reset();
     void load(next, same);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 
-  /**
-   * Excel Export = the client's "VLC Difference Report" sheet: header on row 1, ONE row for every VLC and milk type
-   * (VLC ID = custom station id, VLC Name, Type, From Date, To Date, Composite x7, Dispatch x7, Actual x7, then the three differences x5 = 41 columns)
-   * and a bold Total row at the end ("Total" / "All selected VLCs") with real Excel formulas.
-   */
   const buildExcelTable = (): ExportTable => {
     const columns: ExportColumn[] = [{ header: 'VLC ID' }, { header: 'VLC Name' }, { header: 'Type' }, { header: 'From Date' }, { header: 'To Date' }];
-    // Composite / Dispatch / Actual: 7 columns each, starting at column 5, 12 and 19
     (['Composite', 'Dispatch', 'Actual'] as const).forEach((group, g) => {
       const w = 5 + g * 7;
       columns.push(
@@ -512,8 +484,7 @@ const CdaReport: React.FC = () => {
         { header: `${group} Amount`, type: 'dec2', total: 'sum' },
       );
     });
-    // differences: 5 columns each (Weight, Fat, SNF, Rate, Amount). Their Total = the second group's total minus the first group's total.
-    const OFFSET = [0, 1, 2, 5, 6]; // position of Weight, Fat, SNF, Rate, Amount inside a 7-column group
+    const OFFSET = [0, 1, 2, 5, 6];
     const GROUP_AT = { Composite: 5, Dispatch: 12, Actual: 19 } as const;
     const DIFFS: Array<[string, keyof typeof GROUP_AT, keyof typeof GROUP_AT]> = [
       ['Composite-Actual', 'Composite', 'Actual'],
@@ -544,9 +515,6 @@ const CdaReport: React.FC = () => {
   };
 
   const excelRows = rows.length;
-  // PDF Export and CSV Export are switched off (commented out) on this report for now.
-  // To show them again: use the first line below and delete the second one.
-  // const base: ExportAction[] = reportActions({ build: buildExcelTable, count: rows.length, unit: 'rows', toast: toast.show, without: ['print'] });
   const base: ExportAction[] = reportActions({ build: buildExcelTable, count: rows.length, unit: 'rows', toast: toast.show, without: ['print', 'pdf', 'csv'] });
   const actions: ExportAction[] = base.map((a) =>
     a.id === 'excel'
@@ -570,7 +538,6 @@ const CdaReport: React.FC = () => {
 
       <CdaFilters value={{ ...draft, plant: scope.plant, vlcId: shownVlc }} plantOptions={scope.plantOptions} vlcOptions={scope.centreOptions} onChange={(patch) => {
         setDraft((d) => ({ ...d, plant: scope.plant, vlcId: shownVlc, ...patch }));
-        // after Submit, a new milk type / shift shows at once: loaded calls are reused, only the missing ones are asked
         if (submitted && ('milk' in patch || 'shift' in patch)) {
           const next: Filters = { ...applied, ...('milk' in patch ? { milk: patch.milk as Filters['milk'] } : {}), ...('shift' in patch ? { shift: patch.shift as Filters['shift'] } : {}) };
           setApplied(next);
@@ -599,13 +566,22 @@ const CdaReport: React.FC = () => {
                 pageSize={pager.pageSize}
                 onPageSize={pager.setPageSize}
                 sizeLabel="Result per page"
+                filters={
+                  <TableSearch
+                    value={needle}
+                    onChange={(v) => {
+                      setNeedle(v);
+                      pager.reset();
+                    }}
+                  />
+                }
                 actions={<ExportBar actions={actions} disabled={loading || rows.length === 0} />}
               />
 
               {loading ? (
                 <ReportLoader label="Loading CDA report…" />
               ) : rows.length === 0 ? (
-                <EmptyState icon={SearchX} title="No data found" text="No CDA record for this VLC and these dates." />
+                <EmptyState icon={SearchX} title="No data found" text={needle.trim() ? 'Nothing matches your search.' : 'No CDA record for this VLC and these dates.'} />
               ) : (
                 <GroupedTable columns={COLUMNS} rows={pager.visible} rowKey={(r) => r.id} ariaLabel="CDA report" headerGroups={HEADER_GROUPS} minWidth={COLUMNS.reduce((a, c) => a + (c.width ?? 90), 0)} footer={<TotalFooter total={total} from={applied.fromDate} to={applied.toDate} />} />
               )}

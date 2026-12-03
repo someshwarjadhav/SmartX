@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { LockOpen, Search, Snowflake } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Select } from "../../../components/operations/ui/Fields";
 import {
   DataTable,
   type Column,
@@ -27,6 +27,7 @@ import {
 } from "../../../services/administrator/billFreeze.api";
 import { ApiError } from "../../../services/http/errors";
 import { pick, type Obj } from "../../../services/utils/loose";
+import { filterRows } from "../../../lib/tableSearch";
 
 interface Row {
   raw: Obj;
@@ -37,7 +38,6 @@ interface Row {
   start: string;
   end: string;
 }
-
 
 const showDate = (s: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
@@ -75,6 +75,7 @@ const BillUnfreeze: React.FC = () => {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needle, setNeedle] = useState("");
 
   const [toUnfreeze, setToUnfreeze] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,6 +100,21 @@ const BillUnfreeze: React.FC = () => {
     }
   };
 
+  const visibleRows = useMemo(
+    () =>
+      filterRows(rows, needle, (r) => [
+        r.id,
+        r.villageId,
+        vlccCode(r.villageId),
+        r.villageName,
+        r.start,
+        showDate(r.start),
+        r.end,
+        showDate(r.end),
+      ]),
+    [rows, needle],
+  );
+
   const show = async () => {
     if (loading || !vlc) return;
     setApplied(vlc);
@@ -112,7 +128,6 @@ const BillUnfreeze: React.FC = () => {
     try {
       await unfreezeBill(row.raw, applied);
       const list = await load(applied);
-      // The list is the proof: if the bill is still in it, the server did not lift the freeze.
       if (list?.some((r) => r.id === row.id && r.start === row.start)) {
         toast(
           `Bill ${row.id || ""} is still frozen. The server did not accept the request.`,
@@ -222,15 +237,25 @@ const BillUnfreeze: React.FC = () => {
         </Card>
       </Reveal>
 
-      {/* Always on screen: empty (headers only) until Show is pressed */}
       <Reveal delay={0.1}>
         <Card>
           <ReportBar
-            count={applied ? rows.length : 0}
+            count={applied ? visibleRows.length : 0}
             hideCount={loading}
             disabled
             kinds={[]}
             onExport={() => undefined}
+            left={
+              <div className="w-56 max-w-full">
+                <Input
+                  icon={<Search size={16} />}
+                  placeholder="Search any column"
+                  aria-label="Search frozen bills"
+                  value={needle}
+                  onChange={(e) => setNeedle(e.target.value)}
+                />
+              </div>
+            }
           />
           {loading ? (
             <MilkLoader label="Loading frozen bills…" />
@@ -239,12 +264,14 @@ const BillUnfreeze: React.FC = () => {
           ) : (
             <DataTable
               columns={columns}
-              rows={rows}
+              rows={visibleRows}
               rowKey={(r) => r.key}
               minWidth={760}
               empty={
                 <p className="px-6 py-10 text-center text-sm text-mute">
-                  {applied
+                  {applied && rows.length > 0
+                    ? "Nothing matches your search."
+                    : applied
                     ? "No frozen bill for this VLC."
                     : "Choose a VLC and press Show to see its frozen bills."}
                 </p>

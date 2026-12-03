@@ -1,9 +1,10 @@
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Save } from "lucide-react";
+import { RefreshCw, Save, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { filterRows } from "../../../lib/tableSearch";
 import {
   DataTable,
   type Column,
@@ -34,18 +35,15 @@ const DpuSyncAsync: React.FC = () => {
   const [picked, setPicked] = useState("");
   const vlc = picked || options[0]?.id || "";
 
-  // centre whose farmers are on screen now
   const [applied, setApplied] = useState<string | null>(null);
   const [rows, setRows] = useState<SyncMember[]>([]);
-  // true once a tick was changed on screen and not yet sent to the server
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needle, setNeedle] = useState("");
 
-  // ignore replies of an older request when the centre is changed quickly
   const reqId = useRef(0);
 
-  /** get API: fills the table below for the selected centre */
   const load = useCallback(async (centre: string, keepTicks?: string[]) => {
     const id = ++reqId.current;
     setLoading(true);
@@ -75,7 +73,6 @@ const DpuSyncAsync: React.FC = () => {
     }
   }, []);
 
-  // centre selected (or the first centre appears) -> farmers load by themselves, no Submit needed
   useEffect(() => {
     if (!vlc) return;
     setRows([]);
@@ -83,7 +80,6 @@ const DpuSyncAsync: React.FC = () => {
     void load(vlc);
   }, [vlc, load]);
 
-  /** Submit: saves the ticks that were changed on screen (update API), then reloads the list */
   const submit = async () => {
     if (loading || !vlc) return;
     if (!dirty || !applied) {
@@ -102,7 +98,7 @@ const DpuSyncAsync: React.FC = () => {
           : "Sync/Async could not be updated. Please try again.",
         "error",
       );
-      return; // ticks stay on screen so the user can press Submit again
+      return;
     }
     toast("Sync/Async updated successfully");
     await load(applied, sent);
@@ -114,6 +110,12 @@ const DpuSyncAsync: React.FC = () => {
     );
     setDirty(true);
   };
+
+  const visibleRows = useMemo(
+    () =>
+      filterRows(rows, needle, (r) => [r.id, r.name, r.synced ? "synced" : "unsynced"]),
+    [rows, needle],
+  );
 
   const allOn = rows.length > 0 && rows.every((r) => r.synced);
   const someOn = rows.some((r) => r.synced);
@@ -217,17 +219,28 @@ const DpuSyncAsync: React.FC = () => {
       <Reveal delay={0.1}>
         <Card>
           <ReportBar
-            count={applied ? rows.length : 0}
+            count={applied ? visibleRows.length : 0}
             hideCount={loading}
             disabled
             kinds={[]}
             onExport={() => undefined}
             left={
-              dirty ? (
-                <span className="text-sm font-semibold text-brand">
-                  Ticks changed. Press Submit to save.
-                </span>
-              ) : undefined
+              <>
+                <div className="w-56 max-w-full">
+                  <Input
+                    icon={<Search size={16} />}
+                    placeholder="Search any column"
+                    aria-label="Search farmers"
+                    value={needle}
+                    onChange={(e) => setNeedle(e.target.value)}
+                  />
+                </div>
+                {dirty && (
+                  <span className="text-sm font-semibold text-brand">
+                    Ticks changed. Press Submit to save.
+                  </span>
+                )}
+              </>
             }
           />
           {loading ? (
@@ -237,13 +250,15 @@ const DpuSyncAsync: React.FC = () => {
           ) : (
             <DataTable
               columns={columns}
-              rows={rows}
+              rows={visibleRows}
               rowKey={(r) => r.id}
               pageSize={100}
               minWidth={560}
               empty={
                 <p className="px-6 py-10 text-center text-sm text-mute">
-                  {applied
+                  {applied && rows.length > 0
+                    ? "Nothing matches your search."
+                    : applied
                     ? "No farmers found for this centre."
                     : "Choose a centre to see its farmers."}
                 </p>

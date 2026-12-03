@@ -53,6 +53,8 @@ import { Segmented } from "../../components/ui/Segmented";
 import { Select } from "../../components/ui/Select";
 import { Switch } from "../../components/ui/Switch";
 import { TableToolbar } from "../../components/ui/TableToolbar";
+import { TableSearch } from "../../components/ui/TableSearch";
+import { filterRows } from "../../lib/tableSearch";
 import { Toast } from "../../components/ui/Toast";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
@@ -127,7 +129,6 @@ interface FormProps {
   onSubmit: (record: FarmerRecord, isEdit: boolean) => void;
   onCancel: () => void;
   centreOptions: { value: string; label: string }[];
-  /** every centre with its plant (MCC), from the API: feeds the Plant/MCC Name dropdown */
   centres: CentreOpt[];
 }
 
@@ -143,13 +144,11 @@ interface Values {
   accountNo: string;
   aadhaar: string;
   active: boolean;
-  /** farmercow column: cow / buff */
   cow: string;
 }
 
 type Errors = Partial<Record<keyof Values, string>>;
 
-/** the farmercow column holds `cow` or `buff` */
 const normCow = (v?: string): string => {
   const t = (v ?? "").trim().toLowerCase();
   if (t.startsWith("cow")) return "cow";
@@ -224,7 +223,6 @@ const FarmerForm: React.FC<FormProps> = ({
   const [errors, setErrors] = useState<Errors>({});
   const codeTouched = useRef(false);
 
-  // Plant/MCC Name: plants and their centres come from the API; "All" shows every centre. When editing, the plant of the farmer's centre is shown.
   const [plantPick, setPlantPick] = useState<string>(ALL);
   const editingPlant = editing
     ? centres.find((c) => c.id === editing.vlcId)?.mccId
@@ -275,7 +273,6 @@ const FarmerForm: React.FC<FormProps> = ({
   const changePlant = (plant: string) => {
     setPlantPick(plant);
     const list = centres.filter((c) => plant === ALL || c.mccId === plant);
-    // the picked centre is not under the new plant: move to the first centre of that plant
     if (list.length && !list.some((c) => c.id === values.vlcId))
       changeCentre(list[0].id);
   };
@@ -593,7 +590,6 @@ interface ListProps {
   counts: { all: number; verified: number; unverified: number };
   busyKeys: Set<string>;
   onVerify: (record: FarmerRecord, verified: boolean) => void;
-  /** the centre id as the screens show it (station code), not the id the server stores */
   codeOf: (vlcId: string) => string;
 }
 
@@ -617,7 +613,27 @@ const FarmerList: React.FC<ListProps> = ({
   onVerify,
   codeOf,
 }) => {
-  const pager = usePagination(rows);
+  const [needle, setNeedle] = useState("");
+  const shown = useMemo(
+    () =>
+      filterRows(rows, needle, (r) => [
+        codeOf(r.vlcId),
+        r.vlcId,
+        r.farmerId,
+        r.name,
+        r.bankHolder,
+        r.address,
+        r.mobile,
+        r.bankName,
+        r.ifsc,
+        r.accountNo,
+        r.aadhaar,
+        r.active ? "active" : "inactive",
+        r.verified ? "verified" : "unverified",
+      ]),
+    [rows, needle, codeOf],
+  );
+  const pager = usePagination(shown);
   const pageKeys = useMemo(() => pager.visible.map(farmerKey), [pager.visible]);
   const checkedOnPage = pageKeys.filter((k) => selected.has(k)).length;
   const changedCount = useMemo(
@@ -774,6 +790,15 @@ const FarmerList: React.FC<ListProps> = ({
             />
           </div>
         }
+        search={
+          <TableSearch
+            value={needle}
+            onChange={(v) => {
+              setNeedle(v);
+              pager.reset();
+            }}
+          />
+        }
         actions={
           <>
             <ExportBar
@@ -813,6 +838,12 @@ const FarmerList: React.FC<ListProps> = ({
 
       {loading ? (
         <ReportLoader label="Loading farmers…" />
+      ) : rows.length > 0 && shown.length === 0 ? (
+        <EmptyState
+          icon={UsersRound}
+          title="No farmers found"
+          text="Nothing matches your search."
+        />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={UsersRound}
@@ -840,7 +871,7 @@ const FarmerList: React.FC<ListProps> = ({
         />
       )}
 
-      {!loading && rows.length > 0 && (
+      {!loading && shown.length > 0 && (
         <Pagination
           page={pager.page}
           pageSize={pager.pageSize}
@@ -862,7 +893,6 @@ const FarmerMaster: React.FC = () => {
   );
   const ids = useMemo(() => centreOptions.map((c) => c.value), [centreOptions]);
   const idsKey = ids.join(",");
-  // centre id as the screens show it (station code) <-> the id the server stores
   const codeOf = useCallback(
     (id: string): string => centers.find((c) => c.id === id)?.code || id,
     [centers],
@@ -1038,7 +1068,6 @@ const FarmerMaster: React.FC = () => {
   };
 
   const importRecords = async (records: FarmerRecord[], invalid: number) => {
-    // the sheet may carry the station code (as the Excel export writes it): it is turned back into the centre id here
     records = records.map((r) => ({
       ...r,
       vlcId: codeToId[r.vlcId] ?? r.vlcId,

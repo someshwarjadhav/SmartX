@@ -9,6 +9,8 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Pagination } from "../../components/ui/Pagination";
+import { TableSearch } from "../../components/ui/TableSearch";
+import { filterRows } from "../../lib/tableSearch";
 import { AnimatedNumber } from "../../components/ui/AnimatedNumber";
 import { KindChip, KindDot } from "../../components/operations/KindChip";
 import { LoadingBlock, Notice } from "../../components/operations/Widget";
@@ -28,7 +30,6 @@ import { clipTitle } from '../../lib/clipTitle';
 
 const REFRESH_MS = 60_000;
 
-// Colour of each milk type comes from the active SmartX theme (cow / buffalo / mix tokens).
 const KIND_STYLE: Record<string, { text: string; bar: string; tint: string; ring: string }> = {
   cow: { text: "text-cow", bar: "bg-cow", tint: "bg-cow/12", ring: "ring-cow/40" },
   buffalo: { text: "text-buffalo", bar: "bg-buffalo", tint: "bg-buffalo/12", ring: "ring-buffalo/40" },
@@ -45,6 +46,7 @@ const LiveCollection: React.FC = () => {
   const today = todayISO();
   const [running, setRunning] = useState(true);
   const [entryPage, setEntryPage] = useState(1);
+  const [needle, setNeedle] = useState("");
   const [entrySize, setEntrySize] = useState(DEFAULT_PAGE_SIZE);
   const [centrePage, setCentrePage] = useState(1);
   const [centreSize, setCentreSize] = useState(DEFAULT_PAGE_SIZE);
@@ -67,7 +69,6 @@ const LiveCollection: React.FC = () => {
   );
   const latest = feed[0];
 
-  // Entries that arrive between two refreshes are lit for a moment.
   const seen = useRef<Set<string> | null>(null);
   const lit = useRef<Set<string>>(new Set());
   const keysNow = feed.map((r) => r.key);
@@ -113,12 +114,26 @@ const LiveCollection: React.FC = () => {
 
   const loading = isLoadingQ(q);
   const pageCount = (n: number, s: number) => Math.max(1, Math.ceil(n / s));
-  const entryAt = Math.min(entryPage, pageCount(feed.length, entrySize));
-  const entryRows = feed.slice((entryAt - 1) * entrySize, entryAt * entrySize);
+  const shownFeed = useMemo(
+    () =>
+      filterRows(feed, needle, (r) => [
+        r.farmerId,
+        r.farmerName,
+        r.vlccid,
+        vlccTitle(r.vlccid, r.village),
+        r.milk,
+        r.liter,
+        r.fat,
+        r.snf,
+        r.amount,
+      ]),
+    [feed, needle],
+  );
+  const entryAt = Math.min(entryPage, pageCount(shownFeed.length, entrySize));
+  const entryRows = shownFeed.slice((entryAt - 1) * entrySize, entryAt * entrySize);
   const centreAt = Math.min(centrePage, pageCount(perCentre.length, centreSize));
   const centreRows = perCentre.slice((centreAt - 1) * centreSize, centreAt * centreSize);
 
-  // Drives the thin progress bar under the hero; restarts after every successful refresh.
   const [cycle, setCycle] = useState(0);
   useEffect(() => {
     if (q.updatedAt) setCycle((c) => c + 1);
@@ -150,7 +165,6 @@ const LiveCollection: React.FC = () => {
       />
       <Notice q={q} />
 
-      {/* Control-room strip: the day so far at a glance */}
       <section
         className="relative overflow-hidden rounded-3xl border border-white/10 p-4 text-deep-ink shadow-pop sm:p-6"
         style={{ background: "linear-gradient(135deg, rgb(var(--deep)) 0%, rgb(var(--deep) / .94) 55%, rgb(var(--brand) / .6) 190%)" }}
@@ -191,7 +205,6 @@ const LiveCollection: React.FC = () => {
         </div>
       </section>
 
-      {/* Milk type split */}
       <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
         {totals.map((t) => {
           const st = styleOf(t.k);
@@ -223,7 +236,6 @@ const LiveCollection: React.FC = () => {
 
       <div className="grid items-start gap-5 sm:gap-6 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
-          {/* Latest slip, drawn like a weighing-scale receipt */}
           <Panel
             title="Latest slip"
             subtitle="The newest sample received today"
@@ -289,7 +301,6 @@ const LiveCollection: React.FC = () => {
             </AnimatePresence>
           </Panel>
 
-          {/* Centres today */}
           <Panel
             title="Centres today"
             subtitle={`${perCentre.filter((c) => c.count > 0).length} of ${perCentre.length} centres have sent samples`}
@@ -327,7 +338,6 @@ const LiveCollection: React.FC = () => {
           </Panel>
         </div>
 
-        {/* Incoming entries: table on wide screens, cards on phones */}
         <Panel
           title="Incoming entries"
           subtitle={`Newest first · ${feed.length} today`}
@@ -337,6 +347,18 @@ const LiveCollection: React.FC = () => {
             loading ? <MilkLoader label="Loading entries…" /> : <EmptyState icon={Radio} title="No entries yet" text="Nothing has been received from the centres today." />
           ) : (
             <>
+              <div className="border-b border-line bg-soft/50 px-4 py-3 sm:px-5">
+                <TableSearch
+                  value={needle}
+                  onChange={(v) => {
+                    setNeedle(v);
+                    setEntryPage(1);
+                  }}
+                />
+              </div>
+              {shownFeed.length === 0 && (
+                <EmptyState icon={Radio} title="No entries found" text="Nothing matches your search." />
+              )}
               <div className="hidden overflow-x-auto md:block">
                 <table className="clip-cells w-full border-separate border-spacing-0 text-[13px]" onMouseOver={clipTitle}>
                   <thead>
@@ -399,7 +421,7 @@ const LiveCollection: React.FC = () => {
               <Pagination
                 page={entryAt}
                 pageSize={entrySize}
-                total={feed.length}
+                total={shownFeed.length}
                 onPage={setEntryPage}
                 onPageSize={(n) => { setEntrySize(n); setEntryPage(1); }}
                 sizes={PAGE_SIZE_OPTIONS}

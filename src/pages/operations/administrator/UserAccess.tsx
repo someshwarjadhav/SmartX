@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
+import { Input } from '../../../components/operations/ui/Fields';
 import { Card } from '../../../components/operations/ui/Card';
 import { Button } from '../../../components/operations/ui/Button';
 import { SearchSelect } from '../../../components/operations/ui/SearchSelect';
@@ -40,6 +41,7 @@ const UserAccess: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [menuTick, setMenuTick] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [needle, setNeedle] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -85,6 +87,13 @@ const UserAccess: React.FC = () => {
 
   const userOptions = useMemo(() => users.map((u) => ({ value: u.id, label: u.label })), [users]);
   const forms = useMemo(() => modules.flatMap((m) => m.forms), [modules]);
+  const shownModules = useMemo(() => {
+    const n = needle.trim().toLowerCase();
+    if (!n) return modules;
+    return modules
+      .map((m) => (m.name.toLowerCase().includes(n) ? m : { ...m, forms: m.forms.filter((f) => f.name.toLowerCase().includes(n)) }))
+      .filter((m) => m.forms.length > 0);
+  }, [modules, needle]);
   const total = forms.length;
   const checkedCount = forms.filter((f) => f.checked).length;
   const allChecked = total > 0 && checkedCount === total;
@@ -103,10 +112,9 @@ const UserAccess: React.FC = () => {
     if (!userId || saving || loading || error || !total) return;
     setSaving(true);
     try {
-      const sent = checkedKeys(modules); 
+      const sent = checkedKeys(modules);
       await postData(buildAccessFormData(userId, modules));
 
-     
       const fresh = await getAccessMenu(userId);
       setModules(fresh);
       setSaved(Object.fromEntries(fresh.flatMap((x) => x.forms.map((f) => [f.key, f.checked]))));
@@ -146,7 +154,7 @@ const UserAccess: React.FC = () => {
             </Button>
           </div>
           {usersError && <ErrorBlock compact message={usersError} onRetry={() => setUserTick((t) => t + 1)} />}
-         
+
           {!userId ? (
             <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-line px-6 py-14 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/12 text-brand">
@@ -161,6 +169,10 @@ const UserAccess: React.FC = () => {
           ) : total === 0 ? (
             <p className="px-1 py-8 text-center text-sm text-mute">The portal returned no forms for this user.</p>
           ) : (
+            <>
+            <div className="w-56 max-w-full">
+              <Input icon={<Search size={16} />} placeholder="Search module or form" aria-label="Search forms" value={needle} onChange={(e) => setNeedle(e.target.value)} />
+            </div>
             <div className="max-h-[70vh] overflow-auto rounded-xl border border-line">
               <table className="w-full min-w-[34rem] border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-soft text-left">
@@ -185,7 +197,12 @@ const UserAccess: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {modules.map((m) =>
+                  {shownModules.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-8 text-center text-mute">Nothing matches your search.</td>
+                    </tr>
+                  )}
+                  {shownModules.map((m) =>
                     m.forms.map((f, i) => (
                       <tr key={f.key} className="border-t border-line hover:bg-brand/[0.05]">
                         {i === 0 && (
@@ -213,6 +230,7 @@ const UserAccess: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </Card>
       </Reveal>

@@ -33,6 +33,8 @@ import { Pagination } from "../../components/ui/Pagination";
 import { Panel } from "../../components/ui/Panel";
 import { StatCard } from "../../components/ui/StatCard";
 import { TableToolbar } from "../../components/ui/TableToolbar";
+import { TableSearch } from "../../components/ui/TableSearch";
+import { filterRows } from "../../lib/tableSearch";
 import { Toast } from "../../components/ui/Toast";
 import { usePagination } from "../../hooks/usePagination";
 import { useReportColumns } from "../../hooks/useSessionData";
@@ -65,8 +67,6 @@ import {
 } from "../../assets/excel/bansiExcel";
 import { BansiCollectionTable } from "../../components/ui/BansiCollectionTable";
 import { titleCase } from "../../lib/titleCase";
-
-/* ---------- Filter card ---------- */
 
 type KindFilter = MilkKind | "both";
 type ShiftFilter = Shift | "both";
@@ -198,11 +198,8 @@ const FarmerCollectionFilters: React.FC<FilterProps> = ({
   );
 };
 
-/* ---------- Page ---------- */
-
 const defaults = (): CollectionFilters => {
   const today = toISO(new Date());
-  // plant / centre '' = the first plant and its first centre (no "All" row in the dropdowns)
   return {
     plant: "",
     centre: "",
@@ -356,7 +353,6 @@ const COLUMNS: Column<CollectionEntry>[] = [
   },
 ];
 
-/** Report-access column names (userReportConfig) each table column can be called by. */
 const COLUMN_ALIASES: Record<string, string[]> = {
   station: ["stationid", "station"],
   date: ["date", "trdate", "collectiondate"],
@@ -384,10 +380,6 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   amount: ["amount", "amt"],
 };
 
-/**
- * Export columns for PDF / CSV / Print: same keys as COLUMNS, so columns hidden for this login are left out too.
- * `total` = how the Total row is calculated (see TotalKind in lib/exporters).
- */
 type ExportCol = {
   key: string;
   header: string;
@@ -471,10 +463,7 @@ const EXPORT_COLS: ExportCol[] = [
   },
 ];
 
-/* ---------- STIPL Excel layouts (Old Excel Export / New Excel Export) ---------- */
-
 const r2 = (n: number): number => Math.round(n * 100) / 100;
-/** Kg Fat / Kg Snf: the portal rounds with toFixed(2) (9.5 L x 5.0 fat = 0.475 -> 0.47); Math.round gave 0.48 */
 const r2Fixed = (n: number): number => Number(n.toFixed(2));
 const KIND_TEXT: Record<string, string> = {
   cow: "Cow",
@@ -484,7 +473,6 @@ const KIND_TEXT: Record<string, string> = {
 
 interface SheetCol {
   header: string;
-  /** 'sum' | 'wavg' (weighted by Liter) | 'ratio' (Amount / Liter) -> formula in the Total row */
   total?: "sum" | "wavg" | "ratio";
   num?: boolean;
   value: (r: CollectionEntry) => string | number;
@@ -496,10 +484,8 @@ const SHEET_COLS: Record<string, SheetCol> = {
   shift: { header: "Shift", value: (r) => (r.shift === "Morning" ? "M" : "E") },
   kind: { header: "Milk Type", value: (r) => KIND_TEXT[r.kind] ?? r.kind },
   farmerId: { header: "Farmer Id", value: (r) => r.farmerId },
-  // Excel exports: the name exactly as the server sends it (original case, blank when the server has no name)
   name: { header: "Name", value: (r) => r.farmerRaw ?? r.farmer },
   litres: { header: "Liter", total: "sum", num: true, value: (r) => r.litres },
-  // Kg: the server's own Kg; when it is missing / 0 the sheet uses Liter x 1.03 (same as the portal's farmercollection.xlsx)
   kg: {
     header: "Kg",
     total: "sum",
@@ -518,7 +504,6 @@ const SHEET_COLS: Record<string, SheetCol> = {
   time: { header: "Time", value: (r) => r.time },
   rate: { header: "Rate", total: "ratio", num: true, value: (r) => r.rate },
   amount: { header: "Amount", total: "sum", num: true, value: (r) => r.amount },
-  // BranchId = the DPU field `usbflag` (mapped into branchId by farmer.mapper.ts)
   branch: { header: "BranchId", value: (r) => r.branchId || "1" },
   stationName: {
     header: "Station Name",
@@ -541,9 +526,6 @@ const SHEET_COLS: Record<string, SheetCol> = {
   sampleNo: { header: "Sample No", value: (r) => r.sampleNo ?? "" },
 };
 
-/**
- * New Excel Export = the portal's 101010.xlsx: 22 columns, Station Id first, plain data rows only (NO Total row).
- */
 const NEW_ORDER = [
   "station",
   "date",
@@ -568,11 +550,6 @@ const NEW_ORDER = [
   "collTime",
   "sampleNo",
 ];
-/**
- * Old Excel Export = the portal's farmercollection.xlsx: 22 columns, Date first, plain data rows only (NO Total row).
- * Like the portal's file, every cell is TEXT ("3.00", "10.00", farmer id "1" ...): selecting a column does not show a Sum in the
- * status bar, and AutoSum only types an empty =SUM( ) formula instead of adding the cells up.
- */
 const OLD_ORDER = [
   "date",
   "farmerId",
@@ -598,14 +575,12 @@ const OLD_ORDER = [
   "sampleNo",
 ];
 
-/** always a real number (never text) for the numeric columns */
 const asNumber = (v: string | number): number => {
   const n =
     typeof v === "number" ? v : Number(String(v).replace(/,/g, "").trim());
   return Number.isFinite(n) ? r2(n) : 0;
 };
 
-/** a column whose every value is a whole number without leading zeros (farmer id 3, branch id 1 ...) is written as REAL numbers, not text */
 const PLAIN_INT = /^(0|[1-9]\d{0,14})$/;
 const ID_COLS = new Set(["farmerId", "branch", "sampleNo"]);
 
@@ -626,10 +601,7 @@ function sheetTable(
     cols.findIndex((c) => c.header === SHEET_COLS[key]?.header);
   const litres = at("litres");
   const amount = at("amount");
-  // The STIPL Old / New Excel (no Total row) is written exactly like the portal's file: every cell is text ("3.00", "1" ...).
-  // Only when a Total row is asked for (withTotal) the number columns stay real numbers, because the Total formulas need them.
   const asText = !withTotal;
-  // number-like text columns: numbers (right aligned, can be summed) when every value is a plain whole number, else they stay text
   const idCol = cols.map(
     (c) =>
       ID_COLS.has(keyOf(c)) &&
@@ -641,12 +613,10 @@ function sheetTable(
   return {
     filename,
     ...(exactFileName ? { exactFileName: true } : {}),
-    // Athare sheet = plain data only; every other Excel gets the Total row
     ...(withTotal ? {} : { noTotals: true }),
     title: "Farmer collection",
     columns: cols.map((c, i) => ({
       header: c.header,
-      // text sheet: number columns stay text (no Sum, AutoSum gives an empty =SUM( )) but are shown on the right side
       ...(asText
         ? c.num
           ? { align: "right" as const }
@@ -656,7 +626,6 @@ function sheetTable(
           : idCol[i]
             ? { type: "id" as ColType }
             : {}),
-      // Total row only when asked for; the STIPL Old / New Excel pass false, so no Total row is written
       ...(!withTotal
         ? {}
         : c.total === "sum"
@@ -691,7 +660,6 @@ const FarmerCollection: React.FC = () => {
   const [draft, setDraft] = useState<CollectionFilters>(defaults);
   const [applied, setApplied] = useState<CollectionFilters>(defaults);
   const [submitted, setSubmitted] = useState(false);
-  // dropdowns: real plants / centres plus an "All" row; the first real plant and centre are selected by default
   const scope = useReportScope(centres, draft.plant, draft.centre, true);
   const allCentres = applied.centre === "all";
   const askIds = useMemo(
@@ -709,7 +677,6 @@ const FarmerCollection: React.FC = () => {
     },
     submitted && !!applied.centre,
   );
-  // the other centres of this plant are loaded quietly after the report is on screen, so changing the VLC name is instant
   useWarmCentres({
     ready:
       submitted &&
@@ -728,13 +695,12 @@ const FarmerCollection: React.FC = () => {
     milk: apiMilk(applied.kind),
   });
   const [error, setError] = useState<string | undefined>();
-  // message under To Date (e.g. "Dates older than 3 months are not allowed"): Submit stays blocked until a date is picked again
+  const [needle, setNeedle] = useState("");
 
   const toast = useToast();
   const fetching = live.fetching;
   const loading = live.loading;
 
-  // userReportConfig -> report[0] = Farmer Collection: only the columns allowed for this login are shown / exported
   const access = useReportColumns("farmercollection");
   const columns = useMemo(
     () => access.arrange(COLUMNS, (c) => c.key, COLUMN_ALIASES),
@@ -752,7 +718,7 @@ const FarmerCollection: React.FC = () => {
     () => new Map(centres.map((c) => [c.id, c.code?.trim() ?? ""])),
     [centres],
   );
-  const rows = useMemo(
+  const allRows = useMemo(
     () =>
       live.rows
         .filter(
@@ -768,7 +734,6 @@ const FarmerCollection: React.FC = () => {
             r.date >= applied.from &&
             r.date <= applied.to,
         )
-        // Station Id column (screen + every export): the custom station id when this centre has one, else the original id
         .map((r) => {
           const code = centreCodes.get(r.stationId) || r.stationCode || "";
           return code && code !== r.stationCode
@@ -777,8 +742,12 @@ const FarmerCollection: React.FC = () => {
         }),
     [live.rows, applied, plantIds, centreCodes],
   );
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => EXPORT_COLS.map((c) => c.value(r))),
+    [allRows, needle],
+  );
 
-  // Excel version 3 (Bansi, from the plant settings API) sees the Farmer Collection in the Excel layout (VSP Name blocks + bold totals)
   const bansiUser = isBansiUser();
   const centreNames = useMemo(
     () => new Map(centres.map((c) => [c.id, titleCase(c.name || c.id)])),
@@ -817,12 +786,10 @@ const FarmerCollection: React.FC = () => {
       validateDateRange(draft.from, draft.to) ?? validatePastLimit(draft.from);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, "warn");
       return;
     }
     if (!scope.centre) {
       setError(MSG.noCentreInPlant);
-      toast.show(MSG.noCentreInPlant, "warn");
       return;
     }
     setError(undefined);
@@ -832,7 +799,6 @@ const FarmerCollection: React.FC = () => {
     }
     setApplied(next);
     setSubmitted(true);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(
       () =>
         resultsRef.current?.scrollIntoView({
@@ -854,7 +820,6 @@ const FarmerCollection: React.FC = () => {
       ? "All"
       : (centres.find((c) => c.id === applied.centre)?.label ?? "");
 
-  /** PDF / CSV / Print: the columns shown in the table (follows userReportConfig). */
   const buildTable = (): ExportTable => {
     const cols = columns
       .map((c) => EXPORT_COLS.find((e) => e.key === c.key))
@@ -883,10 +848,6 @@ const FarmerCollection: React.FC = () => {
     };
   };
 
-  // ONE "Excel Export" button. The sheet depends on the plant excel version (plant settings API):
-  //   version 1 (PlantId 0 / any other plant) -> normal Excel  (NEW_ORDER: Station Id first, WITH the Total row)
-  //   version 2 (Athare)                       -> Athare Excel (OLD_ORDER: Date first, "farmercollection.xlsx", Sheet1, no Total row)
-  //   version 3 (Bansi)                        -> Bansi Excel  (see bansiExcelActions below)
   const fileScope =
     applied.centre === "all" || !applied.centre ? "All" : applied.centre;
   const versionExcel = (): ExportTable =>
@@ -906,10 +867,6 @@ const FarmerCollection: React.FC = () => {
     toast: toast.show,
     versionExcel,
   });
-  // Version 3 (Bansi): the same single Excel button gives the Bansi sheet.
-  //   only Morning or only Evening -> "Farmer Collection Report" sheet (date wise, bold Total row)
-  //   Morning + Evening together   -> the Bansi sheet (VSP Name blocks + centre totals)
-  // Version 1 and 2 keep the normal / Athare Excel from `versionExcel` above, untouched.
   const bansiExcelActions: ExportAction[] = baseActions.map((a) =>
     a.id === "excel" && bansiSheet
       ? {
@@ -937,7 +894,6 @@ const FarmerCollection: React.FC = () => {
         }
       : a,
   );
-  // Bansi login: PDF Export has the same columns as the table / Excel (Cow, Buffalo, Mix ...); every other login keeps its PDF
   const actions: ExportAction[] = bansiExcelActions.map((a) =>
     a.id === "pdf" && bansiSheet
       ? {
@@ -1053,6 +1009,16 @@ const FarmerCollection: React.FC = () => {
                 pageSize={pager.pageSize}
                 onPageSize={pager.setPageSize}
                 sizeLabel="Result per page"
+                filters={
+                  <TableSearch
+                    value={needle}
+                    onChange={(v) => {
+                      setNeedle(v);
+                      rowsPager.reset();
+                      linesPager.reset();
+                    }}
+                  />
+                }
                 actions={
                   <ExportBar
                     actions={actions}
@@ -1071,7 +1037,11 @@ const FarmerCollection: React.FC = () => {
                 <EmptyState
                   icon={SearchX}
                   title="No collection found"
-                  text="Try another date range, shift or milk type."
+                  text={
+                    needle.trim()
+                      ? "Nothing matches your search."
+                      : "Try another date range, shift or milk type."
+                  }
                 />
               ) : bansiSheet ? (
                 <BansiCollectionTable

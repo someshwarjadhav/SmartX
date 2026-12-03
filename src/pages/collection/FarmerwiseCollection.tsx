@@ -44,6 +44,8 @@ import { Panel } from "../../components/ui/Panel";
 import { Segmented } from "../../components/ui/Segmented";
 import { StatCard } from "../../components/ui/StatCard";
 import { TableToolbar } from "../../components/ui/TableToolbar";
+import { TableSearch } from "../../components/ui/TableSearch";
+import { filterRows } from "../../lib/tableSearch";
 import { Toast } from "../../components/ui/Toast";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
@@ -51,8 +53,6 @@ import { cn } from "../../lib/cn";
 import { fmtDate, nf, toISO } from "../../lib/format";
 import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
-
-/* ---------- Filter card ---------- */
 
 type KindFilter = MilkKind | "both";
 type ShiftFilter = Shift | "both";
@@ -66,11 +66,6 @@ const SHIFT_FILTER_OPTIONS: { value: ShiftFilter; label: string }[] = [
   { value: "both", label: "Both" },
 ];
 
-/**
- * Filter keys = API request params. When the real API arrives, send this object as-is
- * (plant -> Plant/MCC Name, vlcId -> VLC Name, farmerId -> Farmer Name,
- *  milkType -> Milk Type, shift -> Shift, fromDate -> From Date, toDate -> To Date).
- */
 interface Filters {
   plant: string;
   vlcId: string;
@@ -205,13 +200,9 @@ const FarmerwiseFilters: React.FC<FilterProps> = ({
   );
 };
 
-/* ---------- Page ---------- */
-
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  // plant / VLC / farmer '' = first plant, its first centre and that centre's first farmer (no "All" row)
   const plant = "";
-  // farmerId '' = the first farmer of the chosen VLC (there is no "All Farmers" row in this report)
   return {
     plant,
     vlcId: "",
@@ -353,6 +344,7 @@ const FarmerwiseCollection: React.FC = () => {
   const [applied, setApplied] = useState<Filters>(defaults);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [needle, setNeedle] = useState("");
   const toast = useToast();
 
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true, false);
@@ -393,7 +385,6 @@ const FarmerwiseCollection: React.FC = () => {
   });
   const fetching = live.fetching;
   const loading = live.loading;
-  // the farmer list belongs to ONE VLC
   const oneVlc = !!scope.centre && scope.centre !== "all";
   const farmerVlccIds = useMemo(
     () => (oneVlc ? [scope.centre] : []),
@@ -405,7 +396,6 @@ const FarmerwiseCollection: React.FC = () => {
   );
   const { options: masterFarmers, loading: farmersLoading } =
     useFarmerMasterOptions(farmerVlccIds, centreNames);
-  // only if the farmer master gave nobody: farmers of the chosen VLC are read from its collection
   const pre = useMilkFarmerEntries(
     {
       from: draft.fromDate,
@@ -418,7 +408,6 @@ const FarmerwiseCollection: React.FC = () => {
     false,
   );
   const farmerOptions = useMemo(() => {
-    // farmer master (id | name) first; farmers seen in the loaded collection are added if the master missed them
     const have = new Set(masterFarmers.map((o) => o.value));
     const extra: { value: string; label: string }[] = [];
     for (const r of [...pre.rows, ...live.rows]) {
@@ -432,7 +421,6 @@ const FarmerwiseCollection: React.FC = () => {
       });
     }
     const list = [...masterFarmers, ...extra];
-    // no "All Farmers" row: one farmer is always chosen
     return list.length
       ? list
       : [
@@ -442,7 +430,6 @@ const FarmerwiseCollection: React.FC = () => {
           },
         ];
   }, [masterFarmers, farmersLoading, pre.rows, live.rows, scope.centre]);
-  // the farmer shown in the dropdown: the one picked, else the first of the list
   const farmerId = farmerOptions.some(
     (o) => o.value === draft.farmerId && o.value !== "",
   )
@@ -452,7 +439,7 @@ const FarmerwiseCollection: React.FC = () => {
     () => new Map(centres.map((c) => [c.id, c.code?.trim() || ""])),
     [centres],
   );
-  const rows = useMemo(
+  const allRows = useMemo(
     () =>
       live.rows
         .filter(
@@ -476,6 +463,29 @@ const FarmerwiseCollection: React.FC = () => {
     [live.rows, applied, codeOf],
   );
 
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [
+        r.stationCode,
+        r.stationId,
+        r.date,
+        fmtDate(r.date),
+        r.shift,
+        KIND_TEXT[r.kind] ?? r.kind,
+        r.farmerId,
+        r.farmer,
+        r.centre,
+        r.litres,
+        r.kg,
+        r.fat,
+        r.snf,
+        r.clr,
+        r.rate,
+        r.amount,
+      ]),
+    [allRows, needle],
+  );
+
   const pager = usePagination(rows);
 
   const totals = useMemo(() => {
@@ -495,16 +505,14 @@ const FarmerwiseCollection: React.FC = () => {
       validatePastLimit(draft.fromDate);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, "warn");
       return;
     }
     if (!scope.centre) {
       setError(MSG.noCentreInPlant);
-      toast.show(MSG.noCentreInPlant, "warn");
       return;
     }
     if (!farmerId) {
-      toast.show(MSG.pickFarmer, "warn");
+      setError(MSG.pickFarmer);
       return;
     }
     setError(undefined);
@@ -519,7 +527,6 @@ const FarmerwiseCollection: React.FC = () => {
     }
     setApplied(next);
     setSubmitted(true);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(
       () =>
         resultsRef.current?.scrollIntoView({
@@ -696,6 +703,15 @@ const FarmerwiseCollection: React.FC = () => {
                 pageSize={pager.pageSize}
                 onPageSize={pager.setPageSize}
                 sizeLabel="Result per page"
+                filters={
+                  <TableSearch
+                    value={needle}
+                    onChange={(v) => {
+                      setNeedle(v);
+                      pager.reset();
+                    }}
+                  />
+                }
                 actions={
                   <ExportBar
                     actions={actions}
@@ -714,7 +730,11 @@ const FarmerwiseCollection: React.FC = () => {
                 <EmptyState
                   icon={SearchX}
                   title="No collection found"
-                  text="Try another farmer, date range, shift or milk type."
+                  text={
+                    needle.trim()
+                      ? "Nothing matches your search."
+                      : "Try another farmer, date range, shift or milk type."
+                  }
                 />
               ) : (
                 <DataTable
