@@ -1,4 +1,3 @@
-
 export const splitList = (v: unknown): string[] => {
   if (v === null || v === undefined) return [];
   const parts = Array.isArray(v) ? v : [v];
@@ -30,12 +29,14 @@ export function addStationToLists(current: StationLists, stationId: string, cust
   const id = stationId.trim();
   const custom = (customId || '').trim() || id;
   const ids = [...current.ids];
-  const customs = [...current.customs];
+  // keep both lists the same length (a missing custom id is the station id itself), so the
+  // custom id always lands next to its own station id
+  const customs = ids.map((v, i) => current.customs[i] ?? v);
   if (!id) return { ids, customs };
 
   const at = ids.findIndex((v) => v === id);
   if (at >= 0) {
-    if (customs.length === ids.length) customs[at] = custom;
+    customs[at] = custom;
     return { ids, customs };
   }
   ids.push(id);

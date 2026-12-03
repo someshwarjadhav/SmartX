@@ -334,46 +334,9 @@ const VlcMaster: React.FC = () => {
   }, [slots?.nextVillageId, slots?.startId, slots?.endId, rows]);
 
   
-  const suggestedCustom = useMemo(() => {
-    
-    const nums = [
-      ...rows.map((r) => r.customId),
-      ...Object.values(getSession()?.stationByVlcc ?? {}),
-    ].filter((v) => /^\d{1,12}$/.test(v));
-    if (!nums.length) return ""; 
-    const byLen = new Map<number, string[]>();
-    for (const v of nums) byLen.set(v.length, [...(byLen.get(v.length) ?? []), v]);
-    const group = [...byLen.entries()].sort((x, y) => y[1].length - x[1].length)[0]![1];
-    const top = Math.max(...group.map(Number)) + 1;
-    return String(top).padStart(group[0]!.length, "0");
-  }, [rows]);
  
-  // the box shows the VLC id given by the backend (next free id), NOT a suggested custom station id
+  
   const autoId = nextId;
-  useEffect(() => {
-    if (!listLoading)
-      console.info(
-        `[SmartX][vlc] rows: ${rows.length} | with customer id: ${rows.filter((r) => r.customId).length} | suggested VLC ID: ${suggestedCustom || "(none)"}`,
-      );
-  }, [listLoading, rows, suggestedCustom]);
-
-  useEffect(() => {
-    if (listLoading) return;
-    const loginIds = getLoginVlccIds();
-    const dupLogin = loginIds.filter((v, i) => loginIds.indexOf(v) !== i);
-    const listedCustom = new Set(rows.map((r) => r.customId));
-    const sessionMap = getSession()?.stationByVlcc ?? {};
-    const missing = Object.entries(sessionMap)
-      .filter(([, c]) => !listedCustom.has(c))
-      .map(([villageId, customId]) => ({ villageId, customId }));
-    const byId = new Map<string, string[]>();
-    for (const r of rows)
-      byId.set(r.villageId, [...(byId.get(r.villageId) ?? []), r.customId || r.villageName]);
-    const sharedIds = [...byId.entries()].filter(([, v]) => v.length > 1);
-    console.info("[SmartX][vlc][debug] customer ids known to login but NOT in list:", missing);
-    console.info("[SmartX][vlc][debug] village ids repeated in login record:", dupLogin);
-    console.info("[SmartX][vlc][debug] village ids shared by more than one listed row:", sharedIds);
-  }, [listLoading, rows]);
   const customTouched = useRef(false);
   useEffect(() => {
     if (editing || customTouched.current || !autoId) return;
