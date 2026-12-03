@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardHeader } from "./ui/Card";
 import { Button } from "./ui/Button";
-import { Field, Select } from "./ui/Fields";
+import { Field, Input, Select } from "./ui/Fields";
 import { PageBar } from "./ui/PageBar";
 import { EmptyState } from "./EmptyState";
 import { ErrorBlock } from "./Widget";
@@ -14,12 +14,12 @@ import { vlccOption } from "../../services/vlcc/names";
 import { exportExcel, type ExportCol } from "../../assets/excel/portalExport";
 import { ekoNorm, ekoText, ekoValue, type EkoField, type EkoRow } from "../../services/report/ekoShared";
 import { clipTitle } from '../../lib/clipTitle';
+import { filterRows } from '../../lib/tableSearch';
 
 interface Props {
   title: string;
   subtitle: string;
   icon: LucideIcon;
-  /** Columns of the report, in order. */
   fields: EkoField[];
   load: (stationId: string) => Promise<EkoRow[]>;
 }
@@ -29,12 +29,12 @@ interface Col { label: string; get: (row: EkoRow) => string }
 const SIZES = [100, 200, 300];
 const labelOf = (key: string) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
 
-/** Shared Eko report screen (Eko Calibration + Eko Correction): VLC picker, Show, count, Excel, table, pages. */
 export default function EkoDataReport({ title, subtitle, icon: Icon, fields, load }: Props) {
   const centers = useCenters();
   const ids = useMemo(() => [...new Set(centers.map((c) => c.stationId || c.id).filter(Boolean))], [centers]);
   const [station, setStation] = useState("");
-  const [rows, setRows] = useState<EkoRow[]>([]);
+  const [allRows, setRows] = useState<EkoRow[]>([]);
+  const [needle, setNeedle] = useState("");
   const [loaded, setLoaded] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -45,13 +45,17 @@ export default function EkoDataReport({ title, subtitle, icon: Icon, fields, loa
     if (!station && ids.length) setStation(ids[0]!);
   }, [ids, station]);
 
-  // The report's own columns. If the reply uses none of the expected names, every field of the reply is shown instead.
   const columns = useMemo<Col[]>(() => {
-    const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const keys = [...new Set(allRows.flatMap((r) => Object.keys(r)))];
     const matched = keys.some((k) => fields.some((f) => f.aliases.some((a) => ekoNorm(a) === ekoNorm(k))));
-    if (rows.length && !matched) return keys.map((k) => ({ label: labelOf(k), get: (r: EkoRow) => ekoText(r[k]) }));
+    if (allRows.length && !matched) return keys.map((k) => ({ label: labelOf(k), get: (r: EkoRow) => ekoText(r[k]) }));
     return fields.map((f) => ({ label: f.label, get: (r: EkoRow) => ekoText(ekoValue(r, f.aliases)) }));
-  }, [rows, fields]);
+  }, [allRows, fields]);
+
+  const rows = useMemo(
+    () => filterRows(allRows, needle, (r) => columns.map((c) => c.get(r))),
+    [allRows, needle, columns],
+  );
 
   const show = async () => {
     if (!station || loading) return;
@@ -103,12 +107,17 @@ export default function EkoDataReport({ title, subtitle, icon: Icon, fields, loa
           labels={{ xls: "Excel Export" }}
           onExport={() => { void exportReport(); }}
           left={
+            <>
+            <div className="w-56 max-w-full">
+              <Input icon={<Search size={16} />} placeholder="Search any column" aria-label="Search report" value={needle} onChange={(e) => { setNeedle(e.target.value); setPage(1); }} />
+            </div>
             <label className="flex items-center gap-2 text-sm text-mute">
               <span className="whitespace-nowrap font-semibold">Result per page:</span>
               <span className="w-24"><Select className="h-9" value={String(size)} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}>
                 {SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
               </Select></span>
             </label>
+            </>
           }
         />
 
@@ -136,7 +145,9 @@ export default function EkoDataReport({ title, subtitle, icon: Icon, fields, loa
               </table>
             </div>
             {!rows.length && !error && (
-              loaded
+              allRows.length > 0
+                ? <EmptyState title="No record" hint="Nothing matches your search." />
+                : loaded
                 ? <EmptyState title="No record" hint={`No ${title} record found for ${vlccOption(loaded)}.`} />
                 : <EmptyState title="No record" hint="Select a VLC and press Show." />
             )}

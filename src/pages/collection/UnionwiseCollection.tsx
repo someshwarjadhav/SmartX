@@ -17,6 +17,8 @@ import { useReportTable } from '../../hooks/useSessionData';
 import { Pagination } from '../../components/ui/Pagination';
 import { Panel } from '../../components/ui/Panel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { usePagination } from '../../hooks/usePagination';
 import { useToast } from '../../hooks/useToast';
@@ -24,15 +26,11 @@ import { fmtDate, nf, toISO } from '../../lib/format';
 import { DateRangeFields } from '../../components/ui/DateRangeFields';
 import { validateDateRange, validatePastLimit } from '../../lib/dateRange';
 
-/* ---------- Types ---------- */
-
-/** Filter keys = API request params (From Date -> fromDate, To Date -> toDate). */
 interface Filters {
   fromDate: string;
   toDate: string;
 }
 
-/** One table row = one society (centre) inside a union (plant/route). */
 interface UnionRow {
   id: string;
   union: string;
@@ -44,8 +42,6 @@ interface UnionRow {
   avgRate: number;
   amount: number;
 }
-
-/* ---------- Filter card ---------- */
 
 interface FilterProps {
   value: Filters;
@@ -98,8 +94,6 @@ const UnionwiseFilters: React.FC<FilterProps> = ({ value, onChange, onSubmit, er
   </section>
 );
 
-/* ---------- Page ---------- */
-
 const defaults = (): Filters => {
   const today = toISO(new Date());
   return { fromDate: today, toDate: today };
@@ -122,26 +116,30 @@ const UnionwiseCollection: React.FC = () => {
   const [applied, setApplied] = useState<Filters>(defaults);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [needle, setNeedle] = useState('');
   const toast = useToast();
   const centres = useMilkCenterOptions();
   const live = useMilkFarmerEntries({ from: applied.fromDate, to: applied.toDate, shift: 'both', milk: 'both' }, submitted);
   const fetching = live.fetching;
   const loading = live.loading;
-  const rows = useMemo(() => { const groups = new Map<string, typeof live.rows>(); for (const r of live.rows) { const key = `${r.plant}|${r.stationId}`; groups.set(key, [...(groups.get(key) ?? []), r]); } return [...groups].map(([key, list]) => { const first=list[0]; const qty=list.reduce((a,r)=>a+r.litres,0); const amount=list.reduce((a,r)=>a+r.amount,0); return { id:key, union:centres.find((c) => c.mccId === first?.plant)?.plantName || first?.plant || '', society:centres.find((c) => c.id === first?.stationId)?.name || first?.centre || first?.stationId || '', farmer:new Set(list.map((r)=>r.farmerId)).size, qty, avgFat:qty?list.reduce((a,r)=>a+r.fat*r.litres,0)/qty:0, avgSnf:qty?list.reduce((a,r)=>a+r.snf*r.litres,0)/qty:0, avgRate:qty?amount/qty:0, amount }; }); }, [live.rows, centres]);
+  const allRows = useMemo(() => { const groups = new Map<string, typeof live.rows>(); for (const r of live.rows) { const key = `${r.plant}|${r.stationId}`; groups.set(key, [...(groups.get(key) ?? []), r]); } return [...groups].map(([key, list]) => { const first=list[0]; const qty=list.reduce((a,r)=>a+r.litres,0); const amount=list.reduce((a,r)=>a+r.amount,0); return { id:key, union:centres.find((c) => c.mccId === first?.plant)?.plantName || first?.plant || '', society:centres.find((c) => c.id === first?.stationId)?.name || first?.centre || first?.stationId || '', farmer:new Set(list.map((r)=>r.farmerId)).size, qty, avgFat:qty?list.reduce((a,r)=>a+r.fat*r.litres,0)/qty:0, avgSnf:qty?list.reduce((a,r)=>a+r.snf*r.litres,0)/qty:0, avgRate:qty?amount/qty:0, amount }; }); }, [live.rows, centres]);
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [r.union, r.society, r.farmer, r.qty, r.avgFat, r.avgSnf, r.avgRate, r.amount]),
+    [allRows, needle],
+  );
   const pager = usePagination(rows);
 
   const submit = () => {
     const rangeError = validateDateRange(draft.fromDate, draft.toDate) ?? validatePastLimit(draft.fromDate);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, 'warn');
       return;
     }
     setError(undefined);
     if (submitted && JSON.stringify(applied) === JSON.stringify(draft)) { live.retry(); }
     setApplied(draft);
     setSubmitted(true);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     pager.reset();
   };
@@ -187,13 +185,22 @@ const UnionwiseCollection: React.FC = () => {
           pageSize={pager.pageSize}
           onPageSize={pager.setPageSize}
           sizeLabel="Result per page"
+          filters={
+            <TableSearch
+              value={needle}
+              onChange={(v) => {
+                setNeedle(v);
+                pager.reset();
+              }}
+            />
+          }
           actions={<ExportBar actions={actions} disabled={fetching || rows.length === 0} />}
         />
 
         {loading ? (
           <ReportLoader label="Loading unionwise collection…" done={live.done} total={live.total} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={SearchX} title="No collection found" text="Try another date range." />
+          <EmptyState icon={SearchX} title="No collection found" text={needle.trim() ? 'Nothing matches your search.' : 'Try another date range.'} />
         ) : (
           <DataTable columns={tbl.columns} rows={pager.visible} rowKey={(r) => r.id} ariaLabel="Unionwise collection" minWidth={820} />
         )}

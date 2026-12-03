@@ -16,6 +16,8 @@ import { Panel } from '../../components/ui/Panel';
 import { SearchSelect } from '../../components/operations/ui/SearchSelect';
 import { Segmented } from '../../components/ui/Segmented';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { VoucherSummary, HERO_CLASS } from '../../components/account/VoucherSummary';
 import { useCentreOptions } from '../../hooks/useCentres';
@@ -62,6 +64,7 @@ const PaymentVoucher: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const [rows, setRows] = useState<VoucherRow[]>([]);
+  const [needle, setNeedle] = useState('');
   const [loading, setLoading] = useState(false);
   const [toDelete, setToDelete] = useState<VoucherRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -75,7 +78,6 @@ const PaymentVoucher: React.FC = () => {
   const farmerName = farmerPick ? farmerPick.label.split(' | ').slice(1).join(' | ') : '';
   const amountN = parseFloat(amount);
 
-  /** Reads the day's vouchers into the table; returns how many rows came back (null = nothing was read). */
   const loadList = useCallback(async (): Promise<number | null> => {
     if (!vlcId || !date) return null;
     setLoading(true);
@@ -96,7 +98,12 @@ const PaymentVoucher: React.FC = () => {
     void loadList();
   }, [loadList]);
 
-  const pager = usePagination(rows, 100);
+  const shownRows = useMemo(
+    () => filterRows(rows, needle, (r) => [r.id, r.code, r.name, r.farmerId, r.farmerName, r.date, r.amount, r.narration]),
+    [rows, needle],
+  );
+  const pager = usePagination(shownRows, 100);
+  const shownTotal = useMemo(() => shownRows.reduce((sum, r) => sum + r.amount, 0), [shownRows]);
   const total = useMemo(() => rows.reduce((sum, r) => sum + r.amount, 0), [rows]);
 
   const submit = async (e: React.FormEvent) => {
@@ -129,7 +136,6 @@ const PaymentVoucher: React.FC = () => {
       setAmount('');
       setNarration('');
       setFarmer('');
-      // the new voucher must show in the table below: if the server has not listed it yet, look again a few times
       let count = await loadList();
       for (let i = 0; i < 3 && count !== null && count <= before; i++) {
         await new Promise((resolve) => setTimeout(resolve, 800));
@@ -189,8 +195,8 @@ const PaymentVoucher: React.FC = () => {
       { header: 'Farmer Name' },
       { header: 'Amount', type: 'money' },
     ],
-    rows: rows.map((r) => [r.id, r.code, r.name, r.farmerId, r.farmerName, r.amount]),
-    totals: ['Total', '', '', '', '', total],
+    rows: shownRows.map((r) => [r.id, r.code, r.name, r.farmerId, r.farmerName, r.amount]),
+    totals: ['Total', '', '', '', '', shownTotal],
   });
 
   const exportAction: ExportAction = {
@@ -201,7 +207,7 @@ const PaymentVoucher: React.FC = () => {
     run: async () => {
       try {
         await exportExcel(buildTable());
-        toast.show(`Exported ${rows.length} vouchers as Excel`);
+        toast.show(`Exported ${shownRows.length} vouchers as Excel`);
       } catch {
         toast.show('Export failed. Please try again.');
       }
@@ -335,8 +341,19 @@ const PaymentVoucher: React.FC = () => {
           total={pager.total}
           pageSize={pager.pageSize}
           onPageSize={pager.setPageSize}
-          filters={<Badge tone="brand">{date}</Badge>}
-          actions={<ExportBar actions={[exportAction]} disabled={rows.length === 0} />}
+          filters={
+            <>
+              <Badge tone="brand">{date}</Badge>
+              <TableSearch
+                value={needle}
+                onChange={(v) => {
+                  setNeedle(v);
+                  pager.reset();
+                }}
+              />
+            </>
+          }
+          actions={<ExportBar actions={[exportAction]} disabled={shownRows.length === 0} />}
         />
         {!loading && rows.length === 0 ? (
           <EmptyState icon={HandCoins} title="No payment vouchers" text="Vouchers saved for this centre and date will appear here." />

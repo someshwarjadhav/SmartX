@@ -1,13 +1,14 @@
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, FileSpreadsheet, ListChecks, Building2 } from "lucide-react";
+import { CheckCircle2, Clock, FileSpreadsheet, ListChecks, Building2, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Badge } from "../../../components/operations/ui/Badge";
 import { Pager } from "../../../components/operations/ui/Pager";
 import { ResultPerPage } from "../../../components/operations/ui/ResultPerPage";
 import { DEFAULT_PAGE_SIZE } from "../../../lib/portal/global";
-import { Segmented } from "../../../components/operations/ui/Fields";
+import { Segmented, Input } from "../../../components/operations/ui/Fields";
+import { filterRows } from "../../../lib/tableSearch";
 import { StatCard } from "../../../components/operations/ui/StatCard";
 import { EmptyState } from "../../../components/operations/EmptyState";
 import { ErrorBlock } from "../../../components/operations/Widget";
@@ -46,6 +47,7 @@ const RateStatus: React.FC = () => {
   const [tick, setTick] = useState(0);
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
+  const [needle, setNeedle] = useState("");
   const showLoader = useSmoothLoading(loading);
 
   const sess = getSession();
@@ -72,18 +74,19 @@ const RateStatus: React.FC = () => {
 
   const done = useMemo(() => rows.filter((r) => GOOD.test(r.status)).length, [rows]);
   const pending = useMemo(() => rows.filter((r) => WAIT.test(r.status)).length, [rows]);
-  const total = rows.length;
+  const shown = useMemo(() => filterRows(rows, needle, (r) => COLUMNS.map(([k]) => r[k])), [rows, needle]);
+  const total = shown.length;
   const lastPage = Math.max(1, Math.ceil(total / size));
   const current = Math.min(page, lastPage);
   const from = total ? (current - 1) * size + 1 : 0;
   const to = Math.min(total, current * size);
-  const visible = useMemo(() => rows.slice((current - 1) * size, current * size), [rows, current, size]);
+  const visible = useMemo(() => shown.slice((current - 1) * size, current * size), [shown, current, size]);
 
   const exportAll = useCallback(() => {
-    if (!rows.length) return toast("There is nothing to export", "warn");
+    if (!shown.length) return toast("There is nothing to export", "warn");
     const name = MILK_TYPES.find((m) => m.code === type)?.label ?? type;
-    void exportRateStatus(rows, `RateStatus_${name}`);
-  }, [rows, type, toast]);
+    void exportRateStatus(shown, `RateStatus_${name}`);
+  }, [shown, type, toast]);
 
   return (
     <ReportPage title="Rate Status" subtitle="Which rate chart each centre has downloaded, by milk type.">
@@ -99,7 +102,7 @@ const RateStatus: React.FC = () => {
           />
           <div className="space-y-4 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-              <StatCard compact tone="text-brand" label="Centres" icon={<Building2 />} value={total} loading={loading} hint="With a rate for this milk type" />
+              <StatCard compact tone="text-brand" label="Centres" icon={<Building2 />} value={rows.length} loading={loading} hint="With a rate for this milk type" />
               <StatCard compact tone="text-ok" label="Downloaded" icon={<CheckCircle2 />} value={done} loading={loading} hint="Rate reached the machine" />
               <StatCard compact tone="text-warn" label="Pending" icon={<Clock />} value={pending} loading={loading} hint="Waiting to be downloaded" />
             </div>
@@ -111,6 +114,7 @@ const RateStatus: React.FC = () => {
                 options={MILK_TYPES.map((m) => ({ value: m.code, label: m.label }))}
               />
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="w-56 max-w-full"><Input icon={<Search size={16} />} placeholder="Search any column" aria-label="Search rate status" value={needle} onChange={(e) => { setNeedle(e.target.value); setPage(1); }} /></div>
                 <p className="tnum text-sm text-mute"><span className="font-bold text-ink">Record Count:</span> {from} - {to} of {total}</p>
                 {total > 0 && <ResultPerPage size={size} onSize={(n) => { setSize(n); setPage(1); }} />}
               </div>
@@ -152,6 +156,9 @@ const RateStatus: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+              {!loading && !error && rows.length > 0 && !shown.length && (
+                <EmptyState title="No rate status" hint="Nothing matches your search." />
+              )}
               {!loading && !error && !rows.length && (
                 <EmptyState title="No rate status" hint="No centre has a rate for this milk type yet." />
               )}

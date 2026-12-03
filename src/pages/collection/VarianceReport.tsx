@@ -19,6 +19,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { Panel } from '../../components/ui/Panel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { usePagination } from '../../hooks/usePagination';
 import { useToast } from '../../hooks/useToast';
@@ -28,9 +30,6 @@ import { DateRangeFields } from '../../components/ui/DateRangeFields';
 import { validateDateRange, validatePastLimit } from '../../lib/dateRange';
 import { MSG } from '../../lib/messages';
 
-/* ---------- Types ---------- */
-
-/** Filter keys = API request params (VLC Name -> vlcId, From Date -> fromDate, To Date -> toDate). */
 interface Filters {
   plant: string;
   vlcId: string;
@@ -38,11 +37,9 @@ interface Filters {
   toDate: string;
 }
 
-/** One table row = one VLC, one date, one shift, one milk type. */
 interface VarianceRow {
   id: string;
   vlccId: string;
-  /** custom station id shown in the grid / exports (vlccId stays the real id used for grouping) */
   stationCode: string;
   village: string;
   date: string;
@@ -65,8 +62,6 @@ interface VarianceRow {
 }
 
 const r2 = (n: number): number => Math.round(n * 100) / 100;
-
-/* ---------- Filter card ---------- */
 
 interface FilterProps {
   value: Filters;
@@ -124,15 +119,12 @@ const VarianceFilters: React.FC<FilterProps> = ({ value, plantOptions, vlcOption
   </section>
 );
 
-/* ---------- Table (STIPL layout: merged VLCC / Date / Milk Type cells) ---------- */
-
 const TOTAL = 'tnum border border-line bg-soft/60 px-3 py-2.5 text-center text-xs font-semibold leading-relaxed';
 
 const sum = (rows: VarianceRow[], pick: (r: VarianceRow) => number): number => rows.reduce((a, r) => a + pick(r), 0);
 const ofKind = (rows: VarianceRow[], kind: MilkKind): VarianceRow[] => rows.filter((r) => r.milkType === kind);
 const diffTone = (n: number): string => (n > 0 ? 'text-ok' : n < 0 ? 'text-danger' : '');
 
-/** Group keys are cumulative: Date inside VLCC, Milk Type inside Date (one merged cell per run). */
 const vlccKey = (r: VarianceRow): string => r.vlccId;
 const dateKey = (r: VarianceRow): string => `${r.vlccId}|${r.date}`;
 const milkKey = (r: VarianceRow): string => `${r.vlccId}|${r.date}|${r.milkType}`;
@@ -197,11 +189,8 @@ const VarianceFooter: React.FC<{ all: VarianceRow[] }> = ({ all }) => {
   );
 };
 
-/* ---------- Page ---------- */
-
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  // plant / VLC '' = first plant and its first centre (no "All" row)
   return { plant: '', vlcId: '', fromDate: today, toDate: today };
 };
 
@@ -211,7 +200,6 @@ const KIND_TEXT: Record<string, string> = { cow: 'Cow', buffalo: 'Buffalo', mix:
 type Agg = { id: string; vlccId: string; village: string; date: string; shift: Shift; milkType: MilkKind; qty: number; fat: number; snf: number; amount: number };
 type Src = { vlccid: string; village: string; date: string; shift: Shift; milk: MilkKind; liter: number; fat: number; snf: number; amount: number };
 
-/** one entry per VLC + date + shift + milk type: litres and amount added up, fat / snf weighted by litres */
 const aggregate = (items: Src[]): Map<string, Agg> => {
   const groups = new Map<string, Src[]>();
   for (const r of items) {
@@ -243,6 +231,7 @@ const VarianceReport: React.FC = () => {
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [needle, setNeedle] = useState('');
   const toast = useToast();
   const on = submitted && !!applied.vlcId;
   const askIds = useMemo(() => (applied.vlcId === 'all' ? centreIdsFor(centres, applied.plant, applied.vlcId) : undefined), [centres, applied.plant, applied.vlcId]);
@@ -251,7 +240,7 @@ const VarianceReport: React.FC = () => {
   const fetching = vendor.fetching || farmer.fetching;
 
   const codeOf = useMemo(() => new Map(centres.map((c) => [c.id, c.code?.trim() || ''])), [centres]);
-  const rows = useMemo(() => {
+  const allRows = useMemo(() => {
     const farmerItems: Src[] = farmer.rows.map((r) => ({ vlccid: r.stationId, village: r.centre, date: r.date, shift: r.shift, milk: r.kind, liter: r.litres, fat: r.fat, snf: r.snf, amount: r.amount }));
     const v = aggregate(vendor.rows);
     const f = aggregate(farmerItems);
@@ -272,25 +261,49 @@ const VarianceReport: React.FC = () => {
         qtyDiff: r2(vQty - fQty), fatDiff: r2((vr?.fat ?? 0) - (fr?.fat ?? 0)), snfDiff: r2((vr?.snf ?? 0) - (fr?.snf ?? 0)), amountDiff: r2(vAmt - fAmt),
       });
     }
-    // STIPL order: VLCC -> Date (oldest first) -> Milk Type (cow, buffalo) -> Shift (morning, evening), so equal values sit together and merge
     return out.sort((a, b) =>
       a.vlccId.localeCompare(b.vlccId) || a.date.localeCompare(b.date) ||
       (KIND_ORDER[a.milkType] ?? 9) - (KIND_ORDER[b.milkType] ?? 9) ||
       (a.shift === b.shift ? 0 : a.shift === 'Morning' ? -1 : 1));
   }, [vendor.rows, farmer.rows, codeOf]);
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [
+        r.stationCode,
+        r.vlccId,
+        r.village,
+        r.date,
+        fmtDateLong(r.date),
+        r.shift,
+        KIND_TEXT[r.milkType] ?? r.milkType,
+        r.vendorQty,
+        r.vendorFat,
+        r.vendorSnf,
+        r.vendorRate,
+        r.vendorAmount,
+        r.farmerQty,
+        r.farmerFat,
+        r.farmerSnf,
+        r.farmerRate,
+        r.farmerAmount,
+        r.qtyDiff,
+        r.fatDiff,
+        r.snfDiff,
+        r.amountDiff,
+      ]),
+    [allRows, needle],
+  );
   const pager = usePagination(rows);
-  const loading = fetching && rows.length === 0;
+  const loading = fetching && allRows.length === 0;
 
   const submit = () => {
     const rangeError = validateDateRange(draft.fromDate, draft.toDate) ?? validatePastLimit(draft.fromDate);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, 'warn');
       return;
     }
     if (!scope.centre) {
       setError(MSG.noCentreInPlant);
-      toast.show(MSG.noCentreInPlant, 'warn');
       return;
     }
     setError(undefined);
@@ -298,15 +311,10 @@ const VarianceReport: React.FC = () => {
     if (submitted && JSON.stringify(applied) === JSON.stringify(next)) { vendor.retry(); farmer.retry(); }
     setApplied(next);
     setSubmitted(true);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     pager.reset();
   };
 
-  /**
-   * Excel / PDF: same two-level header as the screen. VLCC Id + Village merge over the centre, Date over its rows,
-   * Milk Type over its shifts. The Total row is made of formulas (SUM, weighted fat / SNF, amount / qty, differences).
-   */
   const buildTable = (): ExportTable => ({
     filename: `variance-report-${applied.fromDate}-${applied.toDate}`,
     title: 'Variance report',
@@ -353,13 +361,22 @@ const VarianceReport: React.FC = () => {
           pageSize={pager.pageSize}
           onPageSize={pager.setPageSize}
           sizeLabel="Result per page"
+          filters={
+            <TableSearch
+              value={needle}
+              onChange={(v) => {
+                setNeedle(v);
+                pager.reset();
+              }}
+            />
+          }
           actions={<ExportBar actions={actions} disabled={fetching || rows.length === 0} />}
         />
 
         {loading ? (
           <ReportLoader label="Loading variance report…" done={vendor.done + farmer.done} total={vendor.total + farmer.total} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={SearchX} title="No variance found" text="No collection found for this VLC and date range." />
+          <EmptyState icon={SearchX} title="No variance found" text={needle.trim() ? 'Nothing matches your search.' : 'No collection found for this VLC and date range.'} />
         ) : (
           <GroupedTable columns={COLUMNS} rows={pager.visible} rowKey={(r) => r.id} ariaLabel="Variance report" headerGroups={HEADER_GROUPS} footer={<VarianceFooter all={rows} />} minWidth={1500} />
         )}

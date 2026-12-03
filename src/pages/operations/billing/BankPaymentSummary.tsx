@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Landmark, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field } from "../../../components/operations/ui/Fields";
+import { Field, Input } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { MultiSelect } from "../../../components/operations/ui/MultiSelect";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
@@ -42,6 +42,7 @@ import {
   type PayType,
 } from "../../../services/billing/bankPaymentSummary.api.ts";
 import { clipTitle } from "../../../lib/clipTitle";
+import { filterRows } from "../../../lib/tableSearch";
 
 const dmy = (s: string) => s.split("-").reverse().join("-");
 const f2 = (n: number) => n.toFixed(2);
@@ -62,7 +63,7 @@ const BankPaymentSummary: React.FC = () => {
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const plantCentres = centres.filter((c) => belongs(c.id));
 
-  const [type, ] = useState<PayType>("farmer"); //setType
+  const [type, ] = useState<PayType>("farmer");
   const [picked, setPicked] = useState<string[]>([]);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -77,18 +78,41 @@ const BankPaymentSummary: React.FC = () => {
   });
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
+  const [needle, setNeedle] = useState("");
   const ticket = useRef(0);
 
   const idLabel = "Id";
-  const rows = result?.rows ?? [];
-  const total = rows.length;
+  const allRows = result?.rows ?? [];
   const multi = applied.vlcs.length > 1;
+
+  const labelOf = (id: string) => centres.find((c) => c.id === id)?.label ?? id;
+
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [
+        labelOf(r.vlcId),
+        r.id,
+        r.name,
+        r.bankName,
+        r.accountNo,
+        r.ifsc,
+        r.avgFat,
+        r.avgSnf,
+        r.avgRate,
+        r.totalQty,
+        r.totalAmount,
+        r.totalIncentive,
+        r.deduction,
+        r.payable,
+      ]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allRows, needle, centres],
+  );
+  const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * pageSize, current * pageSize);
-  const ready = status === "ready" && total > 0;
-
-  const labelOf = (id: string) => centres.find((c) => c.id === id)?.label ?? id;
+  const ready = status === "ready" && allRows.length > 0;
 
   const totals = useMemo(() => {
     const qty = sum(rows, (r) => r.totalQty);
@@ -117,7 +141,6 @@ const BankPaymentSummary: React.FC = () => {
 
   const changePlant = (p: string) => {
     setPlant(p);
-    // centres of another plant are no longer on screen, so they must not stay ticked
     setPicked((s) => s.filter((id) => belongs(id, p)));
   };
 
@@ -178,9 +201,7 @@ const BankPaymentSummary: React.FC = () => {
       exportCSV(name, cols, rows, { idsAsText: true });
       toast("CSV file downloaded");
     } else if (kind === "xls") {
-      // Excel version: 3 = Bansi sheet, 2 (Athare has no own payment sheet) and 1 = normal Excel (with the Total row)
       if (excelLayout() === "bansi") {
-        // Bansi login: same sheet layout as the Bansi "All" collection Excel (VSP Name rows, centre totals, Total :)
         exportBansiPaymentExcel<PayRow>({
           rows,
           from: applied.from,
@@ -190,7 +211,7 @@ const BankPaymentSummary: React.FC = () => {
           idOf: (r) => r.id,
           nameOf: (r) => r.name,
           centreLabel: (id: string) =>
-            centres.find((c) => c.id === id)?.plainLabel ?? labelOf(id), // Bansi sheet: unchanged (real centre id)
+            centres.find((c) => c.id === id)?.plainLabel ?? labelOf(id),
           texts: [
             { header: "Bank Name", value: (r) => r.bankName },
             { header: "Account No", value: (r) => r.accountNo },
@@ -286,15 +307,6 @@ const BankPaymentSummary: React.FC = () => {
             title={<CardTitle icon={Landmark}>Milk Payment</CardTitle>}
           />
           <div className="grid gap-x-4 gap-y-4 px-5 pb-5 pt-4 sm:px-6 sm:pb-6 md:grid-cols-2 lg:grid-cols-4">
-            {/* <Field label="Type">
-              <Select value={type} onChange={(e) => setType(e.target.value as PayType)}>
-                {PAY_TYPES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </Field> */}
             <PlantSelectField
               value={plant}
               onChange={changePlant}
@@ -351,9 +363,23 @@ const BankPaymentSummary: React.FC = () => {
                 setPage(1);
               },
             }}
-            disabled={!ready}
+            disabled={!ready || total === 0}
             kinds={["xls", "pdf", "print", "csv"]}
             onExport={run}
+            left={
+              <div className="w-56 max-w-full">
+                <Input
+                  icon={<Search size={16} />}
+                  placeholder="Search any column"
+                  aria-label="Search payment summary"
+                  value={needle}
+                  onChange={(e) => {
+                    setNeedle(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            }
           />
 
           {status === "loading" && (
@@ -429,7 +455,7 @@ const BankPaymentSummary: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                  {ready && (
+                  {ready && total > 0 && (
                     <tr className="bg-soft font-bold">
                       <td
                         className={cn(TD, "border-t-2 border-t-brand")}
@@ -503,7 +529,11 @@ const BankPaymentSummary: React.FC = () => {
               {status === "ready" && total === 0 && (
                 <EmptyState
                   title="No record found"
-                  hint="Try other VLCs or dates."
+                  hint={
+                    needle.trim()
+                      ? "Nothing matches your search."
+                      : "Try other VLCs or dates."
+                  }
                 />
               )}
             </div>

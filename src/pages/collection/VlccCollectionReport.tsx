@@ -22,13 +22,13 @@ import { Panel } from '../../components/ui/Panel';
 import { Segmented } from '../../components/ui/Segmented';
 import { StatCard } from '../../components/ui/StatCard';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { usePagination } from '../../hooks/usePagination';
 import { cn } from '../../lib/cn';
 import { fmtDate, fmtDateLong, nf, toISO } from '../../lib/format';
 import { validateDateRange, validatePastLimit } from '../../lib/dateRange';
 import { MSG } from '../../lib/messages';
-
-/* ---------- Types ---------- */
 
 type KindFilter = MilkKind | 'both';
 type ShiftFilter = Shift | 'both';
@@ -36,7 +36,6 @@ type ShiftFilter = Shift | 'both';
 const KIND_FILTER_OPTIONS: { value: KindFilter; label: string }[] = [...KIND_OPTIONS, { value: 'both', label: 'Both' }];
 const SHIFT_FILTER_OPTIONS: { value: ShiftFilter; label: string }[] = [...SHIFT_OPTIONS, { value: 'both', label: 'Both' }];
 
-/** Filter keys = API request params (VLC Name -> vlcId, Milk Type -> milkType, Shift -> shift, From/To Date). */
 interface Filters {
   plant: string;
   vlcId: string;
@@ -46,16 +45,13 @@ interface Filters {
   toDate: string;
 }
 
-/** One table row = one VLC, one date, one shift (all milk types combined). */
 interface VlccRow {
   id: string;
   stationId: string;
-  /** custom station id shown in the grid / exports (stationId stays the real id used for grouping) */
   stationCode: string;
   village: string;
   date: string;
   shift: Shift;
-  /** Cow + Buffalo of the same shift are combined into this one row (like the old SmartX report) */
   milk: MilkKind;
   totalLiter: number;
   avgFat: number;
@@ -63,11 +59,6 @@ interface VlccRow {
   avgRate: number;
   totalAmount: number;
 }
-
-/* ---------- Data source (dummy) ---------- */
-
-
-/* ---------- Filter card ---------- */
 
 interface FilterProps {
   value: Filters;
@@ -79,7 +70,6 @@ interface FilterProps {
 }
 
 const SEGMENT = 'w-full [&>button]:h-9 [&>button]:flex-1';
-
 
 const VlccFilters: React.FC<FilterProps & { options: { value: string; label: string }[] }> = ({ value, plantOptions, options, onChange, onSubmit, error, loading }) => (
   <section aria-label="User Info" className="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
@@ -133,15 +123,11 @@ const VlccFilters: React.FC<FilterProps & { options: { value: string; label: str
   </section>
 );
 
-/* ---------- Page ---------- */
-
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  // plant / VLC '' = first plant and its first centre (no "All" row)
   return { plant: '', vlcId: '', milkType: 'both', shift: 'both', fromDate: today, toDate: today };
 };
 
-/** STIPL layout: Station Id + Village are ONE merged cell for the whole centre, Date is merged over its shifts. */
 const stationKey = (r: VlccRow): string => r.stationId;
 const dateKey = (r: VlccRow): string => `${r.stationId}|${r.date}`;
 
@@ -173,6 +159,7 @@ const VlccCollectionReport: React.FC = () => {
   const [applied, setApplied] = useState<Filters>(defaults);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [needle, setNeedle] = useState('');
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
   const allVlc = applied.vlcId === 'all';
   const askIds = useMemo(() => centreIdsFor(centres, applied.plant, applied.vlcId), [centres, applied.plant, applied.vlcId]);
@@ -181,11 +168,29 @@ const VlccCollectionReport: React.FC = () => {
   const fetching = live.fetching;
   const loading = live.loading;
   const codeOf = useMemo(() => new Map(centres.map((c) => [c.id, c.code?.trim() || ''])), [centres]);
-  const rows = useMemo(() => {
+  const allRows = useMemo(() => {
     const groups = new Map<string, typeof live.rows>();
     for (const r of live.rows) { const key = `${r.vlccid}|${r.date}|${r.shift}`; groups.set(key, [...(groups.get(key) ?? []), r]); }
     return [...groups].map(([id, list]) => { const first = list[0]; const litres = list.reduce((a, r) => a + r.liter, 0); const amount = list.reduce((a, r) => a + r.amount, 0); return { id, stationId: first?.vlccid ?? '', stationCode: codeOf.get(first?.vlccid ?? '') || first?.vlccid || '', village: first?.village ?? '', date: first?.date ?? '', shift: first?.shift ?? 'Morning', milk: new Set(list.map((r) => r.milk)).size === 1 ? (first?.milk ?? 'mix') : 'mix', totalLiter: litres, avgFat: litres ? list.reduce((a, r) => a + r.fat*r.liter, 0)/litres : 0, avgSnf: litres ? list.reduce((a, r) => a + r.snf*r.liter, 0)/litres : 0, avgRate: litres ? amount/litres : 0, totalAmount: amount }; }).sort((a,b)=>a.stationId.localeCompare(b.stationId)||a.date.localeCompare(b.date)||(a.shift === b.shift ? 0 : a.shift === 'Morning' ? -1 : 1));
   }, [live.rows, codeOf]);
+  const rows = useMemo(
+    () =>
+      filterRows(allRows, needle, (r) => [
+        r.stationCode,
+        r.stationId,
+        r.village,
+        r.date,
+        fmtDateLong(r.date),
+        r.shift,
+        r.milk,
+        r.totalLiter,
+        r.avgFat,
+        r.avgSnf,
+        r.avgRate,
+        r.totalAmount,
+      ]),
+    [allRows, needle],
+  );
   const pager = usePagination(rows);
 
   const totals = useMemo(() => {
@@ -214,7 +219,6 @@ const VlccCollectionReport: React.FC = () => {
     if (submitted && JSON.stringify(applied) === JSON.stringify(next)) { live.retry(); }
     setApplied(next);
     setSubmitted(true);
-    // bring the results (and the loader) up so nothing has to be scrolled
     window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     pager.reset();
   };
@@ -224,7 +228,6 @@ const VlccCollectionReport: React.FC = () => {
     const keys = tbl.columns.map((c) => c.key);
     const at = (k: string): number => keys.indexOf(k);
     const parent = ['station', 'village'].map(at).filter((i) => i >= 0);
-    // Station Id / Village merge over the whole centre, Date over its shifts (Excel + PDF)
     const merge: MergeSpec[] = [
       ...parent.map((col) => ({ col, by: parent })),
       ...(at('date') >= 0 ? [{ col: at('date'), by: [...parent, at('date')] }] : []),
@@ -243,7 +246,6 @@ const VlccCollectionReport: React.FC = () => {
     });
   };
 
-  // Excel Export = the old SmartX sheet: header on row 1, one plain line per row (Station Id / Village repeated), no title, no merge, and a Total row at the bottom
   const r1 = (n: number): number => Math.round(n * 10) / 10;
   const r2 = (n: number): number => Math.round(n * 100) / 100;
   const versionExcel = (): ExportTable => {
@@ -258,7 +260,6 @@ const VlccCollectionReport: React.FC = () => {
         { header: 'Total Liter', type: 'general' }, { header: 'Avg Fat', type: 'general' }, { header: 'Avg SNF', type: 'general' }, { header: 'Avg Rate', type: 'general' }, { header: 'Total Amount', type: 'general' },
       ] as ExportTable['columns'],
       rows: rows.map((r) => [r.stationCode, r.village, fmtDateLong(r.date), r.shift, r2(r.totalLiter), r1(r.avgFat), r1(r.avgSnf), r1(r.avgRate), r2(r.totalAmount)]),
-      // Total row at the bottom: Total Liter / Total Amount = sum, Avg Fat / Avg SNF = weighted by litres, Avg Rate = amount / litres
       totals: ['Total', '', '', '', 0, 0, 0, 0, 0],
     };
   };
@@ -278,7 +279,6 @@ const VlccCollectionReport: React.FC = () => {
 
       <VlccFilters value={{ ...draft, plant: scope.plant, vlcId: scope.centre }} plantOptions={scope.plantOptions} options={scope.centreOptions} onChange={(patch) => {
         setDraft((d) => ({ ...d, ...patch }));
-        // the report is already loaded for every shift and milk type: changing them only filters it, so no Submit / no loading is needed
         if (submitted && ('shift' in patch || 'milkType' in patch)) {
           setApplied((a) => ({ ...a, ...patch }));
           pager.reset();
@@ -301,13 +301,22 @@ const VlccCollectionReport: React.FC = () => {
           pageSize={pager.pageSize}
           onPageSize={pager.setPageSize}
           sizeLabel="Result per page"
+          filters={
+            <TableSearch
+              value={needle}
+              onChange={(v) => {
+                setNeedle(v);
+                pager.reset();
+              }}
+            />
+          }
           actions={<ExportBar actions={actions} disabled={fetching || rows.length === 0} />}
         />
 
         {loading ? (
           <ReportLoader label="Loading VLC collection report…" done={live.done} total={live.total} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={SearchX} title="No collection found" text="Try another VLC, date range, shift or milk type." />
+          <EmptyState icon={SearchX} title="No collection found" text={needle.trim() ? 'Nothing matches your search.' : 'Try another VLC, date range, shift or milk type.'} />
         ) : (
           <GroupedTable columns={tbl.columns} rows={pager.visible} rowKey={(r) => r.id} ariaLabel="Vlcc collection report" minWidth={900} />
         )}

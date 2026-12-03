@@ -24,6 +24,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { Panel } from '../../components/ui/Panel';
 import { StatCard } from '../../components/ui/StatCard';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { ReportLoader } from '../../components/ui/ReportLoader';
 import { Button } from '../../components/ui/Button';
@@ -44,8 +46,6 @@ import {
   type CollectionReportRow,
   type ReportMilk,
 } from '../../services/report/farmerCollectionReport.api';
-
-/* ---------- Filter card (same fields as the portal: Plant/MCC, VLC, Milk Type, From / To, Submit) ---------- */
 
 interface ReportFilters {
   plant: string;
@@ -69,13 +69,10 @@ const defaults = (): ReportFilters => {
   return { plant: '', centre: '', milk: 'cow', from: today, to: today };
 };
 
-/** 2026-11-19 -> 19/11/2026 */
 const dmy = (iso: string): string => {
   const [y = '', m = '', d = ''] = iso.slice(0, 10).split('-');
   return y && m && d ? `${d}/${m}/${y}` : iso;
 };
-
-/* ---------- Table columns (exactly the portal's Farmer Collection Report columns) ---------- */
 
 const n2 = (v: number): React.ReactNode => <span className="tnum">{nf(v, 2)}</span>;
 
@@ -117,7 +114,6 @@ const COLUMNS: Column<CollectionReportRow>[] = [
   { key: 'eveningRate', header: 'Evening Rate', align: 'right', cell: (r) => n2(r.eveningRate) },
 ];
 
-/** PDF / CSV / Excel: the same columns as the table (no Total row). */
 type ExportCol = {
   header: string;
   type?: ColType;
@@ -153,12 +149,12 @@ const FarmerCollectionReport: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  const [rows, setRows] = useState<CollectionReportRow[]>([]);
+  const [allRows, setRows] = useState<CollectionReportRow[]>([]);
+  const [needle, setNeedle] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
 
-  // dropdowns: real plants / VLCs plus an "All" row (same as the Farmer Collection page)
   const scope = useReportScope(centres, draft.plant, draft.centre, true);
 
   const plantName =
@@ -170,7 +166,6 @@ const FarmerCollectionReport: React.FC = () => {
       ? 'All'
       : (centres.find((c) => c.id === applied.centre)?.label ?? '');
 
-  /** the request for one set of filters */
   const queryOf = useCallback(
     (f: ReportFilters): CollectionReportQuery => {
       const session = getSession();
@@ -189,13 +184,11 @@ const FarmerCollectionReport: React.FC = () => {
     [centres],
   );
 
-  /** force = ask the server again (Retry, or Submit again with the same filters); otherwise milk types that are already loaded are reused */
   const load = useCallback(
     async (f: ReportFilters, force = false) => {
       const id = ++requestId.current;
       const query = queryOf(f);
       if (!force) {
-        // everything asked for is already loaded: show it at once, no loader
         const hit = peekFarmerCollectionReport(query);
         if (hit) {
           setLoadError(null);
@@ -234,17 +227,14 @@ const FarmerCollectionReport: React.FC = () => {
       validateDateRange(draft.from, draft.to) ?? validatePastLimit(draft.from);
     if (rangeError) {
       setError(rangeError);
-      toast.show(rangeError, 'warn');
       return;
     }
     if (!scope.centre) {
       setError(MSG.noCentreInPlant);
-      toast.show(MSG.noCentreInPlant, 'warn');
       return;
     }
     setError(undefined);
     const next: ReportFilters = { ...draft, plant: scope.plant, centre: scope.centre };
-    // Submit again with the same filters = a refresh from the server; new filters reuse what is already loaded
     const same = submitted && JSON.stringify(applied) === JSON.stringify(next);
     setApplied(next);
     setSubmitted(true);
@@ -256,6 +246,10 @@ const FarmerCollectionReport: React.FC = () => {
     );
   };
 
+  const rows = useMemo(
+    () => filterRows(allRows, needle, (r) => EXPORT_COLS.map((c) => c.value(r))),
+    [allRows, needle],
+  );
   const pager = usePagination(rows);
 
   const totals = useMemo(() => {
@@ -277,7 +271,6 @@ const FarmerCollectionReport: React.FC = () => {
     };
   }, [rows]);
 
-  /** PDF / CSV / Excel: header + data rows only (no Total row). */
   const buildTable = (): ExportTable => ({
     filename: `farmer-collection-report-${applied.from}-${applied.to}`,
     title: 'Farmer collection report',
@@ -291,7 +284,6 @@ const FarmerCollectionReport: React.FC = () => {
     rows: rows.map((r) => EXPORT_COLS.map((c) => c.value(r))),
   });
 
-  // Excel Export / PDF Export / CSV Export, like the portal (no Print, no Old / New Excel)
   const actions: ExportAction[] = reportActions({
     build: buildTable,
     count: rows.length,
@@ -355,7 +347,6 @@ const FarmerCollectionReport: React.FC = () => {
               value={draft.milk}
               onChange={(milk) => {
                 setDraft((d) => ({ ...d, milk }));
-                // after Submit, changing the milk type shows it at once (loaded milk types are reused, only a new one is asked)
                 if (submitted) {
                   const next: ReportFilters = { ...applied, milk };
                   setApplied(next);
@@ -415,6 +406,15 @@ const FarmerCollectionReport: React.FC = () => {
                 pageSize={pager.pageSize}
                 onPageSize={pager.setPageSize}
                 sizeLabel="Result per page"
+                filters={
+                  <TableSearch
+                    value={needle}
+                    onChange={(v) => {
+                      setNeedle(v);
+                      pager.reset();
+                    }}
+                  />
+                }
                 actions={<ExportBar actions={actions} disabled={loading || rows.length === 0} />}
               />
 
@@ -428,7 +428,7 @@ const FarmerCollectionReport: React.FC = () => {
                 <EmptyState
                   icon={SearchX}
                   title="No collection found"
-                  text="Try another date range, VLC or milk type."
+                  text={needle.trim() ? 'Nothing matches your search.' : 'Try another date range, VLC or milk type.'}
                 />
               ) : (
                 <DataTable

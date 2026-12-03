@@ -16,6 +16,8 @@ import { Panel } from '../../components/ui/Panel';
 import { SearchSelect } from '../../components/operations/ui/SearchSelect';
 import { Segmented } from '../../components/ui/Segmented';
 import { TableToolbar } from '../../components/ui/TableToolbar';
+import { TableSearch } from '../../components/ui/TableSearch';
+import { filterRows } from '../../lib/tableSearch';
 import { Toast } from '../../components/ui/Toast';
 import { VoucherSummary, HERO_CLASS } from '../../components/account/VoucherSummary';
 import { useCentreOptions } from '../../hooks/useCentres';
@@ -56,6 +58,7 @@ const ReceiptVoucher: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const [rows, setRows] = useState<VoucherRow[]>([]);
+  const [needle, setNeedle] = useState('');
   const [loading, setLoading] = useState(false);
   const [toDelete, setToDelete] = useState<VoucherRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -85,7 +88,12 @@ const ReceiptVoucher: React.FC = () => {
     void loadList();
   }, [loadList]);
 
-  const pager = usePagination(rows, 100);
+  const shownRows = useMemo(
+    () => filterRows(rows, needle, (r) => [r.id, r.code, r.name, r.farmerId, r.farmerName, r.date, r.amount, r.narration]),
+    [rows, needle],
+  );
+  const pager = usePagination(shownRows, 100);
+  const shownTotal = useMemo(() => shownRows.reduce((sum, r) => sum + r.amount, 0), [shownRows]);
   const total = useMemo(() => rows.reduce((sum, r) => sum + r.amount, 0), [rows]);
 
   const pickFarmer = (id: string) => {
@@ -170,8 +178,8 @@ const ReceiptVoucher: React.FC = () => {
     title: 'Receipt voucher',
     subtitle: `${centreLabel} · ${date}`,
     columns: [{ header: 'Receipt No' }, { header: 'Date' }, { header: 'Farmer Id' }, { header: 'Name' }, { header: 'Amount', type: 'money' }],
-    rows: rows.map((r) => [r.id, r.date, r.farmerId, r.farmerName || r.name, r.amount]),
-    totals: ['Total', '', '', '', total],
+    rows: shownRows.map((r) => [r.id, r.date, r.farmerId, r.farmerName || r.name, r.amount]),
+    totals: ['Total', '', '', '', shownTotal],
   });
 
   const exportAction: ExportAction = {
@@ -182,7 +190,7 @@ const ReceiptVoucher: React.FC = () => {
     run: async () => {
       try {
         await exportExcel(buildTable());
-        toast.show(`Exported ${rows.length} receipts as Excel`);
+        toast.show(`Exported ${shownRows.length} receipts as Excel`);
       } catch {
         toast.show('Export failed. Please try again.');
       }
@@ -306,8 +314,19 @@ const ReceiptVoucher: React.FC = () => {
           total={pager.total}
           pageSize={pager.pageSize}
           onPageSize={pager.setPageSize}
-          filters={<Badge tone="ok">{date}</Badge>}
-          actions={<ExportBar actions={[exportAction]} disabled={rows.length === 0} />}
+          filters={
+            <>
+              <Badge tone="ok">{date}</Badge>
+              <TableSearch
+                value={needle}
+                onChange={(v) => {
+                  setNeedle(v);
+                  pager.reset();
+                }}
+              />
+            </>
+          }
+          actions={<ExportBar actions={[exportAction]} disabled={shownRows.length === 0} />}
         />
         {!loading && rows.length === 0 ? (
           <EmptyState icon={ReceiptText} title="No receipt vouchers" text="Receipts saved for this centre and date will appear here." />

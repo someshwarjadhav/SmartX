@@ -1,12 +1,13 @@
 import type * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, Download, Printer, ReceiptIndianRupee } from 'lucide-react';
+import { CheckCheck, Download, Printer, ReceiptIndianRupee, Search } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { Card, CardHeader } from '../../components/operations/ui/Card';
 import { Button } from '../../components/operations/ui/Button';
 import { Badge } from '../../components/operations/ui/Badge';
 import { Modal } from '../../components/operations/ui/Modal';
-import { Field, Select } from '../../components/operations/ui/Fields';
+import { Field, Input, Select } from '../../components/operations/ui/Fields';
+import { filterRows } from '../../lib/tableSearch';
 import { DataTable, type Column } from '../../components/operations/ui/DataTable';
 import { StatCard } from '../../components/operations/ui/StatCard';
 import { PageHeader } from '../../components/operations/ui/PageHeader';
@@ -71,6 +72,9 @@ const Billing: React.FC = () => {
     return [...by.values()].sort((a, b) => b.gross - a.gross);
   }, [rows, cycle]);
 
+  const [needle, setNeedle] = useState('');
+  const shownBills = useMemo(() => filterRows(bills, needle, (b) => [b.farmerId, b.name, b.vlccid, vlccOption(b.vlccid), b.village, b.total, b.gross, paid.has(`${cycle.start}-${b.key}`) ? 'paid' : 'due']), [bills, needle, paid, cycle]);
+
   const pk = (b: Bill) => `${cycle.start}-${b.key}`;
   const totals = bills.reduce((a, b) => ({ liter: a.liter + b.total, gross: a.gross + b.gross }), { liter: 0, gross: 0 });
   const paidCount = bills.filter((b) => paid.has(pk(b))).length;
@@ -96,7 +100,7 @@ const Billing: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="Billing" subtitle="Ten-day bills per farmer, added up from the portal's farmer samples at the rates the portal applied." actions={<>
-        <Button variant="outline" icon={<Download size={16} />} disabled={bills.length === 0} onClick={() => exportCSV(`bills-${cycle.start}`, ex, bills)}>Export CSV</Button>
+        <Button variant="outline" icon={<Download size={16} />} disabled={bills.length === 0} onClick={() => exportCSV(`bills-${cycle.start}`, ex, shownBills)}>Export CSV</Button>
         <Button icon={<CheckCheck size={16} />} disabled={bills.length === 0} onClick={markAll}>Mark all paid</Button>
       </>} />
 
@@ -109,7 +113,8 @@ const Billing: React.FC = () => {
       <Card>
         <CardHeader title="Billing cycle" action={<div className="w-full sm:w-72"><Field label="Cycle"><Select value={idx} onChange={(e) => setIdx(Number(e.target.value))}>{list.map((c, i) => <option key={c.start} value={i}>{c.label}{i === 0 ? ' (running)' : ''}</option>)}</Select></Field></div>} />
         <Notice q={q} />
-        <div className="mt-3">{isLoadingQ(q) ? <MilkLoader label="Loading bills…" /> : <DataTable columns={cols} rows={bills} rowKey={(b) => b.key} pageSize={DEFAULT_PAGE_SIZE} pageSizes={[10, 25, 50, 100, 250]} onRowClick={(b) => setSlip(b)} empty={<p className="px-6 py-10 text-center text-sm text-mute">No milk was collected in this cycle.</p>} />}</div>
+        <div className="mt-3 w-56 max-w-full"><Input icon={<Search size={16} />} placeholder="Search any column" aria-label="Search bills" value={needle} onChange={(e) => setNeedle(e.target.value)} /></div>
+        <div className="mt-3">{isLoadingQ(q) ? <MilkLoader label="Loading bills…" /> : <DataTable columns={cols} rows={shownBills} rowKey={(b) => b.key} pageSize={DEFAULT_PAGE_SIZE} pageSizes={[10, 25, 50, 100, 250]} onRowClick={(b) => setSlip(b)} empty={<p className="px-6 py-10 text-center text-sm text-mute">No milk was collected in this cycle.</p>} />}</div>
       </Card>
 
       <Modal open={!!slip} onClose={() => setSlip(null)} title="Payslip" subtitle={slip ? cycle.label : ''}

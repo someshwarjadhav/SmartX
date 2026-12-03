@@ -1,11 +1,11 @@
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Search, Snowflake, Wallet } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Modal } from "../../../components/operations/ui/Modal";
-import { Field } from "../../../components/operations/ui/Fields";
+import { Field, Input } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
@@ -23,6 +23,7 @@ import { hasRoute, useNav } from "../../../components/layout/operations/nav";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
 import { todayISO } from "../../../lib/portal/format";
 import { cn } from "../../../lib/portal/cn";
+import { filterRows } from "../../../lib/tableSearch";
 import {
   billExportRows,
   completeBills,
@@ -200,12 +201,10 @@ const BillCard: React.FC<{ bill: FarmerBillData; range: string }> = ({
   </article>
 );
 
-/** farmer id -> name per VLC, asked from the farmer master once per VLC (only when the bill reply has no names) */
 const nameCache = new Map<string, Map<string, string>>();
 
 type Status = "idle" | "loading" | "ready" | "error";
 
-/** The loader stays at least this long on every Show Record, so a quick answer never makes it look like nothing happened. */
 const MIN_LOADER_MS = 600;
 const holdLoader = (startedAt: number): Promise<void> => {
   const wait = MIN_LOADER_MS - (Date.now() - startedAt);
@@ -225,7 +224,8 @@ const FarmerBill: React.FC = () => {
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const [bills, setBills] = useState<FarmerBillData[]>([]);
+  const [allBills, setBills] = useState<FarmerBillData[]>([]);
+  const [needle, setNeedle] = useState("");
   const [rawReply, setRawReply] = useState<unknown>(null);
   const [progress, setProgress] = useState<{
     done: number;
@@ -241,10 +241,19 @@ const FarmerBill: React.FC = () => {
   const vlcLabel = (id: string) =>
     options.find((o) => o.id === id)?.label ?? id;
   const missing = missingRanges(rawReply);
-  // the server sent bills but none of them could be read (different from "no record")
   const unreadable =
-    status === "ready" && bills.length === 0 && hasBillData(rawReply);
-  const ready = status === "ready" && bills.length > 0;
+    status === "ready" && allBills.length === 0 && hasBillData(rawReply);
+  const bills = useMemo(
+    () =>
+      filterRows(allBills, needle, (b) => [
+        b.id,
+        b.name,
+        farmerLabel(b),
+        b.net,
+      ]),
+    [allBills, needle],
+  );
+  const ready = status === "ready" && allBills.length > 0;
   const total = bills.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, pages);
@@ -264,14 +273,12 @@ const FarmerBill: React.FC = () => {
     }
     const mine = ++ticket.current;
     const startedAt = Date.now();
-    // old result is cleared first, so the loader (not the previous bills) is what the person sees on every Show Record
     setStatus("loading");
     setError("");
     setPage(1);
     setBills([]);
     setRawReply(null);
     setProgress(null);
-    // farmer names of this VLC are asked at once (in parallel with the bill), so the bills show the names while they load
     let names: Map<string, string> | undefined = nameCache.get(vlc);
     const namesReady = names
       ? Promise.resolve()
@@ -297,7 +304,6 @@ const FarmerBill: React.FC = () => {
         vlc,
         (p) => {
           if (mine !== ticket.current) return;
-          // only the progress is shown while loading; the bills appear together once the whole period is in
           setProgress({ done: p.done, total: p.total });
         },
         () => mine !== ticket.current,
@@ -306,7 +312,6 @@ const FarmerBill: React.FC = () => {
       await namesReady;
       await holdLoader(startedAt);
       if (mine !== ticket.current) return;
-      // Incentive / Transport / Milk Deposit / Cattle Feed the bill reply did not carry (payment summary, then Standard Deduction rates)
       const list = await completeBills(
         named(parseFarmerBills(raw, extended)),
         from,
@@ -391,7 +396,6 @@ const FarmerBill: React.FC = () => {
       }
       return;
     }
-    // Excel / CSV: the farmer name is written on every line (filter / sort / pivot work per farmer); the printed bill shows it once
     const rows = billExportRows(bills, kind !== "pdf");
     if (kind === "pdf") {
       const sumOf = (label: string) =>
@@ -488,7 +492,6 @@ const FarmerBill: React.FC = () => {
       </Reveal>
 
       <Reveal delay={0.1}>
-        {/* bar + result in ONE card, like Payment Summary: the Print bar sits attached to what is below it */}
         <Card>
           <ReportBar
             count={total}
@@ -500,9 +503,23 @@ const FarmerBill: React.FC = () => {
                 setPage(1);
               },
             }}
-            disabled={!ready}
+            disabled={!ready || total === 0}
             kinds={["print"]}
             onExport={run}
+            left={
+              <div className="w-56 max-w-full">
+                <Input
+                  icon={<Search size={16} />}
+                  placeholder="Search farmer id or name"
+                  aria-label="Search farmer bills"
+                  value={needle}
+                  onChange={(e) => {
+                    setNeedle(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            }
           />
           {status === "loading" && (
             <div className="p-6">
@@ -525,7 +542,9 @@ const FarmerBill: React.FC = () => {
           )}
           {status === "ready" && total === 0 && !unreadable && (
             <p className="px-6 py-10 text-center text-sm text-mute">
-              No record found for this VLC and these dates.
+              {needle.trim()
+                ? "Nothing matches your search."
+                : "No record found for this VLC and these dates."}
             </p>
           )}
           {unreadable && (

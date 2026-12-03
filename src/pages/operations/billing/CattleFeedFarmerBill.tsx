@@ -1,10 +1,10 @@
 import { validateDateRange } from "../../../lib/dateRange";
 import type * as React from "react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Search, UserRound } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field } from "../../../components/operations/ui/Fields";
+import { Field, Input } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { EmptyState } from "../../../components/operations/EmptyState";
@@ -17,6 +17,7 @@ import { useCentreOptions } from "../../../hooks/useCentres";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
 import { todayISO } from "../../../lib/portal/format";
 import { cn } from "../../../lib/portal/cn";
+import { filterRows } from "../../../lib/tableSearch";
 import { exportCSV, exportExcel, exportPDF, type ExportCol } from "../../../assets/excel/portalExport";
 import { getFarmerBills, type CfBill } from "../../../services/billing/cattleFeed.api.ts";
 
@@ -63,7 +64,8 @@ const CattleFeedFarmerBill: React.FC = () => {
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const [bills, setBills] = useState<CfBill[]>([]);
+  const [allBills, setBills] = useState<CfBill[]>([]);
+  const [needle, setNeedle] = useState("");
   const [range, setRange] = useState("");
   const [applied, setApplied] = useState({ vlc: "", from: "", to: "" });
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -93,7 +95,19 @@ const CattleFeedFarmerBill: React.FC = () => {
     }
   };
 
-  const ready = status === "ready" && bills.length > 0;
+  const bills = useMemo(
+    () =>
+      filterRows(allBills, needle, (b) => [
+        b.farmerId,
+        b.farmerName,
+        b.totalSale,
+        b.totalReceipt,
+        b.closing,
+        ...b.lines.flatMap((l) => [l.date, l.particulars, l.mode]),
+      ]),
+    [allBills, needle],
+  );
+  const ready = status === "ready" && allBills.length > 0;
   const centres = useCentreOptions();
   const total = bills.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -155,9 +169,23 @@ const CattleFeedFarmerBill: React.FC = () => {
           <ReportBar
             count={total}
             pager={{ page: current, size: pageSize, onSize: (n) => { setPageSize(n); setPage(1); } }}
-            disabled={!ready}
+            disabled={!ready || total === 0}
             kinds={["xls", "pdf", "print", "csv"]}
             onExport={run}
+            left={
+              <div className="w-56 max-w-full">
+                <Input
+                  icon={<Search size={16} />}
+                  placeholder="Search any column"
+                  aria-label="Search farmer bills"
+                  value={needle}
+                  onChange={(e) => {
+                    setNeedle(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            }
           />
 
           {status === "loading" && (
@@ -167,7 +195,12 @@ const CattleFeedFarmerBill: React.FC = () => {
           )}
           {status === "error" && <ErrorBlock message={error} onRetry={() => void submit()} />}
           {status === "idle" && <EmptyState title="Nothing to show yet" hint="Select a VLC and dates, then press Submit." />}
-          {status === "ready" && bills.length === 0 && <EmptyState title="No record found" hint="Try another VLC or dates." />}
+          {status === "ready" && bills.length === 0 && (
+            <EmptyState
+              title="No record found"
+              hint={needle.trim() ? "Nothing matches your search." : "Try another VLC or dates."}
+            />
+          )}
 
           {ready && (
             <div className="space-y-4 p-4 sm:p-6">
