@@ -1,7 +1,8 @@
 import { clearRequestMemo, listOf } from "../http/client";
 import { dpuGet, dpuSaveAttempts, type SaveAttempt } from "../http/dpu";
 import { ApiError, isEmptyReply } from "../http/errors";
-import { encryptXorPayload } from "../../lib/portal/crypto";
+import { encryptPayload, encryptXorPayload } from "../../lib/portal/crypto";
+import { DPU } from "../http/dpuEndpoints";
 import { isObj, norm, pick, type Obj } from "../utils/loose";
 import { unwrapReply } from "./farmerMaster.api.ts";
 import { getSession } from "../session";
@@ -14,7 +15,6 @@ const P = {
   list: "/Login/getVillageDetails",
   one: "/Login/getVillageId",
 };
-const PUT_VILLAGE_URL = "https://smartx.shivinfotech.co.in/home/PutVillage";
 
 export interface VlcRoute {
   routeId: string;
@@ -42,7 +42,7 @@ export interface VlcRecord {
   active: boolean;
   pcbNo: string;
   ekoPass: string;
-  
+
   ekoNewPass: string;
 
   ekoPassFlag: string;
@@ -69,7 +69,6 @@ export interface VlcInput {
   newPass: string;
   passApply: boolean;
 }
-
 
 export const DEFAULT_PASS = "000000";
 
@@ -149,9 +148,15 @@ export async function getMccRoute(
   );
 }
 
-const num = (v: string) => (v !== "" && Number.isFinite(Number(v)) ? Number(v) : NaN);
+const num = (v: string) =>
+  v !== "" && Number.isFinite(Number(v)) ? Number(v) : NaN;
 
-function slotValue(o: Obj, exact: string[], like: string[], not: string[] = []) {
+function slotValue(
+  o: Obj,
+  exact: string[],
+  like: string[],
+  not: string[] = [],
+) {
   const keys = Object.keys(o);
   for (const w of exact) {
     const k = keys.find((x) => norm(x) === w);
@@ -184,14 +189,21 @@ export async function getMaxVlcc(
   let o = asObj(json);
   let scalarNext = "";
   if (typeof un === "number" && Number.isFinite(un)) scalarNext = String(un);
-  else if (typeof un === "string" && /^\d{3,}$/.test(un.trim())) scalarNext = un.trim();
+  else if (typeof un === "string" && /^\d{3,}$/.test(un.trim()))
+    scalarNext = un.trim();
   if (scalarNext) o = { nextvillageid: scalarNext };
   const out: VlcSlots = {
     startId: slotValue(o, ["startid", "startstationid", "fromid"], ["start"]),
     endId: slotValue(o, ["endid", "endstationid", "toid"], ["end"]),
     allocated: slotValue(
       o,
-      ["allocatedslots", "allocatedstationid", "allocated", "totalslots", "total"],
+      [
+        "allocatedslots",
+        "allocatedstationid",
+        "allocated",
+        "totalslots",
+        "total",
+      ],
       ["alloc", "total"],
     ),
     used: slotValue(
@@ -206,7 +218,14 @@ export async function getMaxVlcc(
     ),
     nextVillageId: slotValue(
       o,
-      ["nextvillageid", "nextvlccid", "nextvlcid", "nextstationid", "maxvillageid", "maxvlccid"],
+      [
+        "nextvillageid",
+        "nextvlccid",
+        "nextvlcid",
+        "nextstationid",
+        "maxvillageid",
+        "maxvlccid",
+      ],
       ["next"],
     ),
   };
@@ -216,11 +235,24 @@ export async function getMaxVlcc(
   let available = num(out.available);
   const start = num(out.startId);
   const end = num(out.endId);
-  if (Number.isNaN(allocated) && !Number.isNaN(start) && !Number.isNaN(end) && end >= start)
+  if (
+    Number.isNaN(allocated) &&
+    !Number.isNaN(start) &&
+    !Number.isNaN(end) &&
+    end >= start
+  )
     allocated = end - start + 1;
-  if (Number.isNaN(allocated) && !Number.isNaN(used) && !Number.isNaN(available))
+  if (
+    Number.isNaN(allocated) &&
+    !Number.isNaN(used) &&
+    !Number.isNaN(available)
+  )
     allocated = used + available;
-  if (Number.isNaN(available) && !Number.isNaN(allocated) && !Number.isNaN(used))
+  if (
+    Number.isNaN(available) &&
+    !Number.isNaN(allocated) &&
+    !Number.isNaN(used)
+  )
     available = Math.max(allocated - used, 0);
   if (!Number.isNaN(allocated)) out.allocated = String(allocated);
   if (!Number.isNaN(available)) out.available = String(available);
@@ -239,7 +271,7 @@ export function nextIdFromRows(
     .map((r) => r.villageId.trim())
     .filter((v) => /^\d{5,}$/.test(v))
     .map(Number)
-   
+
     .filter(
       (n) =>
         (!Number.isFinite(lo) || lo <= 0 || n >= lo) &&
@@ -247,7 +279,6 @@ export function nextIdFromRows(
     );
   return ids.length ? String(Math.max(...ids) + 1) : "";
 }
-
 
 export const rowSignature = (r: VlcRecord): string =>
   [
@@ -269,7 +300,6 @@ function mapVillage(r: Obj, i: number, routeId: string): VlcRecord {
   const villageId = pick(r, ["villageid", "vlccid", "vlcid"]);
   const status = pick(r, ["villagestatus", "status", "isactive"]);
   const ses = getSession();
-
 
   const beneficiaryRaw = pick(r, ["beneficiaryname"]);
   const fromBeneficiary =
@@ -369,7 +399,7 @@ export async function getVillageDetails(
   for (const row of all.flat()) {
     if (!row.villageId) continue;
     const sig = rowSignature(row);
-  
+
     if (have.has(sig)) continue;
     if (row.routeId && row.routeId !== routeid) continue;
     have.add(sig);
@@ -383,7 +413,6 @@ export async function getVillageDetails(
   return merged;
 }
 
-
 export async function getMccVillages(
   mccid: string,
   routeIds: string[],
@@ -394,7 +423,7 @@ export async function getMccVillages(
     ),
   );
   const all = await listForm(mccid, "0", "").catch(() => [] as VlcRecord[]);
- 
+
   const seen = new Set<string>();
   const out: VlcRecord[] = [];
   for (const row of [...perRoute.flat(), ...all]) {
@@ -513,39 +542,28 @@ export async function findUnlistedVillages(
       }
     }
   }
-  if (explicit.length)
-    console.info(
-      `[SmartX][vlc] login ids: ${(opts.ids ?? []).length} | already in list: ${known.length} | ` +
-        `found by id: ${out.length} | other route: ${wrongRoute.length} | no record: ${notFound.length} | failed calls: ${errored.length}`,
-      { wrongRoute, notFound, errored },
-    );
 
-
-  const afterLogin = out.map((r) => Number(r.villageId)).filter(Number.isFinite);
+  const afterLogin = out
+    .map((r) => Number(r.villageId))
+    .filter(Number.isFinite);
   const lo = first;
   const hi = Math.min(
     cap,
     Math.max(
       lo,
       ...afterLogin,
-      
+
       ...nums.filter((n) => n >= lo && n <= cap),
     ),
   );
   const gaps: number[] = [];
   for (let id = lo; id <= hi && gaps.length < 300; id++)
     if (!have.has(String(id))) gaps.push(id);
-  let gapFound = 0;
   for (let i = 0; i < gaps.length; i += 10) {
     const got = await lookup(gaps.slice(i, i + 10));
     for (const r of got) have.add(r.villageId);
     out.push(...got);
-    gapFound += got.length;
   }
-  console.info(
-    `[SmartX][vlc] gap ids checked: ${gaps.length} | VLCs found in gaps: ${gapFound}`,
-  );
-
 
   const foundNums = out.map((r) => Number(r.villageId)).filter(Number.isFinite);
   let next = Math.max(last, first - 1, ...foundNums) + 1;
@@ -656,7 +674,11 @@ export async function updateVillage(f: VlcInput, ctx: Ctx): Promise<string> {
   const row = toPayload(f, ctx);
   let msg: string;
   try {
-    msg = await dpuSaveAttempts("updateVillage", attempts(P.update, row), "PUT");
+    msg = await dpuSaveAttempts(
+      "updateVillage",
+      attempts(P.update, row),
+      "PUT",
+    );
   } catch (e) {
     // some servers only accept POST on this route
     if (!(e instanceof Error) || !/error (404|405)\b/.test(e.message)) throw e;
@@ -676,25 +698,24 @@ export async function putVillageStations(
   loginId: string,
 ): Promise<void> {
   if (!stationIds.length) return;
-  const url =
-    `${PUT_VILLAGE_URL}?request=${q(stationIds.join(","))}` +
-    `&customstationid=${q(customStationIds.join(","))}` +
-    `&loginId=${q(loginId)}`;
-  const res = await fetch(url, { method: "GET" }).catch(() => {
-    throw new ApiError("Cannot reach the server. Check your connection and try again.", "network");
-  });
-  const text = (await res.text().catch(() => "")).trim();
-  if (!res.ok)
-    throw new ApiError(
-      `The customer id could not be linked (error ${res.status}).`,
-      "server",
-    );
-  if (/"success"\s*:\s*false/i.test(text))
-    throw new ApiError(
-      text.replace(/<[^>]*>/g, " ").slice(0, 160) ||
-        "The customer id could not be linked.",
-      "server",
-    );
+  const row = {
+    Request: stationIds.join(","),
+    CustomStationId: customStationIds.join(","),
+    LoginId: String(loginId),
+  };
+  const path = DPU.putVillage;
+  const list: SaveAttempt[] = [];
+  try {
+    list.push({
+      label: "aes-object",
+      path,
+      body: { Payload: encryptPayload(row) },
+    });
+  } catch {
+    /* no encryption key: only the plain layout is tried */
+  }
+  list.push({ label: "plain-object", path, body: row });
+  await dpuSaveAttempts("putVillageStations", list, "POST");
   clearRequestMemo();
 }
 

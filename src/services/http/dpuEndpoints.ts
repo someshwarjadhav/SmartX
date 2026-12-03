@@ -3,6 +3,7 @@ export const DPU_HOST = 'https://dpu.shivinfotech.co.in';
 export const DPU = {
  
   settings: '/Login/settings',
+  putVillage: '/Login/PutVillage', 
   getVillageId: '/Login/getVillageId', //                    GET    (was /home/getVillageId)
   userReportConfig: '/Login/UserReportConfig', //            GET    (was /home/userReportConfig)
   farmerCollectionDpu: '/Login/FarmerCollectionDpu', //      GET    (was /home/farmercollectiondpu)
