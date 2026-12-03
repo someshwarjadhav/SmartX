@@ -436,6 +436,24 @@ export async function getMccVillages(
   return out.map((x, i) => ({ ...x, key: `${x.villageId}:${i}` }));
 }
 
+const LOOKUP_TTL_MS = 60_000;
+const LOOKUP_PARALLEL = 20;
+const lookupCache = new Map<
+  string,
+  { at: number; p: Promise<VlcRecord | null> }
+>();
+export const clearVillageLookups = () => lookupCache.clear();
+function cachedVillageById(id: string): Promise<VlcRecord | null> {
+  const hit = lookupCache.get(id);
+  if (hit && Date.now() - hit.at < LOOKUP_TTL_MS) return hit.p;
+  const p = getVillageById(id);
+  lookupCache.set(id, { at: Date.now(), p });
+  p.catch(() => {
+    if (lookupCache.get(id)?.p === p) lookupCache.delete(id);
+  });
+  return p;
+}
+
 export async function getVillageById(
   villageid: string,
 ): Promise<VlcRecord | null> {
@@ -448,14 +466,6 @@ export async function getVillageById(
   return Object.keys(o).length ? mapVillage(o, 0, "") : null;
 }
 
-/**
- * The list API (getVillageDetails) does not return every VLC - centres that were just added
- * (or have no rate yet) are missing, although the old portal shows them. Station ids are
- * sequential, so we look the missing ones up one by one with getVillageId:
- *   0. ids that the login record lists
- *   1. EVERY gap inside the allocated range (always - the login id list can be incomplete)
- *   2. ids after the last found id, in windows of 10, until a window finds nothing
- */
 export async function findUnlistedVillages(
   known: VlcRecord[],
   opts: {
@@ -463,7 +473,7 @@ export async function findUnlistedVillages(
     routeId: string;
     startId?: string;
     endId?: string;
-    /** every village id of the login (SessionID). These are looked up directly, so no VLC of the login is missed. */
+
     ids?: string[];
   },
 ): Promise<VlcRecord[]> {
@@ -494,7 +504,7 @@ export async function findUnlistedVillages(
     (
       await Promise.all(
         ids.map(async (id) => {
-          const r = await getVillageById(String(id)).catch(() => null);
+          const r = await cachedVillageById(String(id)).catch(() => null);
           return mine(r, id) ? r : null;
         }),
       )
@@ -510,8 +520,8 @@ export async function findUnlistedVillages(
   const notFound: number[] = [];
   const errored: number[] = [];
   const wrongRoute: number[] = [];
-  for (let i = 0; i < explicit.length; i += 10) {
-    const chunk = explicit.slice(i, i + 10);
+  for (let i = 0; i < explicit.length; i += LOOKUP_PARALLEL) {
+    const chunk = explicit.slice(i, i + LOOKUP_PARALLEL);
     const got = await Promise.all(
       chunk.map(async (id) => {
         // a lookup that FAILS (timeout / busy server) is tried again, so one VLC is not lost by a hiccup
@@ -519,7 +529,7 @@ export async function findUnlistedVillages(
         let failed = false;
         for (let t = 0; t < 3; t++) {
           try {
-            r = await getVillageById(String(id));
+            r = await cachedVillageById(String(id));
             failed = false;
             break;
           } catch {
@@ -556,11 +566,31 @@ export async function findUnlistedVillages(
       ...nums.filter((n) => n >= lo && n <= cap),
     ),
   );
+
+  const knownSorted = [...new Set([...nums, ...afterLogin])].sort(
+    (a, b) => a - b,
+  );
+  const NEAR = 10;
+  const nearKnown = (id: number) => {
+    let l = 0;
+    let r = knownSorted.length - 1;
+    while (l < r) {
+      const m = (l + r) >> 1;
+      if (knownSorted[m]! < id) l = m + 1;
+      else r = m;
+    }
+    const a = knownSorted[l];
+    const b = knownSorted[l - 1];
+    return (
+      (a !== undefined && Math.abs(a - id) <= NEAR) ||
+      (b !== undefined && Math.abs(b - id) <= NEAR)
+    );
+  };
   const gaps: number[] = [];
   for (let id = lo; id <= hi && gaps.length < 300; id++)
-    if (!have.has(String(id))) gaps.push(id);
-  for (let i = 0; i < gaps.length; i += 10) {
-    const got = await lookup(gaps.slice(i, i + 10));
+    if (!have.has(String(id)) && nearKnown(id)) gaps.push(id);
+  for (let i = 0; i < gaps.length; i += LOOKUP_PARALLEL) {
+    const got = await lookup(gaps.slice(i, i + LOOKUP_PARALLEL));
     for (const r of got) have.add(r.villageId);
     out.push(...got);
   }
@@ -617,8 +647,6 @@ export function toPayload(
   return {
     villageid: f.villageId.trim(),
 
-    // beneficiaryname carries the CUSTOMER (station) id. A custom id typed now must win over the old
-    // beneficiary value loaded in edit mode, otherwise a changed station id is never saved.
     beneficiaryname:
       f.customerId.trim() || f.beneficiary.trim() || f.villageId.trim(),
     villagename: name,
@@ -666,6 +694,7 @@ export async function createVillage(f: VlcInput, ctx: Ctx): Promise<string> {
     attempts(P.create, toPayload(f, ctx)),
     "POST",
   );
+  clearVillageLookups();
   clearRequestMemo();
   return msg;
 }
@@ -688,6 +717,7 @@ export async function updateVillage(f: VlcInput, ctx: Ctx): Promise<string> {
       "POST",
     );
   }
+  clearVillageLookups();
   clearRequestMemo();
   return msg;
 }
