@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Check, Eye, ListChecks, Pencil, Trash2, X } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { Modal } from "../../../components/operations/ui/Modal";
 import {
@@ -49,6 +49,15 @@ const MILKS = [
   { Id: "B", Name: "Buff" },
   { Id: "M", Name: "Mix" },
 ];
+const BOTH = "Z";
+/** filter-only lists: same as GLOBALSMILK / GLOBALSSHIFT, with "Both" (Z); the row editor keeps MILKS */
+const MILK_FILTER = [
+  { Id: "C", Name: "Cow" },
+  { Id: "B", Name: "Buffalo" },
+  { Id: "M", Name: "Mix" },
+  { Id: BOTH, Name: "Both" },
+];
+const SHIFT_FILTER = [...SHIFTS, { Id: BOTH, Name: "Both" }];
 const KG_PER_LITRE = 1.03;
 
 const val = (r: CollectionRow, ...keys: string[]): string => {
@@ -219,15 +228,22 @@ const ManageCollection: React.FC = () => {
     setNeedle("");
     forgetCachedLists();
     try {
+      /* Both = one request per shift / milk type, merged below (the API takes a single code) */
+      const shifts = shift === BOTH ? SHIFTS.map((x) => x.Id as string) : [shift];
+      const milks = milk === BOTH ? MILKS.map((x) => x.Id) : [milk];
       const results = await Promise.allSettled(
-        targets.map((id) =>
-          getCollection({
-            vlccid: id,
-            shift,
-            milktype: milk,
-            fromdate: from,
-            todate: to,
-          }),
+        targets.flatMap((id) =>
+          shifts.flatMap((sh) =>
+            milks.map((mk) =>
+              getCollection({
+                vlccid: id,
+                shift: sh,
+                milktype: mk,
+                fromdate: from,
+                todate: to,
+              }),
+            ),
+          ),
         ),
       );
       const ok = results.flatMap((r) =>
@@ -253,7 +269,7 @@ const ManageCollection: React.FC = () => {
       });
       setRows(merged);
       if (failed > 0)
-        setNote(`${failed} of ${results.length} centres could not be loaded.`);
+        setNote(`${failed} of ${results.length} requests could not be loaded.`);
     } catch (e) {
       setRows([]);
       setError(
@@ -526,10 +542,10 @@ const ManageCollection: React.FC = () => {
           <CardHeader
             title={<CardTitle icon={ListChecks}>Collection Info</CardTitle>}
           />
-          <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-12">
             <Field
               label="VLC Name"
-              className="sm:col-span-2 lg:col-span-1 xl:col-span-2"
+              className="sm:col-span-2 xl:col-span-4"
             >
               <Select value={vlc} onChange={(e) => setVlc(e.target.value)}>
                 <option value={ALL}>All</option>
@@ -540,25 +556,25 @@ const ManageCollection: React.FC = () => {
                 ))}
               </Select>
             </Field>
-            <Field label="Milk Type">
-              <Select value={milk} onChange={(e) => setMilk(e.target.value)}>
-                {MILKS.map((m) => (
-                  <option key={m.Id} value={m.Id}>
-                    {m.Name}
-                  </option>
-                ))}
-              </Select>
+            <Field label="Milk Type" group className="sm:col-span-2 xl:col-span-4">
+              <Segmented
+                fill
+                label="Milk Type"
+                value={milk}
+                onChange={setMilk}
+                options={MILK_FILTER.map((m) => ({ value: m.Id, label: m.Name }))}
+              />
             </Field>
-            <Field label="Shift">
-              <Select value={shift} onChange={(e) => setShift(e.target.value)}>
-                {SHIFTS.map((s) => (
-                  <option key={s.Id} value={s.Id}>
-                    {s.Name}
-                  </option>
-                ))}
-              </Select>
+            <Field label="Shift" group className="sm:col-span-2 xl:col-span-4">
+              <Segmented
+                fill
+                label="Shift"
+                value={shift}
+                onChange={setShift}
+                options={SHIFT_FILTER.map((s) => ({ value: s.Id as string, label: s.Name }))}
+              />
             </Field>
-            <Field label="From Date">
+            <Field label="From Date" className="xl:col-span-3">
               <PastDateInput
                 type="date"
                 value={from}
@@ -568,6 +584,7 @@ const ManageCollection: React.FC = () => {
             </Field>
             <Field
               label="To Date"
+              className="xl:col-span-3"
               hint={
                 from && to && from > to
                   ? "To Date must not be before From Date."
@@ -582,7 +599,7 @@ const ManageCollection: React.FC = () => {
               />
             </Field>
 
-            <div className="flex items-end sm:col-span-2 lg:col-span-3 xl:col-span-6">
+            <div className="flex items-end sm:col-span-2 xl:col-span-6">
               <Button
                 className="w-full sm:w-auto sm:min-w-48"
                 icon={<Eye size={16} />}
