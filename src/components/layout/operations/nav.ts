@@ -4,7 +4,6 @@ import { ALWAYS_OPEN_ROUTES } from "../../../config/portal/reportAccess";
 import { routeFor, urlKey, type MenuNode } from "../../../services/menu/menu.api.ts";
 import { norm } from "../../../services/utils/loose";
 import {
-  APP_PAGES,
   APP_PAGE_LEAVES,
   MORE_ICON,
   NAV_MODULES,
@@ -29,19 +28,15 @@ const hintFor = (route: string) =>
 const labelFor = (route: string) =>
   APP_PAGE_LEAVES.find((p) => p.to === route)?.label;
 
-const FALLBACK_NAV: NavSection[] = APP_PAGES.slice(0, 1).map((s) => ({
-  ...s,
-  items: s.items.slice(0, 1),
-}));
-
 const RATE_MASTER_ROUTE = "/master/excel-rate-upload";
 
 export function buildNav(tree: MenuNode[]): NavSection[] {
   const leavesOf = (ns: MenuNode[]): MenuNode[] =>
     ns.flatMap((n) => (n.children.length ? leavesOf(n.children) : [n]));
 
-  const honourSwitch = leavesOf(tree).some((n) => n.enabled);
-  const on = (n: MenuNode) => !honourSwitch || n.enabled;
+  // The server decides: a form with Status/IsActive = 0 is never shown, even when every form is 0.
+  // (Before, "all off" was treated as "no switch" and the whole menu appeared.)
+  const on = (n: MenuNode) => n.enabled;
 
   const used = new Set<string>();
   const switchedOff = new Set<string>();
@@ -149,7 +144,8 @@ export function buildNav(tree: MenuNode[]): NavSection[] {
     .sort((a, b) => a.order - b.order)
     .map((s) => s.section);
 
-  return result.length ? result : FALLBACK_NAV;
+  // nothing allowed by the server -> empty sidebar (no default Dashboard entry)
+  return result;
 }
 
 export function useNav(): NavSection[] {

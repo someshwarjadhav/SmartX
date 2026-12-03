@@ -7,16 +7,20 @@ import { findNavIn, useNavGroups } from '../../config/nav';
 import { PageLoader } from '../ui/PageLoader';
 import { CommandPalette } from './CommandPalette';
 import { Sidebar } from './Sidebar';
+import { useToast } from '../../context/ToastContext';
 import { Navbar } from './Navbar';
 import { PlanExpiryPopup } from '../storage/PlanExpiryPopup';
 import { preloadXlsx } from '../../assets/excel/exporters';
 
 const COLLAPSE_KEY = 'smartx-collapsed';
+// stops the no-access toast from showing twice (React dev mode runs effects twice)
+let noAccessToastAt = 0;
 
 const AppShell: React.FC = () => {
   const { pathname } = useLocation();
   // const { user } = useAuth();
   const groups = useNavGroups();
+  const toast = useToast();
   // const plant = user?.mccName || user?.dairyName || 'SmartX dairy';
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -36,6 +40,14 @@ const AppShell: React.FC = () => {
   }, [collapsed]);
 
   useEffect(() => setDrawer(false), [pathname]);
+
+  // server gave this user no form at all -> keep the page as it is and show a toast
+  const noAccess = groups.length === 0;
+  useEffect(() => {
+    if (!noAccess || Date.now() - noAccessToastAt < 3000) return;
+    noAccessToastAt = Date.now();
+    toast("You don't have access to any form. Please ask admin.", 'warn');
+  }, [noAccess]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // load the Excel library in the background once, so the first Excel click does not have to wait for it
   useEffect(() => {
