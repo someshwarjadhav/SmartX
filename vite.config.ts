@@ -46,8 +46,21 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+
+const BUILD_ID = String(Date.now());
+
 export default defineConfig({
-  plugins: [react()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  plugins: [
+    react(),
+    {
+      name: 'emit-version-json',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ buildId: BUILD_ID }) });
+      },
+    },
+  ],
 
   // Production React website location
   base: '/prodigy/',
