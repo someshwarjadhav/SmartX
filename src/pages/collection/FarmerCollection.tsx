@@ -126,7 +126,7 @@ const FarmerCollectionFilters: React.FC<FilterProps> = ({
             User Info
           </h2>
           <p className="text-xs text-mute">
-            Pick the plant, centre, milk and dates, then press Submit.
+            Pick the plant, centre, milk, shift and dates, then press Submit.
           </p>
         </div>
       </header>
@@ -793,12 +793,20 @@ const FarmerCollection: React.FC = () => {
       return;
     }
     setError(undefined);
+
     const next = { ...draft, plant: scope.plant, centre: scope.centre };
-    if (submitted && JSON.stringify(applied) === JSON.stringify(next)) {
-      live.retry();
+    const unchanged =
+      submitted && JSON.stringify(applied) === JSON.stringify(next);
+
+    if (unchanged) {
+      if (live.error || live.failed > 0) live.retry();
+    } else {
+      setApplied(next);
+      setSubmitted(true);
+      rowsPager.reset();
+      linesPager.reset();
     }
-    setApplied(next);
-    setSubmitted(true);
+
     window.setTimeout(
       () =>
         resultsRef.current?.scrollIntoView({
@@ -807,8 +815,6 @@ const FarmerCollection: React.FC = () => {
         }),
       60,
     );
-    rowsPager.reset();
-    linesPager.reset();
   };
 
   const plantName =
@@ -966,9 +972,6 @@ const FarmerCollection: React.FC = () => {
         centreOptions={scope.centreOptions}
         onChange={(patch) => {
           setDraft((d) => ({ ...d, ...patch }));
-          if (submitted && ("shift" in patch || "kind" in patch)) {
-            setApplied((a) => ({ ...a, ...patch }));
-          }
         }}
         onSubmit={submit}
         error={error}
