@@ -522,7 +522,12 @@ const FarmerwiseCollection: React.FC = () => {
       vlcId: scope.centre,
       farmerId,
     };
-    if (submitted && JSON.stringify(applied) === JSON.stringify(next)) {
+
+    if (
+      submitted &&
+      JSON.stringify(applied) === JSON.stringify(next) &&
+      (live.error || live.failed > 0)
+    ) {
       live.retry();
     }
     setApplied(next);
@@ -657,12 +662,6 @@ const FarmerwiseCollection: React.FC = () => {
         farmerOptions={farmerOptions}
         onChange={(patch) => {
           setDraft((d) => ({ ...d, ...patch }));
-          if (
-            submitted &&
-            ("shift" in patch || "milkType" in patch || "farmerId" in patch)
-          ) {
-            setApplied((a) => ({ ...a, ...patch }));
-          }
         }}
         onSubmit={submit}
         error={error}
