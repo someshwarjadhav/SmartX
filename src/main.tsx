@@ -6,9 +6,11 @@ import { AuthProvider } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider, bootTheme } from './context/ThemeContext';
+import { startVersionCheck } from './lib/versionCheck';
 import './styles/index.css';
 
 bootTheme();
+startVersionCheck();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
