@@ -72,16 +72,13 @@ const STATION_KEYS = [
   "station",
 ];
 
-/** "KANAKUTHUR   |   SMS25" -> "SMS25" (the custom station id is the text after the last "|" of Customvillagename) */
+
 const customFromName = (n: string): string => {
   const i = n.lastIndexOf("|");
   return i < 0 ? "" : n.slice(i + 1).trim();
 };
 
-/**
- * Names that the getCenter reply repeats for MANY different ids (for example the dairy / plant name
- * "Swarn Milk product Pvt Ltd" sent as `villagename` for every VLC). Such a name is not the VLC's own name.
- */
+
 function sharedNames(rows: Obj[]): Set<string> {
   const idsOf = new Map<string, Set<string>>();
   for (const row of rows) {
@@ -97,10 +94,7 @@ function sharedNames(rows: Obj[]): Set<string> {
   return out;
 }
 
-/**
- * The VLC's own name. Normally `villagename`. When `villagename` is empty or is only the shared dairy/plant
- * name, the real VLC name is in `villageagentaddress` (same field the VLC Master uses, e.g. "Gadnapur").
- */
+
 function centreName(row: Obj, shared: Set<string>): string {
   const own = cleanCentreName(
     pick(row, NAME_KEYS) || pickLike(row, ["name"], NAME_NOT),
@@ -135,11 +129,52 @@ export function parseCenters(json: unknown): Center[] {
   return out;
 }
 
-export const getDpuCenter = (
+
+const MAX_IDS_PER_CALL = 120;
+const PARALLEL_CALLS = 4;
+
+export async function getDpuCenter(
   id: string,
   param: "id" | "stationid" | "userid" | "mccid" = "id",
-): Promise<unknown> =>
-  dpuGet(`${DPU.farmerCollectionDpu}?${param}=${encodeURIComponent(id)}`, 0);
+): Promise<unknown> {
+  const call = (value: string) =>
+    dpuGet(`${DPU.farmerCollectionDpu}?${param}=${encodeURIComponent(value)}`, 0);
 
-/** Centres of one station id (used when the person signs in). */
+  const ids =
+    param === "id" || param === "stationid"
+      ? id.split(/[,;\s]+/).filter(Boolean)
+      : [];
+  if (ids.length <= MAX_IDS_PER_CALL) return call(id);
+
+  const chunks: string[] = [];
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_CALL)
+    chunks.push(ids.slice(i, i + MAX_IDS_PER_CALL).join(","));
+
+  const replies: Obj[][] = chunks.map(() => []);
+  let next = 0;
+  let failed = 0;
+  let firstError: unknown;
+  const worker = async () => {
+    while (next < chunks.length) {
+      const mine = next++;
+      try {
+        replies[mine] = rowsFrom(await call(chunks[mine]));
+      } catch (e) {
+        failed++;
+        firstError ??= e;
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(PARALLEL_CALLS, chunks.length) }, worker),
+  );
+  if (failed === chunks.length && firstError) throw firstError;
+  if (failed)
+    console.warn(
+      `[centres] ${failed} of ${chunks.length} centre calls failed; the list may be incomplete`,
+    );
+  return replies.flat();
+}
+
+
 export const getCenter = (id: string): Promise<unknown> => getDpuCenter(id);
