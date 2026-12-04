@@ -213,6 +213,18 @@ export const NAV_MODULES: NavModule[] = [
         "farmer-master",
         "/master/farmer-master",
       ),
+      form(
+        "Milk Purchase Party",
+        "/master/purchase-party",
+        "purchase-party",
+        "/master/purchase-party",
+      ),
+      form(
+        "Purchase Party",
+        "/master/milk-purchase-party",
+        "milk-purchase-party",
+        "/master/purchase-party",
+      ),
       form("User Master", "/master/user-master", "user-master"),
       form("Customer Master", "/master/customer-master", "customer-master"),
       form("Linked Accounts", "/master/code-master", "code-master"),
@@ -279,7 +291,18 @@ export const NAV_MODULES: NavModule[] = [
         "/Transactions/attendance-details",
         "attendance-details",
       ),
-      form("Dispatch", "/Transactions/dispatch-details", "dispatch-details"),
+      form(
+        "Dispatch",
+        "/Transactions/dispatch-details",
+        "dispatch-details",
+        "/transactions/dispatch",
+      ),
+      form(
+        "Tanker Dispatch",
+        "/Transactions/tanker-dispatch",
+        "tanker-dispatch",
+        "/transactions/dispatch",
+      ),
       form(
         "New Excel Rate Upload",
         "/Transactions/new-excel-rate-upload",
