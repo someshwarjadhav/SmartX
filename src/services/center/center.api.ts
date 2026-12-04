@@ -130,14 +130,10 @@ export function parseCenters(json: unknown): Center[] {
 }
 
 
-const MAX_IDS_PER_CALL = 120;
-const PARALLEL_CALLS = 4;
-
 export async function getDpuCenter(
   id: string,
   param: "id" | "stationid" | "userid" | "mccid" = "id",
 ): Promise<unknown> {
-  
   const field =
     param === "id"
       ? "Id"
@@ -146,45 +142,9 @@ export async function getDpuCenter(
         : param === "userid"
           ? "UserId"
           : "MccId";
-  const call = (value: string) =>
-    dpuReadEncrypted("FarmerCollectionDpu", DPU.farmerCollectionDpu, {
-      [field]: value,
-    });
-
-  const ids =
-    param === "id" || param === "stationid"
-      ? id.split(/[,;\s]+/).filter(Boolean)
-      : [];
-  if (ids.length <= MAX_IDS_PER_CALL) return call(id);
-
-  const chunks: string[] = [];
-  for (let i = 0; i < ids.length; i += MAX_IDS_PER_CALL)
-    chunks.push(ids.slice(i, i + MAX_IDS_PER_CALL).join(","));
-
-  const replies: Obj[][] = chunks.map(() => []);
-  let next = 0;
-  let failed = 0;
-  let firstError: unknown;
-  const worker = async () => {
-    while (next < chunks.length) {
-      const mine = next++;
-      try {
-        replies[mine] = rowsFrom(await call(chunks[mine]));
-      } catch (e) {
-        failed++;
-        firstError ??= e;
-      }
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(PARALLEL_CALLS, chunks.length) }, worker),
-  );
-  if (failed === chunks.length && firstError) throw firstError;
-  if (failed)
-    console.warn(
-      `[centres] ${failed} of ${chunks.length} centre calls failed; the list may be incomplete`,
-    );
-  return replies.flat();
+  return dpuReadEncrypted("FarmerCollectionDpu", DPU.farmerCollectionDpu, {
+    [field]: id,
+  });
 }
 
 
