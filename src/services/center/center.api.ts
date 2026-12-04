@@ -1,4 +1,4 @@
-import { dpuGet } from "../http/dpu";
+import { dpuReadEncrypted } from "../http/dpu";
 import { DPU } from "../http/dpuEndpoints";
 import { pick, pickLike, rowsFrom, type Obj } from "../utils/loose";
 import type { Center } from "../mappers/center.mapper.ts";
@@ -137,8 +137,19 @@ export async function getDpuCenter(
   id: string,
   param: "id" | "stationid" | "userid" | "mccid" = "id",
 ): Promise<unknown> {
+  
+  const field =
+    param === "id"
+      ? "Id"
+      : param === "stationid"
+        ? "StationId"
+        : param === "userid"
+          ? "UserId"
+          : "MccId";
   const call = (value: string) =>
-    dpuGet(`${DPU.farmerCollectionDpu}?${param}=${encodeURIComponent(value)}`, 0);
+    dpuReadEncrypted("FarmerCollectionDpu", DPU.farmerCollectionDpu, {
+      [field]: value,
+    });
 
   const ids =
     param === "id" || param === "stationid"
