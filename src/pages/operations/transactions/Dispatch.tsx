@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Droplets, Milk, Package, Truck } from "lucide-react";
 import { DataTable, type Column } from "../../../components/ui/DataTable";
 import { EmptyState } from "../../../components/ui/EmptyState";
@@ -19,13 +19,14 @@ import {
   calcClr,
   type DispatchRow,
   type DispatchType,
+  type Party,
 } from "../../../data/dispatch";
 import { KIND_OPTIONS, SHIFT_OPTIONS, type Shift } from "../../../data/masters";
 import type { MilkKind } from "../../../types";
 import {
   addTankerDispatch,
-  getKnownParties,
-} from "../../../services/transaction/dispatch.api";
+  loadMilkPurchaseParties,
+} from "../../../services/transaction/tankerDispatch.api";
 import { useToast } from "../../../hooks/useToast";
 import { nf, toISO } from "../../../lib/format";
 
@@ -60,7 +61,16 @@ const Dispatch: React.FC = () => {
   const [snf, setSnf] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const parties = getKnownParties();
+  const [parties, setParties] = useState<Party[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadMilkPurchaseParties()
+      .then((list) => live && setParties(list))
+      .catch((e) => live && toast.show(e instanceof Error ? e.message : "The party list could not be loaded.","error"));
+    return () => {
+      live = false;
+    };
+  }, []);
   const partyOptions = useMemo(
     () => [
       { value: "", label: "Select party" },

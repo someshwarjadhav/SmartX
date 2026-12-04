@@ -19,10 +19,7 @@ import { Panel } from "../../../components/ui/Panel";
 import { StatCard } from "../../../components/ui/StatCard";
 import { Toast } from "../../../components/ui/Toast";
 import { EMAIL_RE, MOBILE_RE, type Party } from "../../../data/dispatch";
-import {
-  addMilkPurchaseParty,
-  getKnownParties,
-} from "../../../services/transaction/dispatch.api";
+import { addMilkPurchaseParty } from "../../../services/master/milkPurchaseParty.api";
 import { useToast } from "../../../hooks/useToast";
 import { nf } from "../../../lib/format";
 
@@ -37,7 +34,7 @@ const PurchaseParty: React.FC = () => {
       120,
     );
 
-  const [parties, setParties] = useState<Party[]>(() => getKnownParties());
+  const [parties, setParties] = useState<Party[]>([]);
   const [search, setSearch] = useState("");
 
   const [name, setName] = useState("");
@@ -77,8 +74,15 @@ const PurchaseParty: React.FC = () => {
     if (first) return toast.show(first, "warn");
     setSaving(true);
     try {
-      const msg = await addMilkPurchaseParty({ name, mobile, email, address });
-      setParties(getKnownParties());
+      const { message: msg, party } = await addMilkPurchaseParty({
+        name,
+        mobile,
+        email,
+        address,
+      });
+      setParties((list) =>
+        [...list, party].sort((a, b) => a.name.localeCompare(b.name)),
+      );
       toast.show(msg, "ok");
       clear();
       showTable();
