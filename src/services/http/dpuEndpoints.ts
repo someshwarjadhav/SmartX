@@ -69,4 +69,5 @@ deleteSalesPurchase: '/Login/DeleteSalesPurchase',
   // Milk Purchase Party + Tanker Dispatch (POST, body = { payload: XOR+base64 of the JSON })
   addMilkPurchaseParty: '/Login/AddMilkPurchaseParty',
   addTankerDispatch: '/Login/AddTankerDispatch',
+  milkPurchaseParties: '/Login/MilkPurchaseParties',
 } as const;
