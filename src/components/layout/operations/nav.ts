@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { useMenuTree } from "../../../hooks/useSessionData";
 import { ALWAYS_OPEN_ROUTES } from "../../../config/portal/reportAccess";
-import { routeFor, urlKey, type MenuNode } from "../../../services/menu/menu.api.ts";
+import {
+  routeFor,
+  urlKey,
+  type MenuNode,
+} from "../../../services/menu/menu.api.ts";
 import { norm } from "../../../services/utils/loose";
 import {
   APP_PAGE_LEAVES,
@@ -30,12 +34,16 @@ const labelFor = (route: string) =>
 
 const RATE_MASTER_ROUTE = "/master/excel-rate-upload";
 
+const TANKER_MODULE = "tankerdispatch";
+const TANKER_PAGES: Record<string, string> = {
+  milkpurchaseparty: "/portal/tanker-dispatch/milkpurchaseparty",
+  tankerdispatch: "/portal/tanker-dispatch/tankerdispatch",
+};
+
 export function buildNav(tree: MenuNode[]): NavSection[] {
   const leavesOf = (ns: MenuNode[]): MenuNode[] =>
     ns.flatMap((n) => (n.children.length ? leavesOf(n.children) : [n]));
 
-  // The server decides: a form with Status/IsActive = 0 is never shown, even when every form is 0.
-  // (Before, "all off" was treated as "no switch" and the whole menu appeared.)
   const on = (n: MenuNode) => n.enabled;
 
   const used = new Set<string>();
@@ -59,6 +67,23 @@ export function buildNav(tree: MenuNode[]): NavSection[] {
     moduleTitle: string,
     apiIndex: number,
   ): { leaf: NavLeaf; order: number } | null => {
+    const tankerTo =
+      !mod && norm(moduleTitle) === TANKER_MODULE
+        ? (TANKER_PAGES[norm(node.title)] ?? TANKER_PAGES[urlKey(node.url)])
+        : undefined;
+    if (tankerTo) {
+      if (!on(node) || used.has(tankerTo)) return null;
+      used.add(tankerTo);
+      return {
+        leaf: {
+          to: tankerTo,
+          label: node.title || labelFor(tankerTo) || "Menu",
+          hint: moduleTitle,
+          built: true,
+        },
+        order: 1000 + apiIndex,
+      };
+    }
     const sf = formOf(node, mod);
     let to: string;
     let built = false;
@@ -159,7 +184,9 @@ export function isRouteAllowed(
 ): boolean {
   if (ALWAYS_OPEN_ROUTES.includes(pathname)) return true;
   if (pathname === "/portal/base/eko-correction")
-    return sections.some((s) => s.items.some((i) => i.to === "/reports/eko-correction"));
+    return sections.some((s) =>
+      s.items.some((i) => i.to === "/reports/eko-correction"),
+    );
   return sections.some((s) =>
     s.items.some(
       (i) =>

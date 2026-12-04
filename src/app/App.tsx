@@ -67,7 +67,25 @@ const Dispatch = lazy(() => import('../pages/operations/transactions/Dispatch'))
 const PortalForm = lazy(() => import('../pages/operations/FormPlaceholder'));
 
 
-const PAGES: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+
+const PORTAL_PAGE_ALIASES: Record<string, string> = {
+  milkpurchaseparty: '/master/purchase-party',
+  purchaseparty: '/master/purchase-party',
+  tankerdispatch: '/transactions/dispatch',
+  dispatch: '/transactions/dispatch',
+  dispatchdetails: '/transactions/dispatch',
+};
+
+const PortalRoute: React.FC = () => {
+  const { pathname } = useLocation();
+  const last = (pathname.split('/').filter(Boolean).pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const target = PORTAL_PAGE_ALIASES[last];
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define
+  const Page = target ? PAGES[target] : undefined;
+  return Page ? <Page /> : <PortalForm />;
+};
+
+const PAGES: Record<string, React.ComponentType> = {
   '/': Dashboard,
   '/settings': Settings,
   '/portal/profile': Settings,
@@ -125,7 +143,7 @@ const PAGES: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   '/portal/tanker-dispatch/dispatch': Dispatch,
   '/quality': Quality,
   '/pipeline': Pipeline,
-  '/portal/*': PortalForm,
+  '/portal/*': PortalRoute,
 };
 
 const ScrollToTop: React.FC = () => {
