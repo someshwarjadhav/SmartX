@@ -6,7 +6,7 @@ export const DPU = {
   putVillage: '/Login/PutVillage', 
   getVillageId: '/Login/getVillageId', //                    GET    (was /home/getVillageId)
   userReportConfig: '/Login/UserReportConfig', //            GET    (was /home/userReportConfig)
-  farmerCollectionDpu: '/Login/FarmerCollectionDpu', //      GET    (was /home/farmercollectiondpu)
+  farmerCollectionDpu: '/Login/FarmerCollectionDpu', //      POST   body { Payload: encrypt({ Id: "7010101,7090812" }) } (was GET ?id=)
   farmerMaster: '/Login/FarmerMaster', //                    POST   (was /home/farmermaster)
   vlccCollection: '/Login/VlccCollection', //                GET    (was /home/VlccCollection)
 

@@ -8,6 +8,7 @@ import {
   dpuGet,
   dpuUrl,
   dpuReadAttempts,
+  dpuReadEncrypted,
   dpuSaveAttempts,
   type SaveAttempt,
 } from "../http/dpu";
@@ -254,12 +255,19 @@ function rememberVerified(
 export async function getMaxId(vlccid: string): Promise<number | null> {
   let json: unknown;
   try {
-    json = unwrapReply(await dpuGet(`${FARMER_MAXID_PATH}?id=${q(vlccid)}`, 0));
+    // POST /Login/FarmerCollectionDpu  body { Payload: encrypt({ Id: "<vlccid>" }) }
+    json = unwrapReply(
+      await dpuReadEncrypted("FarmerCollectionDpu", FARMER_MAXID_PATH, {
+        Id: vlccid,
+      }),
+    );
   } catch (e) {
     // second spelling of the parameter; if this fails too the caller falls back to the list
     if (!(e instanceof ApiError) || e.kind !== "server") throw e;
     json = unwrapReply(
-      await dpuGet(`${FARMER_MAXID_PATH}?vlccid=${q(vlccid)}`, 0),
+      await dpuReadEncrypted("FarmerCollectionDpu", FARMER_MAXID_PATH, {
+        VlccId: vlccid,
+      }),
     );
   }
   if (typeof json === "number") return json;
