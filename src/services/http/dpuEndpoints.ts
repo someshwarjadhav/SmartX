@@ -66,4 +66,7 @@ export const DPU = {
   getSalesPurchase: '/Login/GetSalesPurchase',
 salePurchaseSave: '/Login/SalePurchaseSave',
 deleteSalesPurchase: '/Login/DeleteSalesPurchase',
+  // Milk Purchase Party + Tanker Dispatch (POST, body = { payload: XOR+base64 of the JSON })
+  addMilkPurchaseParty: '/Login/AddMilkPurchaseParty',
+  addTankerDispatch: '/Login/AddTankerDispatch',
 } as const;

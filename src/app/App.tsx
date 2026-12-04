@@ -62,6 +62,8 @@ const DpuSettings = lazy(() => import('../pages/operations/settings/DpuSettings'
 const EkoMilkSettings = lazy(() => import('../pages/operations/settings/EkoMilkSettings'));
 const UserAccess = lazy(() => import('../pages/operations/administrator/UserAccess'));
 const EncryptionDecryption = lazy(() => import('../pages/operations/administrator/EncryptionDecryption'));
+const PurchaseParty = lazy(() => import('../pages/operations/masters/PurchaseParty'));
+const Dispatch = lazy(() => import('../pages/operations/transactions/Dispatch'));
 const PortalForm = lazy(() => import('../pages/operations/FormPlaceholder'));
 
 
@@ -88,6 +90,8 @@ const PAGES: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   '/transactions/farmer-milk-entry': FarmerMilkEntry,
   '/transactions/manage-collection': ManageCollection,
   '/transactions/sale-entry': SaleEntry,
+  '/transactions/dispatch': Dispatch,
+  '/master/purchase-party': PurchaseParty,
   '/transactions/deduction-entry': DeductionEntry,
   '/farmers': Farmers,
   '/farmers/report': Farmers,
@@ -116,6 +120,9 @@ const PAGES: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   '/administrator/bill-unfreeze': BillUnfreeze,
   '/administrator/dpu-sync-async': DpuSyncAsync, 
   '/portal/administrator/encryptiondecryption': EncryptionDecryption,
+  '/portal/tanker-dispatch/milkpurchaseparty': PurchaseParty,
+  '/portal/tanker-dispatch/tankerdispatch': Dispatch,
+  '/portal/tanker-dispatch/dispatch': Dispatch,
   '/quality': Quality,
   '/pipeline': Pipeline,
   '/portal/*': PortalForm,
