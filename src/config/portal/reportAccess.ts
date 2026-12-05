@@ -4,6 +4,7 @@ export const REPORT_VLCC = "/reports/vlcc";
 export const REPORT_VLC_STATUS = "/reports/vlc-status";
 export const REPORT_VARIANCE = "/reports/variance";
 export const REPORT_CLEANING = "/reports/cleaning";
+export const REPORT_MILK_RECONCILIATION = "/reports/milk-reconciliation";
 export const REPORT_EKO = "/reports/eko-calibration";
 export const REPORT_UNIONWISE = "/reports/unionwise";
 

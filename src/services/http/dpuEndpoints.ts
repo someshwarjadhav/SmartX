@@ -70,4 +70,7 @@ deleteSalesPurchase: '/Login/DeleteSalesPurchase',
   addMilkPurchaseParty: '/Login/AddMilkPurchaseParty',
   addTankerDispatch: '/Login/AddTankerDispatch',
   milkPurchaseParties: '/Login/MilkPurchaseParties',
+  // Milk Reconciliation Report (POST, same sealed body as MilkPurchaseParties). Reply rows carry EntryType D / A.
+  // CONFIRM the exact API name with the backend team; it can also be set with VITE_MILK_RECONCILIATION_PATH.
+  milkReconciliation: import.meta.env.VITE_MILK_RECONCILIATION_PATH || '/Login/GetTankerDispatch',
 } as const;

@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2,
   Mail,
@@ -20,6 +20,7 @@ import { StatCard } from "../../../components/ui/StatCard";
 import { Toast } from "../../../components/ui/Toast";
 import { EMAIL_RE, MOBILE_RE, type Party } from "../../../data/dispatch";
 import { addMilkPurchaseParty } from "../../../services/master/milkPurchaseParty.api";
+import { loadMilkPurchaseParties } from "../../../services/transaction/tankerDispatch.api";
 import { useToast } from "../../../hooks/useToast";
 import { nf } from "../../../lib/format";
 
@@ -35,7 +36,26 @@ const PurchaseParty: React.FC = () => {
     );
 
   const [parties, setParties] = useState<Party[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+
+  /** Saved parties of the logged in plant (same MilkPurchaseParties API as the Party combo of Tanker Dispatch). */
+  const reload = useCallback(async (quiet = false) => {
+    try {
+      setParties(await loadMilkPurchaseParties());
+    } catch (e) {
+      if (!quiet)
+        toast.show(
+          e instanceof Error ? e.message : "The party list could not be loaded.",
+          "error",
+        );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -86,6 +106,7 @@ const PurchaseParty: React.FC = () => {
       toast.show(msg, "ok");
       clear();
       showTable();
+      void reload(true); // take the real id and the saved row from the server
     } catch (e) {
       toast.show(
         e instanceof Error ? e.message : "The party could not be saved.",
@@ -146,7 +167,7 @@ const PurchaseParty: React.FC = () => {
           index={0}
           tone="brand"
           label="Total Party"
-          note="Added in this session"
+          note="Saved for this plant"
           icon={Users}
           value={parties.length}
           format={(n) => nf(Math.round(n))}
@@ -239,7 +260,9 @@ const PurchaseParty: React.FC = () => {
       <div ref={tableRef} className="scroll-mt-20">
       <Panel
         title="Parties"
-        subtitle={`${shown.length} of ${parties.length}`}
+        subtitle={
+          loading ? "Loading…" : `${shown.length} of ${parties.length}`
+        }
         action={
           <div className="relative w-full min-w-0 sm:w-72">
             <Search
@@ -258,7 +281,9 @@ const PurchaseParty: React.FC = () => {
         }
         bodyClassName="px-0 pb-0 pt-3"
       >
-        {shown.length === 0 ? (
+        {loading && parties.length === 0 ? (
+          <EmptyState title="Loading parties…" text="Please wait a moment." />
+        ) : shown.length === 0 ? (
           <EmptyState
             title={parties.length === 0 ? "No party added yet" : "No party found"}
             text={

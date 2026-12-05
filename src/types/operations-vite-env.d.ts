@@ -19,6 +19,7 @@ interface ImportMetaEnv {
   readonly VITE_MCC_ID?: string;
   readonly VITE_PORTAL_URL?: string;
   readonly VITE_CLEANING_REPORT_PATH?: string;
+  readonly VITE_MILK_RECONCILIATION_PATH?: string;
   readonly VITE_EKO_CALIBRATION_PATH?: string;
 }
 
