@@ -1,4 +1,5 @@
 import { clearRequestMemo, listOf } from "../http/client";
+import { invalidateAllData } from "../../hooks/useQuery";
 import { dpuGet, dpuPostJson, dpuSaveAttempts, withNumbers } from "../http/dpu";
 import { DPU } from "../http/dpuEndpoints";
 import { encryptXorPayload } from "../../lib/portal/crypto";
@@ -398,5 +399,7 @@ export async function postFarmerMilk(entry: FarmerMilkEntry): Promise<string> {
     { label: "xor-data-text", path, body: xor({ data: JSON.stringify(rows) }) },
   ]);
   clearRequestMemo();
+ 
+  invalidateAllData();
   return message;
 }

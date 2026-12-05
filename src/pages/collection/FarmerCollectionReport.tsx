@@ -316,12 +316,9 @@ const FarmerCollectionReport: React.FC = () => {
     setApplied(next);
     setSubmitted(true);
 
-    if (!same) {
-      pager.reset();
-      void load(next);
-    } else if (loadError) {
-      void load(next, true);
-    }
+    // Submit always asks the server again, so the table shows the latest data (other users may have changed entries)
+    if (!same) pager.reset();
+    void load(next, true);
     window.setTimeout(
       () =>
         resultsRef.current?.scrollIntoView({
