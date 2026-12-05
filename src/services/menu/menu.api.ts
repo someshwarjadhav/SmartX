@@ -230,6 +230,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     aliases: ["vlcccollectionreport", "vlccollectionreport"],
   },
   { to: "/reports/cleaning", aliases: ["cleaningreport", "cleaning"] },
+  {
+    to: "/reports/milk-reconciliation",
+    aliases: ["milkreconciliationreport", "milkreconciliation"],
+  },
   { to: "/reports/eko-calibration", aliases: ["ekocalibration"] },
   { to: "/reports/eko-correction", aliases: ["ekocorrection"] },
   {

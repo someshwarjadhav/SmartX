@@ -162,6 +162,12 @@ export const NAV_MODULES: NavModule[] = [
         "/reports/variance",
       ),
       form("Dispatch Report", "/base/dispatch-report", "dispatch-report"),
+      form(
+        "Milk Reconciliation",
+        "/base/milk-reconciliation-report",
+        "milk-reconciliation-report",
+        "/reports/milk-reconciliation",
+      ),
       form("Milk Sale Report", "/base/milk-sale-report", "milk-sale-report"),
       form("Collection CA", "/base/collection-ca", "collection-ca"),
       form(

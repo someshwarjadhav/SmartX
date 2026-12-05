@@ -38,6 +38,7 @@ const TANKER_MODULE = "tankerdispatch";
 const TANKER_PAGES: Record<string, string> = {
   milkpurchaseparty: "/portal/tanker-dispatch/milkpurchaseparty",
   tankerdispatch: "/portal/tanker-dispatch/tankerdispatch",
+  milkreconciliationreport: "/reports/milk-reconciliation",
 };
 
 export function buildNav(tree: MenuNode[]): NavSection[] {

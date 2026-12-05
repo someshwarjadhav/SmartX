@@ -21,6 +21,7 @@ const VlccCollection = lazy(() => import('../pages/collection/VlccCollection'));
 const VlccCollectionReport = lazy(() => import('../pages/collection/VlccCollectionReport'));
 const VlcStatus = lazy(() => import('../pages/collection/VlcStatus'));
 const VarianceReport = lazy(() => import('../pages/collection/VarianceReport'));
+const MilkReconciliation = lazy(() => import('../pages/operations/reports/MilkReconciliation'));
 const CdaReport = lazy(() => import('../pages/collection/CdaReport'));
 const FarmerMaster = lazy(() => import('../pages/masters/FarmerMaster'));
 const Contact = lazy(() => import('../pages/contact/Contact'));
@@ -101,6 +102,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/reports/vlc-status': VlcStatus,
   '/reports/variance': VarianceReport,
   '/reports/cda': CdaReport,
+  '/reports/milk-reconciliation': MilkReconciliation,
   '/reports/cleaning': CleaningReport,
   '/reports/eko-calibration': EkoCalibration,
   '/reports/eko-correction': EkoCorrection,
