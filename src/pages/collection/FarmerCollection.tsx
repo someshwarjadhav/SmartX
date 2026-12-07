@@ -21,6 +21,9 @@ import {
   apiShift,
 } from "../../hooks/useMilkReportData";
 import { useWarmCentres } from "../../hooks/useWarmCentres";
+import { refreshQueriesLike } from "../../hooks/useQuery";
+import { clearRequestMemo } from "../../services/http/client";
+import { clearDayRange } from "../../services/http/chunkCache";
 import { ExportBar, type ExportAction } from "../../components/ui/ExportBar";
 import { reportActions } from "../../components/ui/reportActions";
 import { PartialNotice } from "../../components/ui/PartialNotice";
@@ -798,9 +801,11 @@ const FarmerCollection: React.FC = () => {
     const unchanged =
       submitted && JSON.stringify(applied) === JSON.stringify(next);
 
-    if (unchanged) {
-      if (live.error || live.failed > 0) live.retry();
-    } else {
+    clearRequestMemo();
+    clearDayRange(next.from, next.to);
+    refreshQueriesLike("smartx-designed-farmer-report:");
+
+    if (!unchanged) {
       setApplied(next);
       setSubmitted(true);
       rowsPager.reset();

@@ -115,6 +115,27 @@ export function invalidateAllData() {
   });
 }
 
+
+export function refreshQueriesLike(part: string) {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(PREFIX) && k.includes(part))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* no localStorage */
+  }
+  store.forEach((e, key) => {
+    if (!key.includes(part)) return;
+    if (e.listeners.size === 0) {
+      store.delete(key);
+      return;
+    }
+    e.state = { ...e.state, updatedAt: null, stale: true };
+    if (e.inflight) e.abort?.abort();
+    else run(key, e as Entry<unknown>);
+  });
+}
+
 const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError('Something went wrong while loading this data.', 'server'));
 
 function notify(e: Entry<unknown>) {
@@ -128,8 +149,7 @@ function run<R>(key: string, entry: Entry<R>, force = false) {
   entry.abort = ctl;
   entry.inflight = true;
   const prev = entry.state;
-  // rows that are already on screen (saved copy / earlier load) stay exactly as they are until the new answer is complete,
-  // so the table never shrinks to the first few rows and grows again (that was the blinking)
+  
   const holdOld = prev.rows.length > 0;
   entry.state = { ...prev, fetching: true, held: holdOld, error: null, done: 0, total: 0 };
   notify(entry as Entry<unknown>);
@@ -137,7 +157,7 @@ function run<R>(key: string, entry: Entry<R>, force = false) {
   const emit: Emit<R> = (p) => {
     if (ctl.signal.aborted) return;
     const hasRows = p.rows.length > 0;
-    // reports (waitForAll): partial rows are NOT put on screen - only the progress moves. The table appears once, with everything.
+   
     const showPartial = !entry.waitForAll && hasRows && !holdOld;
     entry.state = {
       ...entry.state,
@@ -228,15 +248,9 @@ const IDLE: QueryState<never> = {
 
 
 export interface QueryOptions {
-  /**
-   * For reports behind a filter form: while the answer for the submitted filters is loading, do NOT show the saved / earlier rows,
-   * show the loader instead. Rows appear only when the new data has arrived.
-   */
+ 
   hideOldWhileLoading?: boolean;
-  /**
-   * Show the rows only when every request has finished (one clean appearance, no 1000 -> 3000 -> 4000 growing table).
-   * Defaults to the value of `hideOldWhileLoading`, so every filter-form report waits for the full data; dashboards keep filling in.
-   */
+
   waitForAll?: boolean;
 }
 
@@ -259,8 +273,7 @@ export function useQuery<R>(key: string | null, fetcher: Fetcher<R>, options?: Q
     const fresh = entry.state.updatedAt !== null && !entry.state.stale && Date.now() - entry.state.updatedAt < FRESH_FOR_MS;
     if (!fresh) run(scoped, entry);
     return () => {
-      // the page was left or the filters changed: after a short grace time (React re-mounts in dev) stop the requests of this
-      // query nobody is looking at, so they do not hold the 10 request slots in front of the report that is wanted now
+     
       window.setTimeout(() => {
         if (entry.listeners.size === 0) entry.abort?.abort();
       }, ABORT_AFTER_MS);
