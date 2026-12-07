@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import { Card, CardHeader } from '../../../components/operations/ui/Card';
 import { Button } from '../../../components/operations/ui/Button';
@@ -31,15 +31,19 @@ const Check: React.FC<{ label: string; checked: boolean; onChange: (v: boolean) 
   </label>
 );
 
-const CenterSelect: React.FC<{ value: string; onChange: (v: string) => void; ids: string[] }> = ({ value, onChange, ids }) => (
-  <Field label="Center Name">
-    <Select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">-- select center --</option>
-      {ids.map((id) => <option key={id} value={id}>{vlccOption(id)}</option>)}
-    </Select>
-  </Field>
-);
-
+// The centre list can hold hundreds of VLCs: the <option> list is built once per list and the component is skipped
+// while the person ticks boxes / types passwords, so those clicks stay instant.
+const CenterSelect: React.FC<{ value: string; onChange: (v: string) => void; ids: string[] }> = memo(({ value, onChange, ids }) => {
+  const options = useMemo(() => ids.map((id) => <option key={id} value={id}>{vlccOption(id)}</option>), [ids]);
+  return (
+    <Field label="Center Name">
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">-- select center --</option>
+        {options}
+      </Select>
+    </Field>
+  );
+});
 
 function useCenterData<T>(center: string, load: (c: string) => Promise<T>, empty: () => T, failMsg: string) {
   const [values, setValues] = useState<T>(empty);
@@ -131,7 +135,7 @@ const DpuForm: React.FC<{ ids: string[] }> = ({ ids }) => {
                   value={s.milkType}
                   disabled={locked}
                   onChange={(v) => set('milkType', v)}
-                  options={DPU_MILK_TYPES.some((m) => m.value === s.milkType) ? DPU_MILK_TYPES : [{ value: s.milkType, label: s.milkType === '0' ? 'Default' : s.milkType }, ...DPU_MILK_TYPES]}
+                  options={DPU_MILK_TYPES}
                 />
               </Field>
               <Field label="Evening Shift Start"><Input type="time" disabled={locked} value={s.eStart} onChange={(e) => set('eStart', e.target.value)} /></Field>
