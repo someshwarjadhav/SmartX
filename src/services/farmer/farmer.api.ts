@@ -5,7 +5,7 @@ import {
   parseGatewayText,
   type Priority,
 } from "../http/client";
-import {  dpuPostJson, dpuUrl, openDpuReply } from "../http/dpu";
+import { dpuPostJson, dpuUrl, openDpuReply } from "../http/dpu";
 import { DPU } from "../http/dpuEndpoints";
 import {
   dpuCollectionWaves,
@@ -39,7 +39,6 @@ const MON = [
 ];
 export const nk = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Raw field -> names the DPU reply may use for it (compared ignoring case / symbols). */
 const ALIASES: Record<keyof RawFarmerRow, string[]> = {
   farmerid: ["farmerid", "farmercode", "farmer", "farmerno", "fid"],
   sampleno: ["sampleno", "sampleid", "sample"],
@@ -66,7 +65,6 @@ const ALIASES: Record<keyof RawFarmerRow, string[]> = {
   branchid: ["branchid", "branchcode"],
 };
 
-/** "2026-11-02T00:00:00" / "02/11/2026" -> "02 Nov 2026" (the format the pages read). */
 export function trdateOf(v: string): string {
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
   if (iso) return `${iso[3]} ${MON[Number(iso[2]) - 1]} ${iso[1]}`;
@@ -96,7 +94,7 @@ function aliasPlanFor(keys: string[]): Array<[string, string[]]> {
   return plan;
 }
 
-function toRawFarmer(
+export function toRawFarmer(
   r: RawLoose,
   vlccid: string,
   milk: string,
@@ -290,7 +288,6 @@ async function fetchDpuFarmerCollection(
   const keyOf = (id: string, code: string, day: string) =>
     `${session.scope}|${id}|${code}|${p.shift}|${day}`;
 
-  // 1) days that were already loaded (this visit or earlier): answered from the browser, no request
   const saved = await dayCacheGet(
     p.vlccIds.flatMap((id) =>
       codes.flatMap((code) => days.map((d) => keyOf(id, code, d))),
@@ -492,7 +489,6 @@ export async function fetchDpuFarmerMaster(
     const got = parse(await dpuFarmerMaster(vlccid, 1));
     if (got.length) return got;
   } catch (e) {}
-  // NOTE: GET /Login/GetFarmer needs farmerid AND vlccid. Calling it with only the vlccid
-  // always returns 400, so there is no GET fallback here. FarmerMaster (POST) is the list API.
+
   return [];
 }
