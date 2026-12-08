@@ -1,6 +1,6 @@
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Snowflake, Wallet } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
@@ -52,6 +52,7 @@ import {
   type BillPrintInfo,
 } from "../../../lib/portal/farmerBillPrint";
 import { getSession } from "../../../services/session";
+import { getBrandLogo } from "../../../lib/brandLogo";
 import { fetchDpuFarmerMaster } from "../../../services/farmer/farmer.api";
 
 const dmy = (s: string) => s.split("-").reverse().join("-");
@@ -238,6 +239,10 @@ const FarmerBill: React.FC = () => {
   const [freezing, setFreezing] = useState(false);
   const ticket = useRef(0);
 
+  useEffect(() => {
+    getBrandLogo();
+  }, []);
+
   const vlcLabel = (id: string) =>
     options.find((o) => o.id === id)?.label ?? id;
   const missing = missingRanges(rawReply);
@@ -387,7 +392,8 @@ const FarmerBill: React.FC = () => {
         to: dmy(applied.to),
       };
       if (kind === "print") {
-        if (printFarmerBills(bills, info, name)) toast("Print dialog opened");
+        if (printFarmerBills(bills, info, name))
+          toast("Bill opened in a new tab");
         else toast("Allow pop-ups to print the bill", "warn");
       } else {
         downloadFarmerBills(bills, info, name)
