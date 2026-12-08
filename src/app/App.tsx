@@ -48,6 +48,7 @@ const RateMaster = lazy(() => import('../pages/operations/masters/RateMaster'));
 const RateStatus = lazy(() => import('../pages/operations/masters/RateStatus'));
 const DeductionMaster = lazy(() => import('../pages/operations/masters/DeductionMaster'));
 const DeductionPriority = lazy(() => import('../pages/operations/billing/DeductionPriority'));
+const AdjustMaster = lazy(() => import('../pages/operations/billing/AdjustMaster'));
 const VlcMilkEntry = lazy(() => import('../pages/operations/transactions/VlcMilkEntry'));
 const FarmerMilkEntry = lazy(() => import('../pages/operations/transactions/FarmerMilkEntry'));
 const ManageCollection = lazy(() => import('../pages/operations/transactions/ManageCollection'));
@@ -75,6 +76,8 @@ const PORTAL_PAGE_ALIASES: Record<string, string> = {
   tankerdispatch: '/transactions/dispatch',
   dispatch: '/transactions/dispatch',
   dispatchdetails: '/transactions/dispatch',
+  adjustmaster: '/billing/adjust-master',
+  adjustmentmaster: '/billing/adjust-master',
 };
 
 const PortalRoute: React.FC = () => {
@@ -126,6 +129,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/billing/farmer-bill': FarmerBill,
   '/billing/bank-payment-summary': BankPaymentSummary,
   '/billing/cash-payment-summary': CashPaymentSummary,
+  '/billing/adjust-master': AdjustMaster,
   '/billing/deduction-priority': DeductionPriority,
   '/billing/standard-deduction': StandardDeduction,
   '/billing/vlc-standard-deduction': VlcStandardDeduction,
