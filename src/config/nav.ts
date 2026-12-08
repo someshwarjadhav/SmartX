@@ -85,6 +85,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/master/rate-status": TrendingUp,
   "/master/deduction-master": Layers,
   "/billing/deduction-priority": ListOrdered,
+  "/billing/adjust-master": Scale,
   "/billing": Receipt,
   "/billing/farmer-bill": Receipt,
   "/billing/bank-payment-summary": Landmark,

@@ -266,6 +266,7 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
   { to: "/master/excel-rate-upload", aliases: ["excelrateupload", "ratemaster"] },
   { to: "/master/rate-status", aliases: ["ratestatus"] },
   { to: "/master/deduction-master", aliases: ["deductionmaster", "headmaster"] },
+  { to: "/billing/adjust-master", aliases: ["adjustmaster", "adjustmentmaster", "adjust"] },
   { to: "/billing/deduction-priority", aliases: ["deductionpriority"] },
   { to: "/settings/mobile-app", aliases: ["mobileappsettings"] },
   { to: "/settings/eko-milk-settings", aliases: ["ekomilksettings"] },

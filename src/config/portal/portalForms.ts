@@ -360,7 +360,12 @@ export const NAV_MODULES: NavModule[] = [
     url: "/billing",
     icon: Receipt,
     children: [
-      form("Adjust Master", "/billing/adjust-master", "adjust-master"),
+      form(
+        "Adjust Master",
+        "/billing/adjust-master",
+        "adjust-master",
+        "/billing/adjust-master",
+      ),
       form(
         "Deduction Priority",
         "/billing/deduction-priority",
