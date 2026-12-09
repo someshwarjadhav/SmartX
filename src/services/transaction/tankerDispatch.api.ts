@@ -29,19 +29,20 @@ const STYLES: Array<{ name: string; body: (v: unknown) => unknown }> = [
 ];
 let working = "";
 
-/**
- * Sealed read (POST with a body). Used for the party list and for the Milk Reconciliation Report.
- * A few body styles are tried in turn (a read, so trying again is harmless); the one that works is remembered.
- */
+
 export async function readSealed(
   path: string,
   payload: Record<string, unknown>,
   what: string,
+  /** only this style is used ("aes" | "xor" | "plain"), no other style is tried; without it every style is tried in turn */
+  only?: string,
 ): Promise<unknown> {
-  const ordered = [
-    ...STYLES.filter((s) => s.name === working),
-    ...STYLES.filter((s) => s.name !== working),
-  ];
+  const ordered = only
+    ? STYLES.filter((s) => s.name === only)
+    : [
+        ...STYLES.filter((s) => s.name === working),
+        ...STYLES.filter((s) => s.name !== working),
+      ];
   const said: string[] = [];
   for (const style of ordered) {
     try {

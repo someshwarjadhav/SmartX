@@ -7,12 +7,15 @@ import { Dropdown, type DropdownOption } from '../../ui/Dropdown';
 const base =
   'h-11 w-full rounded-xl border border-line bg-panel px-3.5 text-base text-ink outline-none placeholder:text-mute/70 transition hover:border-brand/50 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-soft/60 disabled:opacity-70 sm:text-sm';
 
-export const Field: React.FC<{ label: string; hint?: string; children: ReactNode; className?: string; group?: boolean }> = ({ label, hint, children, className, group }) => {
+export const Field: React.FC<{ label: string; hint?: string; children: ReactNode; className?: string; group?: boolean; required?: boolean }> = ({ label, hint, children, className, group, required }) => {
   /* group = a row of buttons (Segmented): a <label> would forward every click to the first button, so a <div> is used */
   const Tag = group ? 'div' : 'label';
   return (
     <Tag className={cn('block min-w-0', className)}>
-      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold">
+        {label}
+        {required && <span className="ml-0.5 text-danger" aria-hidden="true">*</span>}
+      </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-mute">{hint}</span>}
     </Tag>
@@ -49,10 +52,7 @@ function optionsOf(children: ReactNode, out: DropdownOption[] = []): DropdownOpt
   return out;
 }
 
-/**
- * Written exactly like the old native select (<Select value onChange={(e) => ... e.target.value}><option .../></Select>),
- * so no page had to change - it is drawn with the shared Dropdown (rounded list, tick, scroll bar, search for long lists).
- */
+
 export const Select: React.FC<SelectHTMLAttributes<HTMLSelectElement>> = ({ className, children, value, onChange, disabled, id, name, required, autoFocus, onBlur, onFocus, ...rest }) => {
   const v = value === undefined || value === null ? '' : String(Array.isArray(value) ? (value[0] ?? '') : value);
   return (

@@ -4,6 +4,9 @@ import { ArrowDown, ArrowUp, ListOrdered, MousePointerClick, Save } from "lucide
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Badge } from "../../../components/operations/ui/Badge";
+import { PageBar } from "../../../components/operations/ui/PageBar";
+import { TableTopBar } from "../../../components/operations/ui/ResultPerPage";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from "../../../lib/portal/global";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import { EmptyState } from "../../../components/operations/EmptyState";
@@ -38,6 +41,12 @@ const DeductionPriority: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(0); // 0-based
+  const [size, setSize] = useState<number>(
+    PAGE_SIZE_OPTIONS.includes(DEFAULT_PAGE_SIZE)
+      ? DEFAULT_PAGE_SIZE
+      : PAGE_SIZE_OPTIONS[0],
+  );
   const alive = useRef(true);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
 
@@ -57,6 +66,7 @@ const DeductionPriority: React.FC = () => {
       setRows(list);
       setSaved(list.map((r) => r.code));
       setSelected(null);
+      setPage(0);
     } catch (e) {
       if (alive.current)
         setError(msg(e, "The deduction priority could not be loaded."));
@@ -78,11 +88,17 @@ const DeductionPriority: React.FC = () => {
     [rows, saved],
   );
 
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const cur = Math.min(page, pages - 1);
+  const first = cur * size; // absolute position of the first row on this page
+  const shown = rows.slice(first, first + size);
+
   const move = (step: -1 | 1) => {
     if (index < 0) return;
     const next = moveRow(rows, index, step);
     if (next === rows) return;
     setRows(next);
+    setPage(Math.floor((index + step) / size)); // follow the moved row to its page
     requestAnimationFrame(() =>
       bodyRef.current
         ?.querySelector<HTMLElement>(`[data-code="${selected}"]`)
@@ -142,6 +158,17 @@ const DeductionPriority: React.FC = () => {
                 hint="Add deductions in Deduction Master first, they will appear here."
               />
             ) : (
+              <>
+              <TableTopBar
+                total={rows.length}
+                page={cur + 1}
+                size={size}
+                onSize={(n) => {
+                  setSize(n);
+                  setPage(0);
+                }}
+                sizes={PAGE_SIZE_OPTIONS}
+              />
               <div className="max-h-[55vh] overflow-auto">
                 <table className="w-full border-separate border-spacing-0 text-[13px]">
                   <thead>
@@ -154,7 +181,7 @@ const DeductionPriority: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody ref={bodyRef}>
-                    {rows.map((r, i) => {
+                    {shown.map((r, i) => {
                       const on = r.code === selected;
                       return (
                         <tr
@@ -176,7 +203,7 @@ const DeductionPriority: React.FC = () => {
                                 on ? "bg-brand text-brand-ink" : "bg-brand/10 text-brand",
                               )}
                             >
-                              {i + 1}
+                              {first + i + 1}
                             </span>
                           </td>
                           <td className={td}>
@@ -202,6 +229,14 @@ const DeductionPriority: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              <PageBar
+                total={rows.length}
+                page={cur + 1}
+                size={size}
+                onPage={(p) => setPage(p - 1)}
+                sizes={PAGE_SIZE_OPTIONS}
+              />
+              </>
             )}
 
             {!loading && rows.length > 0 && (

@@ -1,32 +1,13 @@
-import { GLOBALS } from "../../lib/portal/global";
 import { ApiError } from "../http/errors";
+import { DPU } from "../http/dpuEndpoints";
+import { plantId, send } from "../http/sealedPost";
+import { pick, rowsFrom } from "../utils/loose";
+import { readSealed } from "../transaction/tankerDispatch.api";
 import { listHeads, type DeductionHead } from "../master/deductionMaster.api";
 
-/**
- * Deduction Priority (menu: Billing > Deduction Priority).
- *
- * When a farmer's bill is made (milk amount for the 10 days), the deductions are cut from it one after another. If the
- * bill is not enough for all of them, the ones on top of this list are cut first and the ones at the bottom last.
- * The list is every head of Deduction Master; the saved order is just the list of codes, top to bottom.
- *
- * STORE: same as Deduction Master - kept per plant in this browser until the DPU endpoint is known. Only
- * getPriorityList / savePriority touch the store.
- */
 
-const scope = () => String(GLOBALS.plantid || GLOBALS.mccid || "default");
-export const PRIORITY_KEY = () => `smartx.deductionPriority.${scope()}`;
 
-function readOrder(): string[] {
-  try {
-    const raw = localStorage.getItem(PRIORITY_KEY());
-    const v: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.map((x) => String(x)) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Saved order first; heads that have no place yet (new ones) go to the bottom in code order; deleted heads vanish. */
+/** Order given on screen first; heads that are not in it go to the bottom; heads that are gone vanish. */
 export function applyOrder(
   heads: DeductionHead[],
   order: string[],
@@ -39,21 +20,59 @@ export function applyOrder(
   return [...placed, ...heads.filter((h) => !have.has(h.code))];
 }
 
-export async function getPriorityList(): Promise<DeductionHead[]> {
-  return applyOrder(await listHeads(), readOrder());
+/** POST GetDeductionPriorities { PlantId } -> RefCode codes in saved order (Priority 1, 2, 3 ...). */
+async function savedOrder(): Promise<string[]> {
+  let reply: unknown;
+  try {
+    reply = await readSealed(
+      DPU.getDeductionPriorities,
+      { PlantId: String(plantId()) },
+      "Priority list",
+      "xor",
+    );
+  } catch (e) {
+    // "no record" = nothing saved yet; any other problem is shown
+    if (e instanceof ApiError && /no\s*(record|data)/i.test(e.message)) return [];
+    throw e;
+  }
+  return rowsFrom(reply)
+    .map((r) => ({
+      code: pick(r, ["refcode", "headid", "id", "code"]),
+      priority: Number(pick(r, ["priority"])) || 0,
+    }))
+    .filter((r) => r.code && r.priority > 0)
+    .sort((a, b) => a.priority - b.priority)
+    .map((r) => r.code);
 }
 
+/** Every head of the plant, in the saved priority order (heads without a priority go to the bottom). */
+export async function getPriorityList(): Promise<DeductionHead[]> {
+  const [heads, order] = await Promise.all([listHeads(), savedOrder()]);
+  return order.length ? applyOrder(heads, order) : heads;
+}
+
+const today = (): string => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+/** POST DeductionPriority: the whole list, top row = Priority 1. */
 export async function savePriority(codes: string[]): Promise<void> {
   if (!codes.length)
     throw new ApiError("There is no deduction to save.", "config");
-  try {
-    localStorage.setItem(PRIORITY_KEY(), JSON.stringify(codes));
-  } catch {
-    throw new ApiError(
-      "The priority could not be saved in this browser (storage is full or blocked).",
-      "server",
-    );
-  }
+  const PlantId = String(plantId());
+  const Date = today();
+  await send(
+    DPU.deductionPriority,
+    codes.map((code, i) => ({
+      PlantId,
+      Date,
+      RefCode: Number(code),
+      Priority: i + 1,
+    })),
+    "Priority save",
+  );
 }
 
 /** One step up (-1) or down (+1); returns the same array when the row is already at the edge. */
