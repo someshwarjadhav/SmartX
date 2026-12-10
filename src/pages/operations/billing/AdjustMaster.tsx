@@ -14,6 +14,7 @@ import {
 } from "../../../components/operations/ReportKit";
 import { AdjustTransfer } from "../../../components/operations/billing/AdjustTransfer";
 import { useToast } from "../../../context/ToastContext";
+import { useCentreOptions } from "../../../hooks/useCentres";
 import { ApiError } from "../../../services/http/errors";
 import {
   listHeads,
@@ -32,8 +33,10 @@ const idsOf = (rows: AdjustAccount[]) => rows.map((r) => r.id).join(",");
 
 const AdjustMaster: React.FC = () => {
   const toast = useToast();
+  const centres = useCentreOptions();
 
   const [heads, setHeads] = useState<DeductionHead[]>([]);
+  const [station, setStation] = useState("");
   const [code, setCode] = useState("");
   const [auto, setAuto] = useState<AdjustAccount[]>([]);
   const [manual, setManual] = useState<AdjustAccount[]>([]);
@@ -41,9 +44,12 @@ const AdjustMaster: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [headsFailed, setHeadsFailed] = useState(false);
   const [gen, setGen] = useState(0);
   const alive = useRef(true);
   const ticket = useRef(0);
+
+  const stationId = station || centres[0]?.id || "";
 
   useEffect(() => {
     alive.current = true;
@@ -52,74 +58,88 @@ const AdjustMaster: React.FC = () => {
     };
   }, []);
 
-  
-  const loadLists = useCallback(async (headCode: string) => {
+  const headsRef = useRef<DeductionHead[]>([]);
+  headsRef.current = heads;
+
+  const loadLists = useCallback(async (vlc: string, headCode: string) => {
     const mine = ++ticket.current;
     setLoading(true);
     setError(null);
     try {
-      const d = await getAdjust(headCode);
+      const name =
+        headsRef.current.find((h) => h.code === headCode)?.name ?? "";
+      const d = await getAdjust(vlc, headCode, name);
       if (!alive.current || mine !== ticket.current) return;
       setAuto(d.auto);
       setManual(d.manual);
-      setSaved(idsOf(d.auto));
-      setGen((g) => g + 1); 
+     
+      setSaved(d.isDefault ? "default" : idsOf(d.auto));
+      setGen((g) => g + 1);
     } catch (e) {
-      if (alive.current && mine === ticket.current)
-        setError(msg(e, "The accounts could not be loaded."));
+      if (alive.current && mine === ticket.current) {
+        setAuto([]);
+        setManual([]);
+        setSaved("");
+        setError(msg(e, "The farmers could not be loaded."));
+      }
     } finally {
       if (alive.current && mine === ticket.current) setLoading(false);
     }
   }, []);
 
- 
   const loadHeads = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setHeadsFailed(false);
     try {
       const list = await listHeads();
       if (!alive.current) return;
       setHeads(list);
-      if (list.length) {
-        setCode(list[0].code);
-        await loadLists(list[0].code);
-      } else {
-        setLoading(false);
-      }
+      setCode((c) => c || list[0]?.code || "");
+      if (!list.length) setLoading(false);
     } catch (e) {
       if (alive.current) {
+        setHeadsFailed(true);
         setError(msg(e, "The deductions could not be loaded."));
         setLoading(false);
       }
     }
-  }, [loadLists]);
+  }, []);
 
   useEffect(() => {
     void loadHeads();
   }, [loadHeads]);
 
+  useEffect(() => {
+    if (!stationId || !code) return;
+    void loadLists(stationId, code);
+  }, [stationId, code, loadLists]);
+
   const dirty = useMemo(() => idsOf(auto) !== saved, [auto, saved]);
 
   const pickHead = (next: string) => {
     if (next === code) return;
-    if (dirty && !window.confirm("Unsaved changes will be lost. Continue?"))
-      return;
     setCode(next);
-    void loadLists(next);
+  };
+
+  const pickStation = (next: string) => {
+    if (next === stationId) return;
+    setStation(next);
   };
 
   const submit = async () => {
-    if (saving || !code) return;
+    if (saving || !code || !stationId) return;
     setSaving(true);
     try {
-      await saveAdjust(
-        code,
-        auto.map((a) => a.id),
-      );
+      const reply = await saveAdjust(stationId, code, auto, manual);
       setSaved(idsOf(auto));
-      toast("Adjust master saved");
+      toast(reply || "Adjust master saved");
     } catch (e) {
-      toast(msg(e, "The adjust master could not be saved."), "warn");
+      toast(
+        e instanceof ApiError && (e.kind === "auth" || e.kind === "config")
+          ? e.message
+          : "The adjust master could not be saved. Please try again.",
+      );
     } finally {
       if (alive.current) setSaving(false);
     }
@@ -128,15 +148,21 @@ const AdjustMaster: React.FC = () => {
   return (
     <ReportPage
       title="Adjust Master"
-      subtitle="Choose which accounts are cut automatically for a deduction and which are entered manually."
+      subtitle="Choose which farmers are cut automatically for a deduction and which are entered manually."
     >
-      {error ? (
+      {error && (
         <ErrorBlock
           message={error}
-          onRetry={() => void (code ? loadLists(code) : loadHeads())}
+          onRetry={() =>
+            void (headsFailed || !code || !stationId
+              ? loadHeads()
+              : loadLists(stationId, code))
+          }
           busy={loading}
         />
-      ) : (
+      )}
+
+      {!headsFailed && (
         <>
           <Reveal delay={0.05}>
             <Card>
@@ -150,7 +176,23 @@ const AdjustMaster: React.FC = () => {
                   ) : undefined
                 }
               />
-              <div className="grid gap-4 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <div className="grid gap-4 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+                <Field label="Station">
+                  <Select
+                    value={stationId}
+                    disabled={centres.length === 0}
+                    onChange={(e) => pickStation(e.target.value)}
+                  >
+                    {centres.length === 0 && (
+                      <option value="">No station found</option>
+                    )}
+                    {centres.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
                 <Field label="Deduction Name">
                   <Select
                     value={code}
@@ -171,7 +213,7 @@ const AdjustMaster: React.FC = () => {
                   className="w-full md:w-auto md:min-w-36"
                   icon={<Save size={16} />}
                   loading={saving}
-                  disabled={!code || loading || !dirty}
+                  disabled={!code || !stationId || loading || !dirty}
                   onClick={() => void submit()}
                 >
                   Submit
@@ -183,7 +225,7 @@ const AdjustMaster: React.FC = () => {
           <Reveal delay={0.1}>
             {loading ? (
               <Card>
-                <MilkLoader label="Loading accounts…" />
+                <MilkLoader label="Loading farmers…" />
               </Card>
             ) : (
               <AdjustTransfer
