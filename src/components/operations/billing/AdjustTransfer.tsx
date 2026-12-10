@@ -28,7 +28,6 @@ const SIZES = [10, 25, 50];
 type SortKey = "id" | "name";
 type Dir = "asc" | "desc";
 
-
 interface PaneProps {
   title: string;
   rows: AdjustAccount[];
@@ -37,7 +36,13 @@ interface PaneProps {
   empty: string;
 }
 
-const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => {
+const Pane: React.FC<PaneProps> = ({
+  title,
+  rows,
+  picked,
+  onToggle,
+  empty,
+}) => {
   const [sort, setSort] = useState<{ key: SortKey; dir: Dir } | null>(null);
   const [size, setSize] = useState(SIZES[0]);
   const [page, setPage] = useState(1);
@@ -50,7 +55,8 @@ const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => 
       .sort((a, b) =>
         sort.key === "id"
           ? m * byId(a, b)
-          : m * a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+          : m *
+            a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       );
   }, [rows, sort]);
 
@@ -59,7 +65,6 @@ const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => 
   const visible = sorted.slice((cur - 1) * size, cur * size);
   const from = sorted.length === 0 ? 0 : (cur - 1) * size + 1;
   const to = Math.min(sorted.length, cur * size);
-
 
   useEffect(() => {
     if (page > pages) setPage(pages);
@@ -92,7 +97,11 @@ const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => 
       scope="col"
       className={cn(th, cls)}
       aria-sort={
-        sort?.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none"
+        sort?.key === k
+          ? sort.dir === "asc"
+            ? "ascending"
+            : "descending"
+          : "none"
       }
     >
       <button
@@ -158,7 +167,10 @@ const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => 
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={2} className="px-4 py-10 text-center text-sm text-mute">
+                <td
+                  colSpan={2}
+                  className="px-4 py-10 text-center text-sm text-mute"
+                >
                   {empty}
                 </td>
               </tr>
@@ -219,8 +231,6 @@ const Pane: React.FC<PaneProps> = ({ title, rows, picked, onToggle, empty }) => 
   );
 };
 
-
-
 interface Props {
   auto: AdjustAccount[];
   manual: AdjustAccount[];
@@ -238,7 +248,6 @@ export const AdjustTransfer: React.FC<Props> = ({ auto, manual, onChange }) => {
     return n;
   };
 
-  
   const toManual = (items: AdjustAccount[]) => {
     if (items.length === 0) return;
     const ids = new Set(items.map((i) => i.id));
@@ -249,7 +258,6 @@ export const AdjustTransfer: React.FC<Props> = ({ auto, manual, onChange }) => {
     setPickA(new Set());
   };
 
- 
   const toAuto = (items: AdjustAccount[]) => {
     if (items.length === 0) return;
     const ids = new Set(items.map((i) => i.id));
@@ -270,7 +278,7 @@ export const AdjustTransfer: React.FC<Props> = ({ auto, manual, onChange }) => {
         rows={auto}
         picked={pickA}
         onToggle={(id) => setPickA((s) => flip(s, id))}
-        empty="No auto deduction accounts."
+        empty="No auto deduction farmers."
       />
 
       <div className="grid grid-cols-4 content-center gap-2 lg:grid-cols-1 lg:gap-3">
@@ -313,7 +321,7 @@ export const AdjustTransfer: React.FC<Props> = ({ auto, manual, onChange }) => {
         rows={manual}
         picked={pickM}
         onToggle={(id) => setPickM((s) => flip(s, id))}
-        empty="No manual deduction accounts."
+        empty="No manual deduction farmers."
       />
     </div>
   );

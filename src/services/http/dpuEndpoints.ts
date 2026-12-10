@@ -47,6 +47,9 @@ export const DPU = {
   billHead: "/Login/BillHead", //                            POST   sealed Payload { PlantId } -> list of heads
   deductionPriority: "/Login/DeductionPriority", //          POST   sealed Payload [ { PlantId, Date, RefCode, Priority } ] (save)
   getDeductionPriorities: "/Login/GetDeductionPriorities", // POST   sealed Payload { PlantId } -> saved priorities
+  // adjust master (auto / manual deduction per farmer, per station)
+  addAdjustMaster: "/Login/AdjustMaster", //                 POST   sealed Payload [ AdjustMasterRequest, ... ] (save)
+  getAdjustMaster: "/Login/GetAdjustMaster", //              POST   sealed Payload { StationId, DeductionCode } -> Auto list + Manual list
   // farmer bill
   milkBillProcessMA: "/Login/MilkBillProcessMA",
   getMilkBillFreeze: "/Login/GetMilkBillFreeze",
