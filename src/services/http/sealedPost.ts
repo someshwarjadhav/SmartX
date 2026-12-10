@@ -62,11 +62,17 @@ const LAYOUTS: Array<{ name: string; body: (v: unknown) => unknown }> = [
 const REFUSED = /invalid\s*encrypted|decrypt|payload field is required/i;
 let winner = "";
 
-const post = async (path: string, value: unknown): Promise<unknown> => {
-  const ordered = [
-    ...LAYOUTS.filter((l) => l.name === winner),
-    ...LAYOUTS.filter((l) => l.name !== winner),
-  ];
+const post = async (
+  path: string,
+  value: unknown,
+  only?: string,
+): Promise<unknown> => {
+  const ordered = only
+    ? LAYOUTS.filter((l) => l.name === only)
+    : [
+        ...LAYOUTS.filter((l) => l.name === winner),
+        ...LAYOUTS.filter((l) => l.name !== winner),
+      ];
   const said: string[] = [];
   for (const l of ordered) {
     try {
@@ -113,9 +119,11 @@ export const send = async (
   path: string,
   value: unknown,
   what: string,
+  /** only this layout is used ("aes" | "xor" | "aes-iv-first"), no other is tried; without it every layout is tried in turn */
+  only?: string,
 ): Promise<{ message: string; reply: unknown }> => {
   try {
-    const reply = await post(path, value);
+    const reply = await post(path, value, only);
     return { message: checkSaved(reply, what), reply };
   } catch (e) {
     // A save is sent once. An empty reply means the server took it.

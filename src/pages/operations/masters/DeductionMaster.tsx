@@ -1,15 +1,11 @@
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
   Layers,
-  MousePointerClick,
   Pencil,
   RotateCcw,
   Save,
   Search,
-  Trash2,
 } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
@@ -19,7 +15,6 @@ import {
   DataTable,
   type Column,
 } from "../../../components/operations/ui/DataTable";
-import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import { EmptyState } from "../../../components/operations/EmptyState";
@@ -29,21 +24,15 @@ import {
   Reveal,
 } from "../../../components/operations/ReportKit";
 import { useToast } from "../../../context/ToastContext";
-import { cn } from "../../../lib/portal/cn";
 import { ApiError } from "../../../services/http/errors";
 import {
-  applyOrder,
   getPriorityList,
-  moveRow,
-  savePriority,
 } from "../../../services/billing/deductionPriority.api";
 import {
   DEDUCTION_TYPES,
   NAME_MAX,
   NATURES,
-  deleteHead,
   emptyHead,
-  listHeads,
   saveHead,
   validateHead,
   type DeductionHead,
@@ -63,10 +52,12 @@ const TYPE_TONE: Record<string, "brand" | "ok" | "warn" | "neutral"> = {
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
 
-const Err: React.FC<{ text?: string }> = ({ text }) =>
-  text ? (
-    <span className="mt-1 block text-xs font-semibold text-danger">{text}</span>
-  ) : null;
+/** The slot is always there (fixed height), so an error message never moves the fields around. */
+const Err: React.FC<{ text?: string }> = ({ text }) => (
+  <span className="mt-2 block h-4 text-xs font-semibold leading-4 text-danger">
+    {text}
+  </span>
+);
 
 const invalid = (e?: string) =>
   e ? "border-danger focus:border-danger focus:ring-danger/20" : "";
@@ -84,9 +75,6 @@ const DeductionMaster: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [saved, setSaved] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [savingOrder, setSavingOrder] = useState(false);
 
   const [editing, setEditing] = useState<DeductionHead | null>(null);
   const [form, setForm] = useState<HeadInput>(emptyHead());
@@ -94,8 +82,6 @@ const DeductionMaster: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
-  const [toDelete, setToDelete] = useState<DeductionHead | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -105,17 +91,11 @@ const DeductionMaster: React.FC = () => {
     };
   }, []);
 
-  /** `keep` = the order on screen (unsaved moves survive an add / edit / delete); without it the saved order is used. */
-  const load = useCallback(async (keep?: string[]) => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      let list: DeductionHead[];
-      if (keep) list = applyOrder(await listHeads(), keep);
-      else {
-        list = await getPriorityList();
-        if (alive.current) setSaved(list.map((r) => r.code));
-      }
+      const list = await getPriorityList();
       if (alive.current) setRows(list);
     } catch (e) {
       if (alive.current)
@@ -165,34 +145,16 @@ const DeductionMaster: React.FC = () => {
       toast(
         editing
           ? `${saved.name} updated`
-          : `${saved.name} added (code ${saved.code})`,
+          : `${saved.name} added`,
       );
       setEditing(null);
       setForm(emptyHead());
       setSubmitted(false);
-      await load(rows.map((r) => r.code));
+      await load();
     } catch (e) {
       toast(msg(e, "The deduction could not be saved."), "warn");
     } finally {
       if (alive.current) setSaving(false);
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!toDelete || deleting) return;
-    setDeleting(true);
-    try {
-      await deleteHead(toDelete.code);
-      toast(`${toDelete.name} deleted`);
-      const gone = toDelete.code;
-      setToDelete(null);
-      if (selected === gone) setSelected(null);
-      setSaved((c) => c.filter((x) => x !== gone));
-      await load(rows.map((r) => r.code).filter((x) => x !== gone));
-    } catch (e) {
-      toast(msg(e, "The deduction could not be deleted."), "warn");
-    } finally {
-      if (alive.current) setDeleting(false);
     }
   };
 
@@ -206,56 +168,17 @@ const DeductionMaster: React.FC = () => {
     );
   }, [rows, q]);
 
-  const index = useMemo(
-    () => rows.findIndex((r) => r.code === selected),
-    [rows, selected],
-  );
-  const dirty = useMemo(() => {
-    const want = applyOrder(rows, saved);
-    return want.some((r, i) => r.code !== rows[i]?.code);
-  }, [rows, saved]);
-  const searching = q.trim() !== "";
-
-  const move = (step: -1 | 1) => {
-    if (index < 0 || searching) return;
-    const next = moveRow(rows, index, step);
-    if (next !== rows) setRows(next);
-  };
-
-  const saveOrder = async () => {
-    if (savingOrder || !dirty) return;
-    setSavingOrder(true);
-    try {
-      const codes = rows.map((r) => r.code);
-      await savePriority(codes);
-      setSaved(codes);
-      toast("Order saved (same order is used in Deduction Priority)");
-    } catch (e) {
-      toast(msg(e, "The order could not be saved."), "warn");
-    } finally {
-      if (alive.current) setSavingOrder(false);
-    }
-  };
-
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   const columns: Column<DeductionHead>[] = [
     {
       key: "order",
       header: "Order",
-      cell: (r) => {
-        const on = r.code === selected;
-        return (
-          <span
-            className={cn(
-              "tnum grid h-8 w-8 place-items-center rounded-full text-xs font-bold",
-              on ? "bg-brand text-brand-ink" : "bg-brand/10 text-brand",
-            )}
-          >
-            {rows.findIndex((x) => x.code === r.code) + 1}
-          </span>
-        );
-      },
+      cell: (r) => (
+        <span className="tnum grid h-8 w-8 place-items-center rounded-full bg-brand/10 text-xs font-bold text-brand">
+          {rows.findIndex((x) => x.code === r.code) + 1}
+        </span>
+      ),
     },
     {
       key: "code",
@@ -294,24 +217,6 @@ const DeductionMaster: React.FC = () => {
             title="Edit"
             icon={<Pencil size={14} />}
             onClick={() => openEdit(r)}
-          />
-        </span>
-      ),
-    },
-    {
-      key: "delete",
-      header: "Delete",
-      align: "center",
-      cell: (r) => (
-        <span onClick={stop}>
-          <Button
-            size="sm"
-            variant="danger"
-            className="!bg-danger/10 !text-danger !shadow-none hover:!bg-danger/20"
-            aria-label={`Delete ${r.name}`}
-            title="Delete"
-            icon={<Trash2 size={14} />}
-            onClick={() => setToDelete(r)}
           />
         </span>
       ),
@@ -366,13 +271,14 @@ const DeductionMaster: React.FC = () => {
                   }
                 }}
               >
-                <div className="grid items-end gap-4 md:grid-cols-3">
+                <div className="grid items-start gap-4 md:grid-cols-3">
                   <div>
-                    <Field label="Deduction Name">
+                    <Field label="Deduction Name" required>
                       <Input
                         autoFocus
                         value={form.name}
                         maxLength={NAME_MAX}
+                        placeholder="Enter deduction name"
                         autoComplete="off"
                         aria-invalid={!!errors.name}
                         className={invalid(errors.name)}
@@ -382,7 +288,7 @@ const DeductionMaster: React.FC = () => {
                     <Err text={errors.name} />
                   </div>
                   <div>
-                    <Field label="Deduction Type">
+                    <Field label="Deduction Type" required>
                       <Select
                         value={form.type}
                         aria-invalid={!!errors.type}
@@ -402,13 +308,16 @@ const DeductionMaster: React.FC = () => {
                     <Err text={errors.type} />
                   </div>
                   <div>
-                    <Field label="Deduction / Addition">
+                    <Field label="Deduction / Addition" required>
                       <Select
                         value={form.nature}
+                        aria-invalid={!!errors.nature}
+                        className={invalid(errors.nature)}
                         onChange={(e) =>
-                          set("nature", e.target.value as Nature)
+                          set("nature", e.target.value as HeadInput["nature"])
                         }
                       >
+                        <option value="">Select Deduction / Addition</option>
                         {NATURES.map((n) => (
                           <option key={n} value={n}>
                             {n}
@@ -471,8 +380,6 @@ const DeductionMaster: React.FC = () => {
                 columns={columns}
                 rows={shown}
                 rowKey={(r) => r.code}
-                onRowClick={(r) => setSelected((c) => (c === r.code ? null : r.code))}
-                rowClassName={(r) => (r.code === selected ? "bg-brand/15" : undefined)}
                 empty={
                   <EmptyState
                     title={q ? "No deduction matches your search" : "No deductions yet"}
@@ -486,76 +393,11 @@ const DeductionMaster: React.FC = () => {
               />
             )}
 
-            {!loading && rows.length > 0 && (
-              <>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-soft/50 px-4 py-2.5 text-sm sm:px-5">
-                  {index >= 0 ? (
-                    <p>
-                      <span className="font-semibold">{rows[index].name}</span>{" "}
-                      <span className="text-mute">
-                        is number {index + 1} of {rows.length}
-                        {index === 0 ? " (cut first)" : index === rows.length - 1 ? " (cut last)" : ""}
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="flex items-center gap-2 text-mute">
-                      <MousePointerClick size={15} /> Click a row, then use Up / Down to change its order
-                    </p>
-                  )}
-                  <p className="text-xs text-mute sm:ml-auto">
-                    {searching ? "Clear the search to move rows" : "Top = cut first · Bottom = cut last"}
-                    {dirty ? " · Unsaved order" : ""}
-                  </p>
-                </div>
-                <div className="grid gap-3 border-t border-line p-4 sm:grid-cols-3 sm:p-5">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    icon={<ArrowUp size={16} />}
-                    disabled={searching || index <= 0}
-                    onClick={() => move(-1)}
-                  >
-                    Up
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    icon={<ArrowDown size={16} />}
-                    disabled={searching || index < 0 || index >= rows.length - 1}
-                    onClick={() => move(1)}
-                  >
-                    Down
-                  </Button>
-                  <Button
-                    className="w-full"
-                    icon={<Save size={16} />}
-                    loading={savingOrder}
-                    disabled={!dirty}
-                    onClick={() => void saveOrder()}
-                  >
-                    Save
-                  </Button>
-                </div>
-              </>
-            )}
           </Card>
         </Reveal>
         </>
       )}
 
-      <ConfirmDialog
-        open={!!toDelete}
-        title="Delete deduction?"
-        busy={deleting}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setToDelete(null)}
-      >
-        <p>
-          <span className="font-semibold">{toDelete?.name}</span> (code{" "}
-          {toDelete?.code}) will be removed from Deduction Master and from the
-          priority list.
-        </p>
-      </ConfirmDialog>
     </ReportPage>
   );
 };
