@@ -67,6 +67,8 @@ const EncryptionDecryption = lazy(() => import('../pages/operations/administrato
 const PurchaseParty = lazy(() => import('../pages/operations/masters/PurchaseParty'));
 const Dispatch = lazy(() => import('../pages/operations/transactions/Dispatch'));
 const PortalForm = lazy(() => import('../pages/operations/FormPlaceholder'));
+const ApiTester = lazy(() => import('../pages/tools/ApiTester'));
+const ApiTesting: React.FC = () => <ApiTester embedded />;
 
 
 
@@ -78,6 +80,7 @@ const PORTAL_PAGE_ALIASES: Record<string, string> = {
   dispatchdetails: '/transactions/dispatch',
   adjustmaster: '/billing/adjust-master',
   adjustmentmaster: '/billing/adjust-master',
+  apitesting: '/portal/administrator/apitesting',
 };
 
 const PortalRoute: React.FC = () => {
@@ -144,6 +147,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/administrator/bill-unfreeze': BillUnfreeze,
   '/administrator/dpu-sync-async': DpuSyncAsync, 
   '/portal/administrator/encryptiondecryption': EncryptionDecryption,
+  '/portal/administrator/apitesting': ApiTesting,
   '/portal/tanker-dispatch/milkpurchaseparty': PurchaseParty,
   '/portal/tanker-dispatch/tankerdispatch': Dispatch,
   '/portal/tanker-dispatch/dispatch': Dispatch,
@@ -231,6 +235,7 @@ const App: React.FC = () => {
         <Routes>
           <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
           <Route path="/register" element={user ? <Navigate to="/" replace /> : <Login />} />
+          {/* <Route path="/api-tester" element={<ApiTester />} /> */}
           <Route element={<Protected />}>
             <Route element={<AppShell />}>
               <Route element={<RouteGate />}>
