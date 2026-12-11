@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Droplets,
   FlaskConical,
@@ -751,6 +751,14 @@ const FarmerCollection: React.FC = () => {
     () => new Map(centres.map((c) => [c.id, c.code?.trim() ?? ""])),
     [centres],
   );
+  // Same Station Id (e.g. 0012000) as the table, so Excel / PDF / CSV / Print match what is shown on screen.
+  const withStationCode = useCallback(
+    (r: CollectionEntry): CollectionEntry => {
+      const code = centreCodes.get(r.stationId) || r.stationCode || "";
+      return code && code !== r.stationCode ? { ...r, stationCode: code } : r;
+    },
+    [centreCodes],
+  );
   const allRows = useMemo(
     () =>
       (pagedMode ? paged.rows : live.rows)
@@ -768,13 +776,8 @@ const FarmerCollection: React.FC = () => {
               r.date >= applied.from &&
               r.date <= applied.to),
         )
-        .map((r) => {
-          const code = centreCodes.get(r.stationId) || r.stationCode || "";
-          return code && code !== r.stationCode
-            ? { ...r, stationCode: code }
-            : r;
-        }),
-    [pagedMode, paged.rows, live.rows, applied, plantIds, centreCodes],
+        .map(withStationCode),
+    [pagedMode, paged.rows, live.rows, applied, plantIds, withStationCode],
   );
   const rows = useMemo(
     () =>
@@ -985,7 +988,7 @@ const FarmerCollection: React.FC = () => {
     run: async () => {
       try {
         toast.show("Preparing all pages for export…", "ok");
-        const all = await paged.loadAll();
+        const all = (await paged.loadAll()).map(withStationCode);
         const act = makeBase(all).find((x) => x.id === a.id);
         await act?.run();
       } catch {
