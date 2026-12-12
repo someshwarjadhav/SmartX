@@ -46,6 +46,7 @@ import {
   type CollectionReportRow,
   type ReportMilk,
 } from "../../services/report/farmerCollectionReport.api";
+import { friendlyError } from "../../lib/friendlyError";
 
 interface ReportFilters {
   plant: string;
@@ -501,7 +502,7 @@ const FarmerCollectionReport: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {loadError}{" "}
+          {friendlyError(loadError)}{" "}
           <button
             className="ml-2 underline"
             onClick={() => void load(applied, true)}

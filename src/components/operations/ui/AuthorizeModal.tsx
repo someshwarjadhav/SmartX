@@ -4,6 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
 import { Input } from "./Fields";
+import { friendlyError } from "../../../lib/friendlyError";
 
 interface Props {
   open: boolean;
@@ -119,7 +120,7 @@ export const AuthorizeModal: React.FC<Props> = ({
         </div>
         {error && (
           <span className="block text-xs font-semibold text-danger">
-            {error}
+            {friendlyError(error)}
           </span>
         )}
       </div>

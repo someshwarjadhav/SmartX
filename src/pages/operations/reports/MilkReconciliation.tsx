@@ -35,6 +35,7 @@ import {
   type ReconShiftCode,
 } from "../../../services/report/milkReconciliation.api";
 import { loadMilkPurchaseParties } from "../../../services/transaction/tankerDispatch.api";
+import { friendlyError } from "../../../lib/friendlyError";
 
 const SHIFT_CODE: Record<ShiftFilter, ReconShiftCode> = {
   all: "Z",
@@ -629,7 +630,7 @@ const MilkReconciliation: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {failure}{" "}
+          {friendlyError(failure)}{" "}
           <button className="ml-2 underline" onClick={() => void run(applied)}>
             Retry
           </button>

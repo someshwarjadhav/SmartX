@@ -72,6 +72,7 @@ import {
   type VlcSlots,
 } from "../../../services/master/vlcMaster.api.ts";
 import { exportVlcMaster } from "../../../assets/excel/vlcMaster.excel.ts";
+import { friendlyError } from "../../../lib/friendlyError";
 
 const msg = (e: unknown, fallback: string) => {
   const m = e instanceof ApiError ? e.message : "";
@@ -445,7 +446,7 @@ const VlcMaster: React.FC = () => {
     }
     if (saving) return;
     if (!editing && /sequence/i.test(seqError)) {
-      setBanner({ tone: "error", text: `${seqError} Ask the admin to allocate station ids.` });
+      setBanner({ tone: "error", text: `${friendlyError(seqError)} Ask the admin to allocate station ids.` });
       return;
     }
     if (!editing && !autoId && !/^\d{5,}$/.test(form.villageId.trim())) {
@@ -739,7 +740,7 @@ const VlcMaster: React.FC = () => {
 
           {!editing && /sequence/i.test(seqError) && (
             <div className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
-              {seqError} Ask the admin to allocate station ids to this MCC/BMC
+              {friendlyError(seqError)} Ask the admin to allocate station ids to this MCC/BMC
               before adding a new VLC.
             </div>
           )}
@@ -960,7 +961,7 @@ const VlcMaster: React.FC = () => {
                           : "border-ok/40 bg-ok/10 text-ok"
                       }`}
                     >
-                      {banner.text}
+                      {friendlyError(banner.text)}
                     </div>
                   )}
 

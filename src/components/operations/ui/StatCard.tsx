@@ -6,6 +6,7 @@ import { useCountUp } from '../hooks';
 import { cn } from '../../../lib/portal/cn';
 import { nf } from '../../../lib/portal/format';
 import { Skeleton } from '../Widget';
+import { friendlyError } from "../../../lib/friendlyError";
 
 export const Sparkline: React.FC<{ values: number[]; color?: string; height?: number }> = ({ values, color = 'currentColor', height = 36 }) => {
   if (values.length < 2) return null;
@@ -71,7 +72,7 @@ export const StatCard: React.FC<Props> = ({ label, value, decimals = 0, prefix =
             {idle ? (
               <p className="font-display text-3xl font-extrabold leading-none text-mute/50">—</p>
             ) : loading ? <Skeleton className="h-8 w-32" /> : error ? (
-              <p className="text-sm text-mute">{error} {onRetry && <button onClick={onRetry} className="font-semibold text-brand underline">Retry</button>}</p>
+              <p className="text-sm text-mute">{friendlyError(error)} {onRetry && <button onClick={onRetry} className="font-semibold text-brand underline">Retry</button>}</p>
             ) : (
               <div className="flex min-w-0 items-end gap-2">
                 <p className="tnum truncate font-display text-2xl font-extrabold leading-tight sm:text-3xl">{prefix}{nf(v, decimals)}<span className="ml-1 text-base font-semibold text-mute">{suffix}</span></p>

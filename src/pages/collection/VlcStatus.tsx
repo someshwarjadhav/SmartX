@@ -22,6 +22,7 @@ import { titleCase } from "../../lib/titleCase";
 import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
 import { Toast } from "../../components/ui/Toast";
 import { useToast } from "../../hooks/useToast";
+import { friendlyError } from "../../lib/friendlyError";
 
 type ShiftFilter = Shift | "both";
 
@@ -313,7 +314,7 @@ const VlcStatus: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {live.error}{" "}
+          {friendlyError(live.error)}{" "}
           <button className="ml-2 underline" onClick={live.retry}>
             Retry
           </button>

@@ -38,6 +38,7 @@ import { fmtDate, fmtDateLong, nf, toISO } from "../../lib/format";
 import { DateRangeFields } from "../../components/ui/DateRangeFields";
 import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
+import { friendlyError } from "../../lib/friendlyError";
 
 interface Filters {
   plant: string;
@@ -711,7 +712,7 @@ const VarianceReport: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {vendor.error || farmer.error}{" "}
+          {friendlyError(vendor.error || farmer.error)}{" "}
           <button className="ml-2 underline" onClick={retry}>
             Retry
           </button>

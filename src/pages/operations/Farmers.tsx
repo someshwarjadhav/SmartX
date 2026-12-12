@@ -78,6 +78,7 @@ import type {
 } from "../../services/types/raw";
 import { vlccOption } from "../../services/vlcc/names";
 import { useQuery } from "../../hooks/useQuery";
+import { friendlyError } from "../../lib/friendlyError";
 
 type Show = "poured" | "all" | "nomilk" | "inactive";
 interface Applied {
@@ -484,7 +485,7 @@ const Farmers: React.FC = () => {
           </div>
         </div>
         {masterNote && (
-          <p className="px-5 pt-3 text-xs text-mute sm:px-6">{masterNote}</p>
+          <p className="px-5 pt-3 text-xs text-mute sm:px-6">{friendlyError(masterNote)}</p>
         )}
         {applied && <Notice q={samplesQ} />}
         {!applied ? (
