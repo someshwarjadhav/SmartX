@@ -53,6 +53,7 @@ import { cn } from "../../lib/cn";
 import { fmtDate, fmtDateLong, nf, toISO } from "../../lib/format";
 import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
+import { friendlyError } from "../../lib/friendlyError";
 
 type KindFilter = MilkKind | "both";
 type ShiftFilter = Shift | "both";
@@ -606,7 +607,7 @@ const VlccCollectionReport: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {live.error}{" "}
+          {friendlyError(live.error)}{" "}
           <button className="ml-2 underline" onClick={live.retry}>
             Retry
           </button>

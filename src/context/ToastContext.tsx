@@ -8,6 +8,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, AlertTriangle, Info, X } from "lucide-react";
+import { friendlyError } from "../lib/friendlyError";
 
 type Tone = "ok" | "warn" | "info" | "error";
 interface Toast {
@@ -69,10 +70,10 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({
                   <I size={22} strokeWidth={3} className="shrink-0" />
                 )}
                 <span className="min-w-0">
-                  <span className="block">{t.msg}</span>
+                  <span className="block">{friendlyError(t.msg)}</span>
                   {t.detail && (
                     <span className="mt-0.5 block text-xs font-normal opacity-90">
-                      {t.detail}
+                      {friendlyError(t.detail)}
                     </span>
                   )}
                 </span>

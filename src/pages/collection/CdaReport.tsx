@@ -48,6 +48,7 @@ import {
 } from "../../services/report/cdaReport.api";
 import { MAX_PARALLEL_REQUESTS } from "../../services/config";
 import { todayIso } from "../../services/http/chunkCache";
+import { friendlyError } from "../../lib/friendlyError";
 
 type ShiftPick = Shift | "both";
 type MilkPick = MilkKind | "both";
@@ -848,7 +849,7 @@ const CdaReport: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {error}{" "}
+          {friendlyError(error)}{" "}
           <button
             type="button"
             className="ml-2 underline"

@@ -19,6 +19,7 @@ import { Button } from "../../components/ui/Button";
 import { Field, Input } from "../../components/ui/Fields";
 import { DEV_EMAIL, DEV_PASSWORD } from "../../services/config";
 import { RegisterForm } from "./RegisterForm";
+import { friendlyError } from "../../lib/friendlyError";
 
 const FACTS = [
   {
@@ -186,7 +187,7 @@ const Login: React.FC = () => {
                 role="alert"
                 className="rounded-xl bg-danger/10 px-3 py-2.5 text-sm font-medium text-danger"
               >
-                {error}
+                {friendlyError(error)}
               </p>
             )}
 

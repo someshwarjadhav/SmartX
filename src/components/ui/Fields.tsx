@@ -3,6 +3,7 @@ import { forwardRef, useId } from "react";
 import { Dropdown } from "./Dropdown";
 import { cn } from "../../lib/cn";
 import type { Option } from "../../data/masters";
+import { friendlyError } from "../../lib/friendlyError";
 
 interface FieldProps {
   label: string;
@@ -28,7 +29,7 @@ export const Field: React.FC<FieldProps> = ({
     {children}
     {error ? (
       <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">
-        {error}
+        {friendlyError(error)}
       </p>
     ) : (
       hint && <p className="mt-1.5 text-xs text-mute">{hint}</p>
@@ -104,7 +105,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         label={label}
         htmlFor={fieldId}
         hint={hint}
-        error={error}
+        error={friendlyError(error)}
         className={wrapperClassName}
       >
         <Input
@@ -147,7 +148,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
 }) => {
   const id = useId();
   return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} className={wrapperClassName}>
+    <Field label={label} htmlFor={id} hint={hint} error={friendlyError(error)} className={wrapperClassName}>
       <Dropdown
         id={id}
         value={value}

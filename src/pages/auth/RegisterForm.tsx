@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { AtSign, Lock, Smartphone, User } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { registerApi } from "../../services/auth/register.api";
+import { friendlyError } from "../../lib/friendlyError";
 
 type FormState = {
   username: string;
@@ -181,7 +182,7 @@ export const RegisterForm: React.FC<Props> = ({ onBackToLogin, onRegistered }) =
 
         {serverError && (
           <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2.5 text-sm font-medium text-danger">
-            {serverError}
+            {friendlyError(serverError)}
           </p>
         )}
 

@@ -67,6 +67,7 @@ import { hasRoute, useNav } from "../../components/layout/operations/nav";
 import { SHIFT_WINDOW, currentShift, type ShiftName } from "../../lib/shift";
 import type { TodayCentre } from "../../hooks/useDashboardData";
 import { VlccStatusModal } from "./VlccStatusModal";
+import { friendlyError } from "../../lib/friendlyError";
 
 const litreTick = (v: number) =>
   v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v));
@@ -1188,7 +1189,7 @@ const Dashboard: React.FC = () => {
           role="alert"
           className="mb-4 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {data.error}
+          {friendlyError(data.error)}
         </div>
       )}
 

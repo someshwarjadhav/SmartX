@@ -61,6 +61,7 @@ import { norm } from "../../../services/utils/loose";
 import type { MasterFarmer } from "../../../services/farmer/farmerBook";
 import { ApiError } from "../../../services/http/errors";
 import { focusFirstEmpty, handleEnterNext } from "../../../hooks/useEnterNext";
+import { friendlyError } from "../../../lib/friendlyError";
 
 const SHIFTS = GLOBALSSHIFT.shiftOptions.filter(
   (s) => s.Id === "M" || s.Id === "E",
@@ -838,7 +839,7 @@ const FarmerMilkEntry: React.FC = () => {
   );
 
   const rateHint = rateError
-    ? `Rate chart: ${rateError}`
+    ? `Rate chart: ${friendlyError(rateError)}`
     : rateRows && fatN !== null && snfN !== null && rateN === null
       ? "No rate in the chart for this Fat / SNF."
       : undefined;

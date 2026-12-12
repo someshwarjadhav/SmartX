@@ -71,6 +71,7 @@ import {
 } from "../../assets/excel/bansiExcel";
 import { BansiCollectionTable } from "../../components/ui/BansiCollectionTable";
 import { titleCase } from "../../lib/titleCase";
+import { friendlyError } from "../../lib/friendlyError";
 
 type KindFilter = MilkKind | "both";
 type ShiftFilter = Shift | "both";
@@ -1061,7 +1062,7 @@ const FarmerCollection: React.FC = () => {
           role="alert"
           className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
-          {loadError}{" "}
+          {friendlyError(loadError)}{" "}
           <button className="ml-2 underline" onClick={retryLoad}>
             Retry
           </button>

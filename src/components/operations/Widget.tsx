@@ -5,6 +5,7 @@ import { Button } from './ui/Button';
 import { EmptyState } from './EmptyState';
 import { cn } from '../../lib/portal/cn';
 import type { QueryState } from '../../hooks/useQuery';
+import { friendlyError } from "../../lib/friendlyError";
 
 export const Skeleton: React.FC<{ className?: string }> = ({ className }) => (
   <div className={cn('animate-pulse rounded-xl bg-soft', className)} aria-hidden />
@@ -23,7 +24,7 @@ export const LoadingBlock: React.FC<{ height?: string; label?: string; q?: Pick<
 export const ErrorBlock: React.FC<{ message: string; onRetry: () => void; busy?: boolean; compact?: boolean }> = ({ message, onRetry, busy, compact }) => (
   <div className={cn('flex flex-wrap items-center gap-3 text-sm', compact ? 'px-1 py-1' : 'px-5 py-8 sm:px-6')} role="alert">
     <AlertTriangle size={18} className="shrink-0 text-danger" />
-    <p className="min-w-0 flex-1 text-mute">{message}</p>
+    <p className="min-w-0 flex-1 text-mute">{friendlyError(message)}</p>
     <Button size="sm" variant="outline" icon={<RefreshCw size={14} />} loading={busy} onClick={onRetry}>Retry</Button>
   </div>
 );

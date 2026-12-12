@@ -54,6 +54,7 @@ import {
 import { getSession } from "../../../services/session";
 import { getBrandLogo } from "../../../lib/brandLogo";
 import { fetchDpuFarmerMaster } from "../../../services/farmer/farmer.api";
+import { friendlyError } from "../../../lib/friendlyError";
 
 const dmy = (s: string) => s.split("-").reverse().join("-");
 const SHIFT_KEYS: Array<keyof BillShift> = ["wt", "fat", "snf", "rate", "amt"];
@@ -538,7 +539,7 @@ const FarmerBill: React.FC = () => {
           )}
           {status === "error" && (
             <p className="px-6 py-10 text-center text-sm text-danger">
-              {error}
+              {friendlyError(error)}
             </p>
           )}
           {status === "idle" && (
