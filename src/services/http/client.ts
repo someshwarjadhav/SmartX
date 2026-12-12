@@ -186,6 +186,8 @@ async function sendOnce(
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(url, {
+    
+      cache: "no-store",
       ...init,
       headers: {
         Accept: "application/json, text/plain, */*",
@@ -359,6 +361,8 @@ export async function gatewayText(
     // dropped while it was waiting in the queue: do not send it at all
     if (signal?.aborted) throw new ApiError("Cancelled.", "cancelled");
     const res = await fetch(absolute ? endpoint : urlFor(endpoint), {
+     
+      cache: "no-store",
       ...init,
       headers: {
         Accept: "application/json, text/plain, */*",

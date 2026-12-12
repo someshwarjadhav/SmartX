@@ -411,6 +411,7 @@ const VlccCollectionReport: React.FC = () => {
   }, [rows]);
 
   const submit = () => {
+    
     const rangeError =
       validateDateRange(draft.fromDate, draft.toDate) ??
       validatePastLimit(draft.fromDate);
@@ -425,11 +426,7 @@ const VlccCollectionReport: React.FC = () => {
     setError(undefined);
     const next = { ...draft, plant: scope.plant, vlcId: scope.centre };
 
-    if (
-      submitted &&
-      JSON.stringify(applied) === JSON.stringify(next) &&
-      (live.error || live.failed > 0)
-    ) {
+    if (submitted && JSON.stringify(applied) === JSON.stringify(next)) {
       live.retry();
     }
     setApplied(next);
