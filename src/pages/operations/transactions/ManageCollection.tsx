@@ -50,7 +50,7 @@ const MILKS = [
   { Id: "M", Name: "Mix" },
 ];
 const BOTH = "Z";
-/** filter-only lists: same as GLOBALSMILK / GLOBALSSHIFT, with "Both" (Z); the row editor keeps MILKS */
+
 const MILK_FILTER = [
   { Id: "C", Name: "Cow" },
   { Id: "B", Name: "Buffalo" },
@@ -135,7 +135,7 @@ const TEXT_COLS: Array<{
   { key: "snf", header: "Snf", align: "right", get: (r) => val(r, "snf") },
   { key: "clr", header: "Clr", align: "right", get: (r) => val(r, "clr") },
   { key: "milk", header: "Milk Type", get: (r) => val(r, "milktype") },
-  // custom station id (0001, same number as in the VLC dropdown), not the long session id
+  
   { key: "station", header: "Station Id", get: (r) => vlccCode(val(r, "vlccid")) },
   {
     key: "rate",
@@ -156,7 +156,7 @@ interface Draft {
   fat: string;
   snf: string;
   clr: string;
-  milk: string; // C | B | M
+  milk: string; 
 }
 
 const CellInput: React.FC<{
@@ -215,7 +215,7 @@ const ManageCollection: React.FC = () => {
   const show = async () => {
     if (loading) return;
     const rangeError = validateDateRange(from, to);
-    if (rangeError) return toast(rangeError, "warn");
+    if (rangeError) return;
     const f = { vlc, milk, shift, from, to };
 
     const targets = vlc === ALL ? ids : [vlc];
@@ -228,7 +228,7 @@ const ManageCollection: React.FC = () => {
     setNeedle("");
     forgetCachedLists();
     try {
-      /* Both = one request per shift / milk type, merged below (the API takes a single code) */
+    
       const shifts = shift === BOTH ? SHIFTS.map((x) => x.Id as string) : [shift];
       const milks = milk === BOTH ? MILKS.map((x) => x.Id) : [milk];
       const results = await Promise.allSettled(
@@ -320,13 +320,11 @@ const ManageCollection: React.FC = () => {
       snf === null ||
       clr === null
     ) {
-      toast("Enter Liter, Fat and SNF before saving", "warn");
       return;
     }
     const id = idOf(r);
     const date = toIsoDate(val(r, "trdate", "date"));
     if (!id || !date) {
-      toast("This entry has no record id, so it cannot be edited", "warn");
       return;
     }
     setBusyId(id);
@@ -361,11 +359,7 @@ const ManageCollection: React.FC = () => {
       );
       toast("Data updated successfully");
       cancelEdit();
-    } catch (e) {
-      toast(
-        e instanceof ApiError ? e.message : "The entry could not be updated",
-        "warn",
-      );
+    } catch {
     } finally {
       setBusyId(null);
     }
@@ -385,11 +379,7 @@ const ManageCollection: React.FC = () => {
       setRows((all) => all.filter((x) => idOf(x) !== id));
       toast("Entry deleted");
       setToDelete(null);
-    } catch (e) {
-      toast(
-        e instanceof ApiError ? e.message : "The entry could not be deleted",
-        "warn",
-      );
+    } catch {
     } finally {
       setBusyId(null);
     }
