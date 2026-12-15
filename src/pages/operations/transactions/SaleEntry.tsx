@@ -30,6 +30,10 @@ import { vlccCode, vlccName } from "../../../services/vlcc/names";
 import { ApiError } from "../../../services/http/errors";
 import { getFarmers } from "../../../services/transaction/farmerMilk.api";
 import {
+  getDeductionTypes,
+  type DeductionType,
+} from "../../../services/transaction/deductionEntry.api";
+import {
   CATEGORIES,
   deleteSale,
   getItems,
@@ -84,6 +88,10 @@ const SaleEntry: React.FC = () => {
   const [items, setItems] = useState<ItemOption[]>([]);
   const [parties, setParties] = useState<Option[]>([]);
   const [stock, setStock] = useState("");
+  // same combo box as Deduction Entry: the id picked here is sent as BranchId
+  const [branches, setBranches] = useState<DeductionType[]>([]);
+  const [branchId, setBranchId] = useState("");
+  const [branchLoading, setBranchLoading] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
 
   const [applied, setApplied] = useState<SaleQuery | null>(null);
@@ -162,6 +170,35 @@ const SaleEntry: React.FC = () => {
   }, [vlcId, useFarmers, partyLabel]);
 
   useEffect(() => {
+    if (!vlcId) return;
+    let alive = true;
+    setBranchLoading(true);
+    getDeductionTypes(vlcId)
+      .then((list) => {
+        if (!alive) return;
+        setBranches(list);
+        // keep the user's pick; otherwise pre-select the cattle feed head if there is one, else the user must choose
+        setBranchId((cur) =>
+          list.some((b) => b.code === cur)
+            ? cur
+            : (list.find((b) => /cattle|feed/i.test(b.name))?.code ?? ""),
+        );
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setBranches([]);
+        setBranchId("");
+        setSetupError(msg(e, "The deduction types could not be loaded."));
+      })
+      .finally(() => {
+        if (alive) setBranchLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [vlcId]);
+
+  useEffect(() => {
     setType((cur) =>
       typesFor(category).some((t) => t.value === cur)
         ? cur
@@ -216,6 +253,7 @@ const SaleEntry: React.FC = () => {
   const problem = (): string | null => {
     if (!vlcId) return "Select a VLC";
     if (!party) return `Select a ${partyLabel.toLowerCase()}`;
+    if (!branchId) return "Select a deduction type";
     if (!itemId) return "Select an item";
     if (n(qty) <= 0) return "Enter a quantity greater than 0";
     if (n(rate) < 0 || rate.trim() === "") return "Enter the rate";
@@ -229,7 +267,7 @@ const SaleEntry: React.FC = () => {
   };
 
   const canSave =
-    !!vlcId && !!party && !!itemId && n(qty) > 0 && rate.trim() !== "";
+    !!vlcId && !!party && !!branchId && !!itemId && n(qty) > 0 && rate.trim() !== "";
 
   const submit = async () => {
     if (saving) return;
@@ -247,9 +285,12 @@ const SaleEntry: React.FC = () => {
         rate: n(rate),
         paid: n(paid),
         plantId,
+        branchId,
       });
       toast(reply || "Record saved");
+      // clear the entry fields after a save (Qty, Rate, Paid); picking an item again fills its rate
       setQty("");
+      setRate("");
       setPaid("0");
       void getStock(plantId, itemId, date, date)
         .then(setStock)
@@ -529,7 +570,7 @@ const SaleEntry: React.FC = () => {
                 className={readOnlyInput}
               />
             </Field>
-            <Field label="Paid Amount" className="sm:col-span-2 lg:col-span-1">
+            <Field label="Paid Amount">
               <Input
                 type="number"
                 inputMode="decimal"
@@ -540,7 +581,26 @@ const SaleEntry: React.FC = () => {
                 className="text-right"
               />
             </Field>
-            <div className="hidden lg:block" aria-hidden />
+            <Field label="Deduction Type">
+              <Select
+                value={branchId}
+                disabled={branchLoading || branches.length === 0}
+                onChange={(e) => setBranchId(e.target.value)}
+              >
+                <option value="">
+                  {branchLoading
+                    ? "Loading…"
+                    : branches.length === 0
+                      ? "No type found"
+                      : "Select Deduction Type"}
+                </option>
+                {branches.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
             <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 sm:gap-4 lg:col-span-4">
               <Button

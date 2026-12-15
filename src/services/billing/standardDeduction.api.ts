@@ -153,6 +153,7 @@ export interface CnSave {
   vlcid: string;
   flag: string;
   effectiveDate: string;
+  code: string;
   rows: CnRow[];
 }
 
@@ -160,6 +161,7 @@ export const toPayload = (s: CnSave) => ({
   StationId: s.vlcid,
   Flag: s.flag,
   EffectiveDate: s.effectiveDate,
+  Code: s.code,
   Details: s.rows.map((r) => ({
     FarmerId: r.farmerId,
     FarmerName: r.farmerName,
@@ -196,6 +198,7 @@ export function saveLayouts(
       StationId: idv(s.vlcid),
       Flag: s.flag,
       EffectiveDate: s.effectiveDate,
+      Code: s.code,
       Details: s.rows.map((r) =>
         o.pascalRows
           ? {

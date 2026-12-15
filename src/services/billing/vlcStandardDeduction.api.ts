@@ -91,6 +91,7 @@ export interface VlcSave {
   stationId: string;
   flag: string;
   effectiveDate: string;
+  code: string;
   rows: CnRow[];
 }
 
@@ -100,6 +101,7 @@ const head = (s: VlcSave) => ({
   StationId: s.stationId,
   Flag: s.flag,
   EffectiveDate: s.effectiveDate,
+  Code: s.code,
 });
 
 export const toVlcPayload = (s: VlcSave) => ({
@@ -147,4 +149,3 @@ export async function saveVlcCommission(s: VlcSave): Promise<string> {
   ]);
   return message || "Saved";
 }
-

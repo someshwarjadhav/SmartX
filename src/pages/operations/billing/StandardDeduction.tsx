@@ -110,6 +110,7 @@ const StandardDeduction: React.FC = () => {
         vlcid: vlcId,
         flag: category!.flag,
         effectiveDate: from,
+        code: category!.id, 
         rows: right,
       });
       toast(reply || "Standard deduction saved");
