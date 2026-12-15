@@ -64,9 +64,9 @@ export interface PaymentVoucherInput {
   paymentMode: string;
   ledgerId: string;
   narration: string;
-
-  farmerCode?: string;
   
+  farmerCode?: string;
+
   ledgerType?: string;
 }
 
@@ -82,7 +82,7 @@ export async function getDeductionTypes(
   _vlcid: string,
 ): Promise<VoucherOption[]> {
   try {
-    const heads = (await listHeads()).filter((h) => h.type !== "Variable");
+    const heads = (await listHeads()).filter((h) => h.type === "Variable");
     return heads.length
       ? heads.map((h) => ({ value: h.code, label: h.name }))
       : [ADVANCE];
@@ -121,7 +121,7 @@ export async function getPaymentVouchers(
     const k = Object.keys(r).find((x) => norm(x) === "headname");
     return k === undefined || r[k] == null ? "" : String(r[k]).trim();
   };
- 
+
   const rows = mine.map((r, i) => ({
     ...toRow(r, i),
     date: toRow(r, i).date || date,
@@ -138,7 +138,7 @@ export async function savePaymentVoucher(
   const fields = {
     StationId: stationOf(v.vlcid),
     FarmerId: String(v.farmerId),
-  
+    
     FarmerMasterCode: String(toNumber(v.farmerCode || v.farmerId)),
     EntryDate: apiDate(v.date),
     Amount: String(toNumber(v.amount)),
