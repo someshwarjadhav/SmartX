@@ -30,6 +30,7 @@ export const DPU = {
   milkCollectionVlc: "/Login/MilkCollectionvlc",
   milkCollection: "/Login/MilkCollection",
   farmerCollection: "/Login/FarmerCollection",
+  getCDAReport: "/Login/getCDAReport", 
 
   updateMilkEntry: "/Login/updateMilkEntry",
   farmerCollectionDelete: "/Login/FarmerCollectionDelete",
