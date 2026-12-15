@@ -18,7 +18,7 @@ export type DeductionType = (typeof DEDUCTION_TYPES)[number];
 export const DEDUCTION_MODES = ["Auto", "Manual"] as const;
 export type DeductionMode = (typeof DEDUCTION_MODES)[number];
 
-export const MANUAL_TYPES: readonly DeductionType[] = ["Variable", "On Bill Wise"];
+export const MANUAL_TYPES: readonly DeductionType[] = ["Variable"];
 
 export const modeOfType = (t: DeductionType | ""): DeductionMode =>
   t && MANUAL_TYPES.includes(t) ? "Manual" : "Auto";
@@ -110,7 +110,6 @@ function refCodeFromReply(reply: unknown): string {
   return inner === undefined ? "" : refCodeFromReply(inner);
 }
 
-/* ------------------------------------------------------------------ rules */
 
 export const normName = (s: string) => s.trim().replace(/\s+/g, " ");
 
@@ -208,7 +207,7 @@ export async function saveHead(
     DPU.addDeductionMaster,
     buildAddBody(name, type, input.nature as Nature),
     "Deduction save",
-    "aes", // AddDeductionMaster accepts only the AES layout (XOR gives "Invalid encrypted payload")
+    "aes",
   );
   return {
     code: refCodeFromReply(reply),
@@ -219,7 +218,7 @@ export async function saveHead(
   };
 }
 
-/** Heads of one mode, e.g. Auto for the Standard Deduction form, Manual for Deduction Entry. */
+
 export async function listHeadsByMode(
   mode: DeductionMode,
 ): Promise<DeductionHead[]> {

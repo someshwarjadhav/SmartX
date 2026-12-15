@@ -14,26 +14,26 @@ export const LIST_PATH = DPU.billDeductionDetailsMA;
 export const SAVE_PATH = DPU.addBillDeduction;
 
 export interface DeductionType {
-  /** RefCode - sent as `reftype` when loading and as `DeductionType` when saving */
+
   code: string;
-  /** HeadName - what the dropdown shows */
+ 
   name: string;
 }
 
 export interface DeductionRow {
   farmerId: string;
   farmerName: string;
-  /** BillAmount: the farmer's bill for the chosen dates (never changes on this screen) */
+
   billAmount: number;
-  /** Deduction: the amount already set for this farmer when the list was loaded */
+ 
   deduction: number;
-  /** Remaining: what is still left to recover after that deduction */
+
   remaining: number;
-  /** OrgDedAmt = remaining + deduction: the most that can be deducted from this farmer */
+
   original: number;
 }
 
-/* ------------------------------------------------------------------ the calculation (same rules as the old portal) */
+
 
 export const money = (v: number): number =>
   Math.round((v + Number.EPSILON) * 100) / 100;
@@ -49,16 +49,11 @@ export interface RowCalc {
   payable: number;
   /** what is still left to recover: original - deduction */
   remaining: number;
-  /** null when the typed deduction is allowed, otherwise the reason it is not */
+
   error: string | null;
 }
 
-/**
- * `allowOverRemaining` is the "Is 0" tick on the screen: both the remaining-amount check and the bill-amount check are skipped,
- * so a deduction can be taken even when Rem Ded Amount is 0 or when it is more than the bill amount. Payable is reduced by the
- * typed amount (it can go minus). Like the old SmartX, Rem Ded Amount is then 0 on the screen and is sent as 0 in the save.
- * Only the "cannot be negative" check always stays.
- */
+
 export function calcRow(
   row: DeductionRow,
   deduction: number,
@@ -171,7 +166,7 @@ function field(r: Obj, names: string[]): unknown {
   return undefined;
 }
 
-/** Tries the next query layout only when the server refused the previous one (400 / 404 / 415 / 422). */
+
 async function readWith(path: string, queries: string[]): Promise<unknown> {
   let last: unknown;
   for (let i = 0; i < queries.length; i++) {
@@ -187,11 +182,7 @@ async function readWith(path: string, queries: string[]): Promise<unknown> {
   throw last;
 }
 
-/* ------------------------------------------------------------------ deduction types */
 
-// The old portal's Deduction Entry asks getbillhead with the fixed station 7010101 (see the rar), not with the VLC:
-// the bill heads (Advance, Cattle Feed ...) are kept per union / plant station, so the VLC id alone can answer "nothing".
-// Last resort only.
 const FALLBACK_HEAD_STATION = "7010101";
 
 function parseTypes(reply: unknown): DeductionType[] {
@@ -229,11 +220,7 @@ function parseTypes(reply: unknown): DeductionType[] {
 
 let headStationThatWorked = { scope: "", id: "" };
 
-/**
- * Deduction Entry lists only the Manual heads of the Deduction Master (Advance, Cattle Feed ...). Auto heads are cut from the
- * Standard Deduction form, so they never show here. A head the master does not know is kept; if the master cannot be read,
- * the list is shown unfiltered rather than empty.
- */
+
 export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
@@ -242,8 +229,37 @@ export async function getDeductionTypes(
     listHeads().catch(() => null),
   ]);
   if (!master) return all;
-  const modeByCode = new Map(master.map((h) => [h.code, h.mode]));
-  return all.filter((t) => modeByCode.get(t.code) !== "Auto");
+  const same = (a: string, b: string) => {
+    const x = a.trim().toLowerCase();
+    const y = b.trim().toLowerCase();
+    return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
+  };
+  const variable = master.filter((h) => h.type === "Variable");
+  // each bill-head row can serve only ONE master head, so two options never get the same code
+  const claimed = new Set<string>();
+  const codeOf = new Map<string, string>();
+  for (const h of variable) {
+    const exact = all.find((t) => t.code === h.code && !claimed.has(t.code));
+    if (exact) {
+      claimed.add(exact.code);
+      codeOf.set(h.code, exact.code);
+    }
+  }
+  for (const h of variable) {
+    if (codeOf.has(h.code)) continue;
+    const byName = all.find((t) => !claimed.has(t.code) && same(t.name, h.name));
+    if (byName) claimed.add(byName.code);
+    codeOf.set(h.code, byName?.code ?? h.code);
+  }
+  const seen = new Set<string>();
+  const out: DeductionType[] = [];
+  for (const h of variable) {
+    const code = codeOf.get(h.code) ?? h.code;
+    if (seen.has(code)) continue;
+    seen.add(code);
+    out.push({ code, name: h.name });
+  }
+  return out;
 }
 
 async function getBillHeads(vlcid: string): Promise<DeductionType[]> {
@@ -281,7 +297,7 @@ async function getBillHeads(vlcid: string): Promise<DeductionType[]> {
       last = e;
     }
   }
-  if (!answered && last) throw last; // every try failed: show the real reason
+  if (!answered && last) throw last; 
   return [];
 }
 
