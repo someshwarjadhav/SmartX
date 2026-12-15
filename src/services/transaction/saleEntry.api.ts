@@ -427,6 +427,7 @@ export interface SaleInput {
   rate: number;
   paid: number;
   plantId: string;
+  branchId: string;
 }
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -434,9 +435,6 @@ const two = (n: number) => money(n).toFixed(2);
 const idValue = (v: string): string | number =>
   /^\d+$/.test(v) ? Number(v) : v;
 
-// The record exactly as mam sent it on WhatsApp (key order, text/number types included):
-// farmerId + farmerMasterCode are NUMBERS, every other value is TEXT, Qty has no forced
-// decimals ("6"), Rate and Amount have 2 decimals ("6.00", "36.00").
 export function saleRecord(s: SaleInput) {
   return {
     farmerId: idValue(s.farmerId),
@@ -448,7 +446,7 @@ export function saleRecord(s: SaleInput) {
     Amount: two(s.qty * s.rate),
     PaidAmount: String(s.paid),
     SalesFlag: wireFlag(s.category),
-    BranchId: CATTLE_FEED_BRANCH,
+    BranchId: String(s.branchId),
     AppTransID: "0",
     lastsyncdate: apiDate(new Date().toISOString().slice(0, 10)),
     StationId: stationOf(s.vlcid),
@@ -465,10 +463,6 @@ export async function saveSale(s: SaleInput): Promise<string> {
     Object.entries(fields).map(([k, v]) => [k, String(v)]),
   );
 
-  // IMPORTANT: a save is sent ONCE. A second layout is tried ONLY when the server clearly
-  // refuses the request FORMAT (400 / 415 / 422 / "could not be converted" ...), which means
-  // nothing was stored. A 500, a timeout or a network error is never retried, because the
-  // server may already have stored the entry (that is what created duplicate rows before).
   const layouts: Array<{ name: string; value: unknown }> = [
     { name: "xor-array", value: [fields] },
     { name: "xor-object", value: fields },
@@ -509,8 +503,6 @@ export async function saveSale(s: SaleInput): Promise<string> {
   return message || "Record saved";
 }
 
-// Delete one Cattle Feed entry: POST /Login/DeleteSalesPurchase with the row inside the
-// encrypted payload. Layouts are tried in order and the accepted one is remembered.
 let deleteWinner = "";
 
 export async function deleteSale(row: SaleRow, p: SaleQuery): Promise<string> {

@@ -224,40 +224,15 @@ let headStationThatWorked = { scope: "", id: "" };
 export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
-  const [all, master] = await Promise.all([
-    getBillHeads(vlcid),
-    listHeads().catch(() => null),
-  ]);
-  if (!master) return all;
-  const same = (a: string, b: string) => {
-    const x = a.trim().toLowerCase();
-    const y = b.trim().toLowerCase();
-    return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
-  };
-  const variable = master.filter((h) => h.type === "Variable");
-  // each bill-head row can serve only ONE master head, so two options never get the same code
-  const claimed = new Set<string>();
-  const codeOf = new Map<string, string>();
-  for (const h of variable) {
-    const exact = all.find((t) => t.code === h.code && !claimed.has(t.code));
-    if (exact) {
-      claimed.add(exact.code);
-      codeOf.set(h.code, exact.code);
-    }
-  }
-  for (const h of variable) {
-    if (codeOf.has(h.code)) continue;
-    const byName = all.find((t) => !claimed.has(t.code) && same(t.name, h.name));
-    if (byName) claimed.add(byName.code);
-    codeOf.set(h.code, byName?.code ?? h.code);
-  }
+  
+  const master = await listHeads().catch(() => null);
+  if (!master) return getBillHeads(vlcid); // master not readable: keep the old list so the page still works
   const seen = new Set<string>();
   const out: DeductionType[] = [];
-  for (const h of variable) {
-    const code = codeOf.get(h.code) ?? h.code;
-    if (seen.has(code)) continue;
-    seen.add(code);
-    out.push({ code, name: h.name });
+  for (const h of master) {
+    if (h.type !== "Variable" || seen.has(h.code)) continue;
+    seen.add(h.code);
+    out.push({ code: h.code, name: h.name });
   }
   return out;
 }

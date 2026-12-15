@@ -105,6 +105,7 @@ const VlcStandardDeduction: React.FC = () => {
         stationId: ids[0] ?? getSession()?.stationId ?? "",
         flag: category!.flag,
         effectiveDate: from,
+        code: category!.id, 
         rows: right,
       });
       toast(reply || "VLC standard deduction saved");
