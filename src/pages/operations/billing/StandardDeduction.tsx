@@ -19,10 +19,11 @@ import {
 import { useToast } from "../../../context/ToastContext";
 import { todayISO } from "../../../lib/portal/format";
 import { useCentreOptions } from "../../../hooks/useCentres";
+import { useHeadCategories } from "../../../hooks/useHeadCategories";
 import { clearRequestMemo } from "../../../services/http/client";
 import { ApiError } from "../../../services/http/errors";
 import {
-  CATEGORIES,
+  STANDARD_FORM_TYPES,
   getFarmers,
   saveCommission,
   type CnFarmer,
@@ -37,7 +38,19 @@ const StandardDeduction: React.FC = () => {
   const centres = useCentreOptions();
 
   const [vlc, setVlc] = useState("");
-  const [cat, setCat] = useState(CATEGORIES[0].id);
+  const {
+    heads,
+    loading: catsLoading,
+    error: catsError,
+    retry: retryCats,
+  } = useHeadCategories();
+  const [dedType, setDedType] = useState<string>("");
+  const [cat, setCat] = useState("");
+  // the Deduction list follows the picked Deduction Type
+  const categories = useMemo(
+    () => (dedType ? heads.filter((h) => h.type === dedType) : []),
+    [heads, dedType],
+  );
   const [from, setFrom] = useState(todayISO());
 
   const [left, setLeft] = useState<CnFarmer[]>([]);
@@ -52,8 +65,8 @@ const StandardDeduction: React.FC = () => {
 
   const vlcId = vlc || centres[0]?.id || "";
   const category = useMemo(
-    () => CATEGORIES.find((c) => c.id === cat) ?? CATEGORIES[0],
-    [cat],
+    () => categories.find((c) => c.id === cat),
+    [categories, cat],
   );
 
   const reset = () => {
@@ -64,7 +77,7 @@ const StandardDeduction: React.FC = () => {
   };
 
   const show = async () => {
-    if (!vlcId || !from || loading) return;
+    if (!vlcId || !from || !category || loading) return;
     clearRequestMemo();
     setLoading(true);
     reset();
@@ -95,7 +108,7 @@ const StandardDeduction: React.FC = () => {
     try {
       const reply = await saveCommission({
         vlcid: vlcId,
-        flag: category.flag,
+        flag: category!.flag,
         effectiveDate: from,
         rows: right,
       });
@@ -116,7 +129,7 @@ const StandardDeduction: React.FC = () => {
           <CardHeader
             title={<CardTitle icon={Percent}>Standard Deduction</CardTitle>}
           />
-          <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+          <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
             <Field label="VLC Name" className="sm:col-span-2 lg:col-span-1">
               <Select
                 value={vlcId}
@@ -132,15 +145,40 @@ const StandardDeduction: React.FC = () => {
                 ))}
               </Select>
             </Field>
-            <Field label="Category">
+            <Field label="Deduction Type">
               <Select
-                value={cat}
+                value={dedType}
+                onChange={(e) => {
+                  setDedType(e.target.value);
+                  setCat("");
+                  reset();
+                }}
+              >
+                <option value="">Select Deduction Type</option>
+                {STANDARD_FORM_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Deduction">
+              <Select
+                value={category?.id ?? ""}
+                disabled={catsLoading || categories.length === 0}
                 onChange={(e) => {
                   setCat(e.target.value);
                   reset();
                 }}
               >
-                {CATEGORIES.map((c) => (
+                <option value="">
+                  {catsLoading
+                    ? "Loading…"
+                    : dedType && categories.length === 0
+                      ? "No deduction found"
+                      : "Select Deduction"}
+                </option>
+                {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>
@@ -157,12 +195,12 @@ const StandardDeduction: React.FC = () => {
                 }}
               />
             </Field>
-            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 sm:gap-4 lg:col-span-3">
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 sm:gap-4 lg:col-span-4">
               <Button
                 className="w-full bg-ok text-white hover:bg-ok/90"
                 icon={<Users size={16} />}
                 loading={loading}
-                disabled={!vlcId || !from}
+                disabled={!vlcId || !from || !category}
                 onClick={() => void show()}
               >
                 Show Farmers
@@ -180,6 +218,15 @@ const StandardDeduction: React.FC = () => {
           </div>
         </Card>
       </Reveal>
+
+      {catsError && (
+        <ErrorBlock
+          message={catsError}
+          onRetry={retryCats}
+          busy={catsLoading}
+          compact
+        />
+      )}
 
       {error && (
         <ErrorBlock

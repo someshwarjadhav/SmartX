@@ -33,6 +33,7 @@ import {
   NAME_MAX,
   NATURES,
   emptyHead,
+  modeOfType,
   saveHead,
   validateHead,
   type DeductionHead,
@@ -162,7 +163,7 @@ const DeductionMaster: React.FC = () => {
     const t = q.trim().toLowerCase();
     if (!t) return rows;
     return rows.filter((r) =>
-      [r.code, r.name, r.type, r.nature].some((x) =>
+      [r.code, r.name, r.type, r.mode, r.nature].some((x) =>
         x.toLowerCase().includes(t),
       ),
     );
@@ -198,6 +199,15 @@ const DeductionMaster: React.FC = () => {
       key: "type",
       header: "Deduction Type",
       cell: (r) => <Badge tone={TYPE_TONE[r.type] ?? "neutral"}>{r.type}</Badge>,
+    },
+    {
+      key: "mode",
+      header: "Auto / Manual",
+      cell: (r) => (
+        <Badge tone={r.mode === "Manual" ? "warn" : "ok"} dot>
+          {r.mode}
+        </Badge>
+      ),
     },
     {
       key: "nature",
@@ -305,6 +315,13 @@ const DeductionMaster: React.FC = () => {
                         ))}
                       </Select>
                     </Field>
+                    <span className="mt-2 block text-xs font-semibold leading-4 text-mute">
+                      {form.type
+                        ? modeOfType(form.type) === "Manual"
+                          ? "Manual: entered in Deduction Entry"
+                          : "Auto: cut from Standard Deduction"
+                        : ""}
+                    </span>
                     <Err text={errors.type} />
                   </div>
                   <div>

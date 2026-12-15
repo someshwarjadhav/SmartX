@@ -17,9 +17,6 @@ export interface AdjustData {
   isDefault: boolean;
 }
 
-export const isManualByDefault = (headName: string): boolean =>
-  /advance|cattle\s*feed/i.test(headName);
-
 export const FLAG_AUTO = "A";
 export const FLAG_MANUAL = "M";
 
@@ -153,7 +150,8 @@ async function readSaved(stationId: string, headCode: string): Promise<Saved> {
 export async function getAdjust(
   stationId: string,
   headCode: string,
-  headName = "",
+  /** the head is Manual in the Deduction Master: every farmer starts on the Manual side */
+  manualByDefault = false,
 ): Promise<AdjustData> {
   const [farmers, saved] = await Promise.all([
     fetchDpuFarmerMaster(stationId),
@@ -170,7 +168,7 @@ export async function getAdjust(
   for (const [id, name] of saved.names) add(id, name);
   all.sort(byId);
   if (!saved.any) {
-    const manualFirst = isManualByDefault(headName);
+    const manualFirst = manualByDefault;
     return {
       auto: manualFirst ? [] : all,
       manual: manualFirst ? all : [],

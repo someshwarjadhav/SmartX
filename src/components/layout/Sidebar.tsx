@@ -75,39 +75,19 @@ export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNaviga
         )}
       </div>
 
-      <div className="thin-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-4 pt-1">
+      <div className="thin-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2">
         {NAV.map((group) => {
-          
           const single = group.items.length === 1 && group.items[0].label.trim().toLowerCase() === group.title.trim().toLowerCase();
           const isOpen = rail || single || open.has(group.id);
-          return (
-            <div key={group.id} className="mb-1">
-              {rail ? (
+          const hasActive = group.id === activeGroup;
+          const GroupIcon = groupIcon(group.title, group.icon);
+
+          /* ---------- Collapsed rail: icons only, divider between groups ---------- */
+          if (rail) {
+            return (
+              <div key={group.id} className="mb-1">
                 <div className="mx-3 my-2 h-px bg-white/10" aria-hidden />
-              ) : single ? null : (
-                <button
-                  onClick={() => toggleGroup(group.id)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-white/85 transition-colors duration-200 hover:bg-glow/15 hover:text-white"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    {(() => { const GroupIcon = groupIcon(group.title, group.icon); return <GroupIcon size={18} className="shrink-0 text-glow/90" aria-hidden />; })()}
-                    <span className="truncate">{group.title}</span>
-                  </span>
-                  <ChevronDown size={14} className={cn('transition-transform duration-300 ease-out', isOpen ? 'rotate-0' : '-rotate-90')} />
-                </button>
-              )}
-              <AnimatePresence initial={false}>
-              {isOpen && (
-                <motion.div
-                  key="items"
-                  initial={rail ? false : { height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ height: { duration: 0.32, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.22 } }}
-                  className="-mx-3 overflow-hidden px-3"
-                >
-                <ul className="space-y-0.5 pb-1">
+                <ul className="space-y-1">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -115,32 +95,117 @@ export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNaviga
                         <NavLink
                           to={item.to}
                           end
-                          title={rail ? item.label : undefined}
+                          title={item.label}
                           onClick={onNavigate}
                           className={({ isActive }) =>
                             cn(
-                              'group relative flex min-h-10 items-center gap-3 rounded-xl py-2 text-sm font-medium transition-all duration-200 ease-out',
-                              rail ? 'justify-center px-0' : 'px-3',
-                              isActive
-                                ? 'bg-brand/30 text-white shadow-sm shadow-glow/20 ring-1 ring-glow/30'
-                                : 'text-white/85 hover:bg-glow/20 hover:text-white',
+                              'mx-auto grid h-10 w-10 place-items-center rounded-xl transition-colors duration-200',
+                              isActive ? 'bg-brand/40 text-white ring-1 ring-glow/40' : 'text-white/80 hover:bg-white/10 hover:text-white',
                             )
                           }
                         >
-                          {({ isActive }) => (
-                            <>
-                              {isActive && <span className="absolute -left-3 top-2.5 h-6 w-1 rounded-r-full bg-glow" aria-hidden />}
-                              <Icon size={18} className={cn('shrink-0 self-start mt-0.5', isActive && 'text-glow')} />
-                              {!rail && <span className="min-w-0 break-words leading-tight">{item.label}</span>}
-                            </>
-                          )}
+                          <Icon size={18} />
                         </NavLink>
                       </li>
                     );
                   })}
                 </ul>
-                </motion.div>
-              )}
+              </div>
+            );
+          }
+
+          /* ---------- Single top-level link (Dashboard, Profile ...) ---------- */
+          if (single) {
+            const item = group.items[0];
+            const Icon = item.icon ?? GroupIcon;
+            return (
+              <div key={group.id} className="mb-1">
+                <NavLink
+                  to={item.to}
+                  end
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    cn(
+                      'group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold transition-colors duration-200',
+                      isActive ? 'bg-brand/35 text-white ring-1 ring-glow/30' : 'text-white/90 hover:bg-white/10 hover:text-white',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors', isActive ? 'bg-glow/30 text-white' : 'bg-white/8 text-glow/90 group-hover:bg-white/12')}>
+                        <Icon size={17} aria-hidden />
+                      </span>
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              </div>
+            );
+          }
+
+          /* ---------- Parent group with sub-menu ---------- */
+          return (
+            <div key={group.id} className="mb-1">
+              <button
+                onClick={() => toggleGroup(group.id)}
+                aria-expanded={isOpen}
+                className={cn(
+                  'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-semibold transition-colors duration-200',
+                  isOpen ? 'bg-white/[0.06] text-white' : 'text-white/90 hover:bg-white/10 hover:text-white',
+                )}
+              >
+                <span
+                  className={cn(
+                    'grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors',
+                    hasActive ? 'bg-glow/30 text-white' : 'bg-white/8 text-glow/90 group-hover:bg-white/12',
+                  )}
+                >
+                  <GroupIcon size={17} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{group.title}</span>
+                <ChevronDown size={15} className={cn('shrink-0 text-white/60 transition-transform duration-300 ease-out', isOpen ? 'rotate-0' : '-rotate-90')} />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    key="items"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ height: { duration: 0.32, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.22 } }}
+                    className="overflow-hidden"
+                  >
+                    {/* the vertical guide line sits under the parent icon: this is what shows "these belong to the group above" */}
+                    <ul className="ml-[26px] mt-1 space-y-0.5 border-l border-white/15 pb-1 pl-2">
+                      {group.items.map((item) => (
+                        <li key={item.id}>
+                          <NavLink
+                            to={item.to}
+                            end
+                            onClick={onNavigate}
+                            className={({ isActive }) =>
+                              cn(
+                                'group/sub relative flex min-h-9 items-center gap-2.5 rounded-lg py-1.5 pl-2.5 pr-2 text-[13px] transition-colors duration-200',
+                                isActive ? 'bg-brand/30 font-semibold text-white' : 'font-normal text-white/70 hover:bg-white/8 hover:text-white',
+                              )
+                            }
+                          >
+                            {({ isActive }) => (
+                              <>
+                                {/* active marker replaces the grey guide line segment */}
+                                {isActive && <span className="absolute -left-[9px] top-1.5 bottom-1.5 w-[3px] rounded-full bg-glow" aria-hidden />}
+                                <item.icon size={15} className={cn('shrink-0 transition-colors', isActive ? 'text-glow' : 'text-white/45 group-hover/sub:text-white/80')} aria-hidden />
+                                <span className="min-w-0 break-words leading-snug">{item.label}</span>
+                              </>
+                            )}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </motion.div>
+                )}
               </AnimatePresence>
             </div>
           );
