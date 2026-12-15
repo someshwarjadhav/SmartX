@@ -122,13 +122,38 @@ export async function getPaymentVouchers(
     return k === undefined || r[k] == null ? "" : String(r[k]).trim();
   };
 
-  const rows = mine.map((r, i) => ({
-    ...toRow(r, i),
-    date: toRow(r, i).date || date,
-    code: String(deductionOf(r) ?? ""),
-    name: headOf(r),
-  }));
-  return rows;
+
+  const masterName = new Map<string, string>();
+  try {
+    for (const h of await listHeads()) masterName.set(h.code, h.name);
+  } catch {
+    
+  }
+
+  const rows = mine.map((r, i) => {
+    const code = String(deductionOf(r) ?? "");
+    return {
+      ...toRow(r, i),
+      date: toRow(r, i).date || date,
+      code,
+      name: headOf(r),
+      _masterName: masterName.get(code) ?? "",
+    };
+  });
+
+  
+  const shown = new Set<string>();
+  const out: VoucherRow[] = [];
+  for (const row of rows) {
+    const { _masterName, ...clean } = row;
+    if (row.id) {
+      if (shown.has(row.id)) continue;
+      shown.add(row.id);
+    }
+
+    out.push({ ...clean, name: _masterName || clean.name });
+  }
+  return out;
 }
 
 export async function savePaymentVoucher(
