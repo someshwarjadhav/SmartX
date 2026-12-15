@@ -177,7 +177,7 @@ const SaleEntry: React.FC = () => {
       .then((list) => {
         if (!alive) return;
         setBranches(list);
-      
+        // keep the user's pick; otherwise pre-select the cattle feed head if there is one, else the user must choose
         setBranchId((cur) =>
           list.some((b) => b.code === cur)
             ? cur
@@ -288,7 +288,9 @@ const SaleEntry: React.FC = () => {
         branchId,
       });
       toast(reply || "Record saved");
+      // clear the entry fields after a save (Qty, Rate, Paid); picking an item again fills its rate
       setQty("");
+      setRate("");
       setPaid("0");
       void getStock(plantId, itemId, date, date)
         .then(setStock)
