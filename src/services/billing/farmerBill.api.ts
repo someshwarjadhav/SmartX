@@ -7,6 +7,7 @@ import {
   type SaveAttempt,
 } from "../http/dpu";
 import { ApiError, EmptyReplyError } from "../http/errors";
+import { GLOBALS } from "../../lib/portal/global";
 import { apiDate } from "../utils/date";
 import { isObj, pickValue, type Obj } from "../utils/loose";
 import { num } from "../utils/parse";
@@ -34,8 +35,16 @@ const NO_RECORD = /no\s*(record|data)|not\s*found/i;
 
 const SERVER_FILE_ERROR = /access to the path|is denied|permission/i;
 
-const billQuery = (from: string, to: string, stationId: string) =>
-  `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}`;
+
+const billPlantId = (): string => String(GLOBALS.plantid ?? "").trim();
+
+const billQuery = (from: string, to: string, stationId: string) => {
+  const plant = billPlantId();
+  return (
+    `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}` +
+    (plant ? `&plantid=${encodeURIComponent(plant)}` : "")
+  );
+};
 
 function checkReply(reply: unknown): unknown {
   if (typeof reply === "string") {
@@ -48,7 +57,7 @@ function checkReply(reply: unknown): unknown {
   if (isObj(reply)) {
     const ok = reply.Success ?? reply.success;
     const message = String(reply.Message ?? reply.message ?? "").trim();
-    // { Success: false, Message: "No Record !" } = no bill for this period; any other refusal is an error
+  
     if (ok === false) {
       if (!message || NO_RECORD.test(message)) return {};
       throw new ApiError(message, "server");
@@ -59,7 +68,7 @@ function checkReply(reply: unknown): unknown {
 
 const TIMEOUT = /time\s*out|timed out|timeout/i;
 
-/** A list of daily milk rows: named "...Milk" (CowMilk / BuffaloMilk / MixMilk) or, whatever it is named, rows that carry a date + weight. */
+
 function looksLikeMilkRows(v: unknown): boolean {
   if (!Array.isArray(v)) return false;
   const first = v.find(isObj);
@@ -75,7 +84,7 @@ function looksLikeMilkRows(v: unknown): boolean {
 const isMilkList = (key: string, v: unknown): boolean =>
   Array.isArray(v) && (/milk$/i.test(key) || looksLikeMilkRows(v));
 const merged = new WeakSet<object>();
-/** true when the bill was put together from several shorter requests (so it cannot be frozen as one bill) */
+
 export const isMergedBill = (raw: unknown): boolean =>
   typeof raw === "object" && raw !== null && merged.has(raw);
 
@@ -97,7 +106,7 @@ const asObj = (v: unknown): Obj | null => {
 };
 const normKey = (k: string): string =>
   k.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** The bill reply's "deduction" list: rows { farmerid, reftype, DeductionAmt, HeadName } (Advance, Cattle Feed ...). */
+
 function isDeductionRows(v: unknown): v is Obj[] {
   if (!Array.isArray(v)) return false;
   const first = v.find(isObj);
@@ -108,7 +117,7 @@ function isDeductionRows(v: unknown): v is Obj[] {
     (keys.includes("deductionamt") || keys.includes("deductionamount"))
   );
 }
-/** Same bill head + amount of the same farmer = the same row (a window may repeat the period's deduction). */
+
 const deductionRowKey = (r: Obj): string =>
   Object.keys(r)
     .map(normKey)
@@ -118,7 +127,7 @@ const deductionRowKey = (r: Obj): string =>
       return `${k}=${String(r[orig])}`;
     })
     .join("|");
-/** Joins deduction rows of several windows without counting the same row twice. */
+
 function joinDeductionRows(a: unknown, b: Obj[]): Obj[] {
   const out: Obj[] = Array.isArray(a) ? (a.filter(isObj) as Obj[]) : [];
   const seen = new Set(out.map(deductionRowKey));
@@ -131,7 +140,7 @@ function joinDeductionRows(a: unknown, b: Obj[]): Obj[] {
   }
   return out;
 }
-/** A farmer's object without its "deduction" rows (those are read once, after the windows are joined). */
+
 function withoutDeductionRows(o: Obj): Obj {
   const rest: Obj = {};
   for (const [k, v] of Object.entries(o)) if (!isDeductionRows(v)) rest[k] = v;
@@ -148,12 +157,12 @@ const ADD_UP: Array<[keyof BillExtras, string]> = [
   ["cattleFeed", "CattleFeed"],
   ["overRate", "OverRate"],
 ];
-/** Added up only when every window of the farmer carried it; otherwise worked out from the joined bill. */
+
 const ADD_UP_ALL: Array<[keyof BillExtras, string]> = [
   ["totalDeduction", "TotalDeduction"],
   ["net", "NetPayment"],
 ];
-/** Server totals of ONE window - never kept as they are in a joined bill (they would be the first window's only). */
+
 const WINDOW_TOTALS =
   /^(totaldeduction|totaldeductions|deductionamount|netpayment|netpayable|netamount|payableamount)$/;
 
@@ -212,7 +221,7 @@ function mergeBills(parts: Obj[], from: string, to: string): Obj {
       }
     }
   }
-  // Incentive / Transport / Deposit / Total Deduction / Net Payment of the whole period = the windows added up
+
   for (const [id, k] of idx) {
     const a = acc.get(id);
     const bill = out[k] as Obj;
@@ -229,7 +238,7 @@ function mergeBills(parts: Obj[], from: string, to: string): Obj {
         if ((a.n.get(field) ?? 0) === a.parts)
           extra[name] = Math.round((a.sum.get(field) as number) * 100) / 100;
     }
-    // Advance / Cattle Feed ... from the joined "deduction" rows (each row once)
+    
     const fromRows = scanExtras(
       Object.fromEntries(
         Object.entries(rest).filter(([, v]) => isDeductionRows(v)),
@@ -253,7 +262,7 @@ async function billOnce(
   const qs = billQuery(from, to, stationId);
   clearRequestMemo();
   try {
-    // fresh = true: every Show Record really calls the API again (the browser must not answer from its own cache)
+    
     return checkReply(
       await dpuGet(`${FARMER_BILL_PATH}?${qs}`, 0, timeoutMs, true),
     );
@@ -276,13 +285,13 @@ const partial = new WeakMap<object, string[]>();
 export const missingRanges = (raw: unknown): string[] =>
   typeof raw === "object" && raw !== null ? (partial.get(raw) ?? []) : [];
 
-/** true when the reply holds at least one farmer's bill */
+
 export function hasBillData(raw: unknown): boolean {
   const o = asObj(raw);
   return !!o && Object.values(o).some((v) => isObj(v) || asObj(v) !== null);
 }
 
-/** Top-level keys of a reply, for the "could not be read" message. */
+
 export function replyKeys(raw: unknown): string[] {
   const o = asObj(raw);
   return o ? Object.keys(o).slice(0, 3) : [];
@@ -302,7 +311,7 @@ const localToday = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const cacheKey = (stationId: string, start: string, end: string) =>
-  `${getSession()?.scope ?? ""}|${stationId}|${start}|${end}`;
+  `${getSession()?.scope ?? ""}|${billPlantId()}|${stationId}|${start}|${end}`;
 function fromCache(
   stationId: string,
   start: string,
@@ -326,7 +335,7 @@ const dayCount = (from: string, to: string): number =>
 export interface BillProgress {
   done: number;
   total: number;
-  /** the bills of the windows answered so far, joined (shown while the rest is still loading) */
+  
   raw: unknown;
 }
 
@@ -405,7 +414,7 @@ type BillHeads = Awaited<ReturnType<typeof getDeductionTypes>>;
 const headCache = new Map<string, BillHeads>();
 const HEADS_KEY = (station: string) => `smartx.billHeads.${station}`;
 const HEADS_TTL_MS = 24 * 60 * 60_000;
-/** Bill heads found earlier: this session, else the browser's copy (a day old at most). */
+
 function keptHeads(station: string): BillHeads {
   const mem = headCache.get(station);
   if (mem?.length) return mem;
@@ -419,7 +428,7 @@ function keptHeads(station: string): BillHeads {
       return saved.types;
     }
   } catch {
-    /* no browser storage: the heads are asked again */
+   
   }
   return [];
 }
@@ -431,7 +440,7 @@ function keepHeads(station: string, types: BillHeads): void {
       JSON.stringify({ at: Date.now(), types }),
     );
   } catch {
-    /* ignore */
+  
   }
 }
 async function fetchHeadDeductions(
@@ -442,7 +451,7 @@ async function fetchHeadDeductions(
   const out = new Map<string, Obj[]>();
   let types = keptHeads(stationId);
   try {
-    // getBillHead tries several station ids (some answer 400) - once found, the heads are kept for the session
+   
     if (!types.length) {
       types = await getDeductionTypes(stationId);
       if (types.length) keepHeads(stationId, types);
@@ -471,13 +480,13 @@ async function fetchHeadDeductions(
         out.set(id, list);
       }
     } catch {
-      /* this head cannot be read: skipped */
+      
     }
   }
   return out;
 }
 
-/** Puts the deduction rows into each farmer's bill that has none of its own. Returns how many farmers got rows. */
+
 function injectDeductions(bills: Obj, rows: Map<string, Obj[]>): number {
   let n = 0;
   for (const [key, raw] of Object.entries(bills)) {
@@ -492,7 +501,7 @@ function injectDeductions(bills: Obj, rows: Map<string, Obj[]>): number {
   return n;
 }
 
-/** A bill reply plus the deductions Deduction Entry holds for the period. */
+
 async function withHeadDeductions(
   raw: unknown,
   from: string,
@@ -613,7 +622,7 @@ export async function postBillFreeze(data: BillFreeze): Promise<string> {
     for (const body of encryptedShapes(data))
       attempts.push({ label: "payload", path: BILL_FREEZE_PATH, body });
   } catch {
-    /* no encryption key configured: only the plain body is tried */
+   
   }
   const message = await dpuSaveAttempts("FarmerBillFreeze", attempts);
   clearRequestMemo();
@@ -644,9 +653,9 @@ export interface BillExtras {
   deposit: number;
   advance: number;
   cattleFeed: number;
-  /** sent by the server, else deposit + advance + cattle feed */
+  
   totalDeduction?: number;
-  /** sent by the server, else Total Amount + Incentive + Transport - Total Deduction */
+ 
   net?: number;
   overRate?: number;
 }
@@ -657,15 +666,15 @@ export interface FarmerBillData {
   lines: BillLine[];
   summary: BillPair[][];
   net: string;
-  /** litres / amounts per milk type, kept so the summary can be built again when more figures arrive */
+ 
   totals: { liters: Record<string, number>; amounts: Record<string, number> };
   extras: BillExtras;
-  /** true when the bill reply itself carried Incentive / Transport / Milk Deposit */
+  
   extrasFound: boolean;
   extended: boolean;
 }
 
-/** "1 Ufjttj": the farmer's id and name together, as on the old bill. */
+
 export const farmerLabel = (b: { id: string; name: string }): string => {
   const id = b.id.trim();
   const name = b.name.trim();
@@ -882,7 +891,7 @@ function billOf(
   return withSummary(bill);
 }
 
-/** Farmer name kept inside the reply when the heading has none (top level first, then the first daily row). */
+
 function scanName(value: Obj): string {
   const NAMES = ["farmername", "membername", "fname", "name"];
   const look = (o: Obj): string => {
@@ -907,7 +916,7 @@ function scanName(value: Obj): string {
   return "";
 }
 
-/** Summary block (litres, amounts, advance, incentive, transport, deductions, net) of a bill, from its totals and extras. */
+
 function withSummary(bill: FarmerBillData): FarmerBillData {
   const { liters, amounts } = bill.totals;
   const e = bill.extras;
@@ -985,10 +994,7 @@ export function applyExtras(
 
 const r2n = (n: number) => Math.round(n * 100) / 100;
 
-/**
- * Fills only the figures the bill reply did not carry (still 0) from `patch` and keeps Total Deduction / Net Payment
- * in step: a server Net Payment that was sent without them is moved by the same amount.
- */
+
 export function fillMissingExtras(
   bill: FarmerBillData,
   patch: Partial<BillExtras> | undefined,
@@ -1045,7 +1051,7 @@ export async function getExtrasFromRates(
           const d = await getStandardRates(stationId, flag, date);
           if (d.saved.length) return d.saved;
         } catch {
-          /* no rates for this head / date */
+          
         }
       }
       return [];
@@ -1096,7 +1102,7 @@ export async function completeBills(
   });
 }
 
-/* ---- Incentive / Transport / Milk Deposit ... read from the bill reply, wherever the server keeps them ---- */
+
 
 const toNum = (v: unknown): number | undefined => {
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
@@ -1122,7 +1128,7 @@ const AMOUNT_FIELDS = [
   "value",
   "total",
   "totalamount",
-  // the bill reply's "deduction" rows: { farmerid, reftype, DeductionAmt, HeadName }
+ 
   "deductionamt",
   "deductionamount",
 ];
@@ -1178,6 +1184,20 @@ const sumOf = (m: Map<string, number>, names: string[]): number | undefined => {
   return vals.length ? vals.reduce((a, b) => a + b, 0) : undefined;
 };
 
+const sumLike = (
+  m: Map<string, number>,
+  match: (key: string) => boolean,
+): number | undefined => {
+  let found = false;
+  let total = 0;
+  for (const [k, v] of m) {
+    if (!match(k)) continue;
+    found = true;
+    total += v;
+  }
+  return found ? total : undefined;
+};
+
 function scanExtras(value: Obj): Partial<BillExtras> {
   const m = new Map<string, number>();
   flatten(value, m);
@@ -1217,10 +1237,16 @@ function scanExtras(value: Obj): Partial<BillExtras> {
     ]) ??
       sumOf(m, ["cowdeposit", "buffdeposit", "buffalodeposit", "mixdeposit"]),
   );
-  set("advance", firstOf(m, ["currentadvance", "advance", "advanceamount"]));
+  
+  set(
+    "advance",
+    firstOf(m, ["currentadvance", "advance", "advanceamount"]) ??
+      sumLike(m, (k) => k.includes("advance")),
+  );
   set(
     "cattleFeed",
-    firstOf(m, ["cattlefeed", "cattlefeedamount", "cattlefeedamt"]),
+    firstOf(m, ["cattlefeed", "cattlefeedamount", "cattlefeedamt"]) ??
+      sumLike(m, (k) => k.includes("cattlefeed")),
   );
   set("overRate", firstOf(m, ["overrate", "overrateamount"]));
   set(
@@ -1234,10 +1260,7 @@ function scanExtras(value: Obj): Partial<BillExtras> {
   return out;
 }
 
-/**
- * Fallback when the bill reply carries no Incentive / Transport / Milk Deposit: the same figures from the farmer payment
- * summary (MilkBillPayCashMA) of the same VLC and dates, by farmer id. Quiet - an empty map when it has nothing.
- */
+
 export async function getExtrasFromSummary(
   from: string,
   to: string,
@@ -1286,12 +1309,12 @@ export async function getExtrasFromSummary(
       out.set(idKey(String(idRaw)), part);
     }
   } catch {
-    /* no summary for this period (bill not frozen yet): the bill keeps the figures it has */
+    
   }
   return out;
 }
 
-/** "0001" and "1" are the same farmer */
+
 export const idKey = (id: string): string => {
   const t = id.trim();
   return /^\d+$/.test(t) ? String(Number(t)) : t.toLowerCase();
@@ -1322,7 +1345,7 @@ export function parseFarmerBills(
   };
   const out = billsOf(json);
   if (out.length) return out;
-  // the bills may sit one level deeper (e.g. { Data: { "farmerid:... ": {...} } })
+  
   for (const raw of Object.values(json)) {
     const inner = isObj(raw) ? raw : asObj(raw);
     if (inner) out.push(...billsOf(inner));
