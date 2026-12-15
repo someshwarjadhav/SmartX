@@ -1,6 +1,11 @@
-import { environment, REQUEST_TIMEOUT_MS } from "../config";
 import { clearRequestMemo, listOf, parseGatewayText } from "../http/client";
-import { dpuPostJson } from "../http/dpu";
+import {
+  dpuGet,
+  dpuPostJson,
+  dpuSaveAttempts,
+  type SaveAttempt,
+} from "../http/dpu";
+import { encryptXorPayload } from "../../lib/portal/crypto";
 import { dpuSaveQuery } from "../http/dpuHelpers";
 import { DPU } from "../http/dpuEndpoints";
 import { ApiError } from "../http/errors";
@@ -8,7 +13,7 @@ import { rowsOfReply } from "../farmer/farmer.api";
 import { invalidateAllData } from "../../hooks/useQuery";
 
 export const MANAGE_LIST_PATH = DPU.farmerCollection;
-export const MANAGE_UPDATE_PATH = "/dairy/dairy/updatemilkentry";
+export const MANAGE_UPDATE_PATH = DPU.updateMilkEntry;
 export const MANAGE_DELETE_PATH = DPU.farmerCollectionDelete;
 
 export type CollectionRow = Record<string, unknown>;
@@ -47,53 +52,6 @@ export async function getCollection(
 
 export const forgetCachedLists = () => clearRequestMemo();
 
-async function call(path: string, init: RequestInit): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${environment.staticIP}${path}`, {
-      ...init,
-      cache: "no-store",
-      headers: {
-        Accept: "application/json, text/plain, */*",
-        ...((init.headers as Record<string, string>) ?? {}),
-      },
-      signal: controller.signal,
-    });
-    if (res.status === 401 || res.status === 403)
-      throw new ApiError(
-        "Your session was rejected by the server. Please sign in again.",
-        "auth",
-      );
-    const text = await res.text();
-    if (!res.ok) {
-      const body = text
-        .replace(/<[^>]*>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 160);
-      throw new ApiError(
-        `The server answered with error ${res.status}${body ? `: ${body}` : "."}`,
-        "server",
-      );
-    }
-    return text;
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    if (controller.signal.aborted)
-      throw new ApiError(
-        `The server took longer than ${REQUEST_TIMEOUT_MS / 1000} seconds to answer.`,
-        "timeout",
-      );
-    throw new ApiError(
-      "Cannot reach the server. Check your connection and try again.",
-      "network",
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function readReply(text: string): { message: string; raw: unknown } {
   const clean = text.replace(/[\r\n]+/g, " ").trim();
   let raw: unknown = clean;
@@ -125,8 +83,10 @@ export interface UpdateEntry {
   milktype: string; // C | B | M
 }
 
+const METHOD_NOT_ACCEPTED = /error (404|405)\b/i;
+
 export async function updateEntry(e: UpdateEntry): Promise<number> {
-  const qs = new URLSearchParams({
+  const params: Record<string, string> = {
     recordid: e.recordId,
     vlccid: e.vlccid,
     dtdate: e.date,
@@ -135,14 +95,48 @@ export async function updateEntry(e: UpdateEntry): Promise<number> {
     snf: e.snf,
     clr: e.clr,
     milktype: e.milktype,
-  });
-  const text = await call(`${MANAGE_UPDATE_PATH}?${qs.toString()}`, {
-    method: "GET",
-  });
+  };
+  const path = `${MANAGE_UPDATE_PATH}?${new URLSearchParams(params).toString()}`;
+  const xor = (v: unknown) => ({ Payload: encryptXorPayload(v) });
+  const attempts: SaveAttempt[] = [
+    { label: "xor-params", path, body: xor(params) },
+    { label: "xor-empty-object", path, body: xor({}) },
+  ];
+
+  let message = "";
+  let done = false;
+  let lastError: unknown;
+  for (const method of ["PUT", "POST"] as const) {
+    try {
+      message = await dpuSaveAttempts(
+        `updatemilkentry-${method}`,
+        attempts,
+        method,
+        METHOD_NOT_ACCEPTED,
+      );
+      done = true;
+      break;
+    } catch (err) {
+      lastError = err;
+      if (!(err instanceof ApiError && err.kind === "server")) throw err;
+      if (!METHOD_NOT_ACCEPTED.test(err.message)) throw err;
+    }
+  }
+  if (!done) {
+    // last try: plain GET with the query string (same as the old portal call)
+    try {
+      const reply = await dpuGet(path, 1, undefined, true);
+      message = readReply(
+        typeof reply === "string" ? reply : JSON.stringify(reply),
+      ).message;
+    } catch (err) {
+      throw err instanceof ApiError ? err : (lastError as Error);
+    }
+  }
+
   clearRequestMemo();
   // the entry changed: every report that shows it (Farmer Collection ...) must load fresh data
   invalidateAllData();
-  const { message } = readReply(text);
   const rate = parseFloat(message);
   if (!Number.isFinite(rate))
     throw new ApiError(
