@@ -29,8 +29,9 @@ import type {
 import {
   getVlcs,
   saveVlcCommission,
-  VLC_CATEGORIES,
 } from "../../../services/billing/vlcStandardDeduction.api.ts";
+
+import { useAutoCategories } from "../../../hooks/useAutoCategories";
 
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
@@ -39,7 +40,13 @@ const VlcStandardDeduction: React.FC = () => {
   const toast = useToast();
   const ids = useCentreIds();
 
-  const [cat, setCat] = useState(VLC_CATEGORIES[0].id);
+  const {
+    categories,
+    loading: catsLoading,
+    error: catsError,
+    retry: retryCats,
+  } = useAutoCategories();
+  const [cat, setCat] = useState("");
   const [from, setFrom] = useState(todayISO());
   const [left, setLeft] = useState<CnFarmer[]>([]);
   const [right, setRight] = useState<CnRow[]>([]);
@@ -51,9 +58,10 @@ const VlcStandardDeduction: React.FC = () => {
   const [loaded, setLoaded] = useState(false);
   const [gen, setGen] = useState(0);
 
+  // only the Auto deductions of the Deduction Master are listed here
   const category = useMemo(
-    () => VLC_CATEGORIES.find((c) => c.id === cat) ?? VLC_CATEGORIES[0],
-    [cat],
+    () => categories.find((c) => c.id === cat) ?? categories[0],
+    [categories, cat],
   );
 
   const reset = () => {
@@ -64,7 +72,7 @@ const VlcStandardDeduction: React.FC = () => {
   };
 
   const show = async () => {
-    if (ids.length === 0 || !from || loading) return;
+    if (ids.length === 0 || !from || !category || loading) return;
     clearRequestMemo();
     setLoading(true);
     reset();
@@ -95,7 +103,7 @@ const VlcStandardDeduction: React.FC = () => {
     try {
       const reply = await saveVlcCommission({
         stationId: ids[0] ?? getSession()?.stationId ?? "",
-        flag: category.flag,
+        flag: category!.flag,
         effectiveDate: from,
         rows: right,
       });
@@ -119,13 +127,19 @@ const VlcStandardDeduction: React.FC = () => {
           <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-[14rem_14rem_1fr_1fr]">
             <Field label="Category">
               <Select
-                value={cat}
+                value={category?.id ?? ""}
+                disabled={catsLoading || categories.length === 0}
                 onChange={(e) => {
                   setCat(e.target.value);
                   reset();
                 }}
               >
-                {VLC_CATEGORIES.map((c) => (
+                {categories.length === 0 && (
+                  <option value="">
+                    {catsLoading ? "Loading…" : "No auto deduction found"}
+                  </option>
+                )}
+                {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>
@@ -147,7 +161,7 @@ const VlcStandardDeduction: React.FC = () => {
                 className="w-full bg-ok text-white hover:bg-ok/90"
                 icon={<Users size={16} />}
                 loading={loading}
-                disabled={ids.length === 0 || !from}
+                disabled={ids.length === 0 || !from || !category}
                 onClick={() => void show()}
               >
                 Show Farmers
@@ -167,6 +181,15 @@ const VlcStandardDeduction: React.FC = () => {
           </div>
         </Card>
       </Reveal>
+
+      {catsError && (
+        <ErrorBlock
+          message={catsError}
+          onRetry={retryCats}
+          busy={catsLoading}
+          compact
+        />
+      )}
 
       {error && (
         <ErrorBlock

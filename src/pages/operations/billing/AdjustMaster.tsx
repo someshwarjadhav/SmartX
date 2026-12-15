@@ -66,9 +66,9 @@ const AdjustMaster: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const name =
-        headsRef.current.find((h) => h.code === headCode)?.name ?? "";
-      const d = await getAdjust(vlc, headCode, name);
+      const manual =
+        headsRef.current.find((h) => h.code === headCode)?.mode === "Manual";
+      const d = await getAdjust(vlc, headCode, manual);
       if (!alive.current || mine !== ticket.current) return;
       setAuto(d.auto);
       setManual(d.manual);

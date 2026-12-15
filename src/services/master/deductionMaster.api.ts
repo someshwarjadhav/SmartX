@@ -14,6 +14,15 @@ export const DEDUCTION_TYPES = [
 ] as const;
 export type DeductionType = (typeof DEDUCTION_TYPES)[number];
 
+
+export const DEDUCTION_MODES = ["Auto", "Manual"] as const;
+export type DeductionMode = (typeof DEDUCTION_MODES)[number];
+
+export const MANUAL_TYPES: readonly DeductionType[] = ["Variable", "On Bill Wise"];
+
+export const modeOfType = (t: DeductionType | ""): DeductionMode =>
+  t && MANUAL_TYPES.includes(t) ? "Manual" : "Auto";
+
 export const NATURES = ["Deduction", "Addition"] as const;
 export type Nature = (typeof NATURES)[number];
 
@@ -24,6 +33,8 @@ export interface DeductionHead {
   code: string;
   name: string;
   type: DeductionType;
+  /** Auto (Standard Deduction form) or Manual (Deduction Entry form), from the type */
+  mode: DeductionMode;
   nature: Nature;
   /** saved priority (1 = cut first), 0 = not set yet */
   priority?: number;
@@ -164,10 +175,12 @@ export async function listHeads(): Promise<DeductionHead[]> {
     const name = pick(r, ["headname", "name"]);
     if (!code || !name || seen.has(code)) continue;
     seen.add(code);
+    const type = typeOf(pick(r, ["subtype"]));
     out.push({
       code,
       name,
-      type: typeOf(pick(r, ["subtype"])),
+      type,
+      mode: modeOfType(type),
       nature: natureOf(pick(r, ["type"])),
       priority: Number(pick(r, ["priority"])) || 0,
     });
@@ -201,6 +214,14 @@ export async function saveHead(
     code: refCodeFromReply(reply),
     name,
     type,
+    mode: modeOfType(type),
     nature: input.nature as Nature,
   };
+}
+
+/** Heads of one mode, e.g. Auto for the Standard Deduction form, Manual for Deduction Entry. */
+export async function listHeadsByMode(
+  mode: DeductionMode,
+): Promise<DeductionHead[]> {
+  return (await listHeads()).filter((h) => h.mode === mode);
 }

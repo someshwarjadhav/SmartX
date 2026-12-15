@@ -6,6 +6,7 @@ import { payloadLayouts, replyMessage } from "../http/dpuHelpers";
 import { ApiError } from "../http/errors";
 import { isObj, norm, pickLike, type Obj } from "../utils/loose";
 import { getSession } from "../session";
+import { listHeads } from "../master/deductionMaster.api";
 import { GLOBALS } from "../../lib/portal/global";
 
 export const HEAD_PATH = DPU.getBillHead;
@@ -228,9 +229,24 @@ function parseTypes(reply: unknown): DeductionType[] {
 
 let headStationThatWorked = { scope: "", id: "" };
 
+/**
+ * Deduction Entry lists only the Manual heads of the Deduction Master (Advance, Cattle Feed ...). Auto heads are cut from the
+ * Standard Deduction form, so they never show here. A head the master does not know is kept; if the master cannot be read,
+ * the list is shown unfiltered rather than empty.
+ */
 export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
+  const [all, master] = await Promise.all([
+    getBillHeads(vlcid),
+    listHeads().catch(() => null),
+  ]);
+  if (!master) return all;
+  const modeByCode = new Map(master.map((h) => [h.code, h.mode]));
+  return all.filter((t) => modeByCode.get(t.code) !== "Auto");
+}
+
+async function getBillHeads(vlcid: string): Promise<DeductionType[]> {
   const s = getSession();
   const scope = String(s?.scope ?? "");
   const ids = [

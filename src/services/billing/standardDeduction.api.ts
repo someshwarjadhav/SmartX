@@ -10,6 +10,13 @@ import { encryptXorPayload } from "../../lib/portal/crypto";
 import { isNoRecord, unwrapObj } from "../http/dpuHelpers";
 import { ApiError } from "../http/errors";
 import { isObj, norm } from "../utils/loose";
+import {
+  DEDUCTION_TYPES,
+  listHeads,
+  listHeadsByMode,
+  type DeductionHead,
+  type DeductionType,
+} from "../master/deductionMaster.api";
 
 export const CN_LIST_PATH = DPU.farmerMasterCN;
 export const CN_SAVE_PATH = DPU.farmerMasterCNEntry;
@@ -25,6 +32,43 @@ export const CATEGORIES: CategoryOption[] = [
   { id: "transport", label: "Transport", flag: "TN" },
   { id: "milkdeposit", label: "Milk Deposit", flag: "MD" },
 ];
+
+/**
+ * Flags the server already knows for the three old heads. Any other Auto head of the Deduction Master is sent with its own
+ * RefCode as the flag (the backend must accept it - see the note in the hand-over).
+ */
+const KNOWN_FLAGS: Array<[RegExp, string]> = [
+  [/commission|incentive/i, "CM"],
+  [/transport/i, "TN"],
+  [/deposit|member\s*due/i, "MD"],
+];
+
+const toCategory = (h: DeductionHead): CategoryOption => ({
+  id: h.code,
+  label: h.name,
+  flag: KNOWN_FLAGS.find(([re]) => re.test(h.name))?.[1] ?? h.code,
+});
+
+/** Categories of the VLC Standard Deduction form: the Auto heads of the Deduction Master. */
+export async function getAutoCategories(): Promise<CategoryOption[]> {
+  return (await listHeadsByMode("Auto")).map(toCategory);
+}
+
+/** Types offered on the Standard Deduction form: every Deduction Master type except Variable (fixed list, not from the server). */
+export const STANDARD_FORM_TYPES: readonly DeductionType[] = DEDUCTION_TYPES.filter(
+  (t) => t !== "Variable",
+);
+
+export interface HeadCategory extends CategoryOption {
+  type: DeductionType;
+}
+
+/** Every head of the Deduction Master with its type; the form filters them by the type picked on screen. */
+export async function getHeadCategories(): Promise<HeadCategory[]> {
+  return (await listHeads())
+    .filter((h) => STANDARD_FORM_TYPES.includes(h.type))
+    .map((h) => ({ ...toCategory(h), type: h.type }));
+}
 
 export interface CnFarmer {
   farmerId: string;
