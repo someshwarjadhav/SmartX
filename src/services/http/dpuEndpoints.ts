@@ -41,6 +41,7 @@ export const DPU = {
   villageMasterCNEntry: "/Login/VillageMasterCNEntry",
   // deduction entry
   billDeductionDetailsMA: "/Login/billDeductionDetailsMA",
+  billDeductionDetailsMATrial: "/Login/billDeductionDetailsMATrial", // Deduction Entry Trial
   getBillHead: "/Login/getBillHead",
   addBillDeduction: "/Login/addBillDeduction",
   // deduction master

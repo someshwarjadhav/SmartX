@@ -79,6 +79,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/transactions/farmer-milk-entry": Droplets,
   "/transactions/manage-collection": ClipboardList,
   "/transactions/sale-entry": ShoppingCart,
+  "/transactions/deduction-entry-trial": Banknote,
   "/master/vlc-master": Building2,
   "/master/farmer-master": UsersRound,
   "/master/excel-rate-upload": Tags,

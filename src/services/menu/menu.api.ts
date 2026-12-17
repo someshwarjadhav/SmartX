@@ -261,6 +261,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     to: "/transactions/deduction-entry",
     aliases: ["deductionentrysinglecode"],
   },
+  {
+    to: "/transactions/deduction-entry-trial",
+    aliases: ["deductionentrytrial", "deductionentrytrail"],
+  },
   { to: "/master/vlc-master", aliases: ["vlcmaster"] },
   { to: "/master/farmer-master", aliases: ["farmermaster"] },
   { to: "/master/excel-rate-upload", aliases: ["excelrateupload", "ratemaster"] },
