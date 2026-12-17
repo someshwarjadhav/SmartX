@@ -30,7 +30,6 @@ import {
   farmerLabel,
   getPrintTableData,
   hasBillData,
-  isMergedBill,
   missingRanges,
   replyKeys,
   idKey,
@@ -344,9 +343,11 @@ const FarmerBill: React.FC = () => {
   }, [vlc, from, to, toast, extended]);
 
   const freeze = async () => {
-    if (isMergedBill(rawReply)) {
+   
+    const gaps = missingRanges(rawReply);
+    if (gaps.length) {
       toast(
-        "This bill was loaded in shorter parts because the period is long or the server was slow. Choose a shorter period (up to 15 days) to freeze it.",
+        `Some days could not be loaded (${gaps.join(", ")}). Press Show Record again before freezing.`,
         "warn",
       );
       setFreezeOpen(false);
