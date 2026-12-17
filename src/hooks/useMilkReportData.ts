@@ -37,6 +37,7 @@ import { getDpuCenter, parseCenters } from "../services/center/center.api.ts";
 import type { Center } from "../services/mappers/center.mapper.ts";
 import { isoFromTrdate } from "../services/utils/date";
 import { time24 } from "../lib/format";
+import { kindOf, shiftOf } from "../services/utils/milk";
 import { titleCase, stripRoute } from "../lib/titleCase";
 import {
   getMccRoute,
@@ -450,6 +451,17 @@ export interface FarmerPageState {
 
 const BACKGROUND_MAX = 20000;
 
+// The server may send every shift / milk type, so keep only the selected ones
+const onlySelected = (
+  list: RawFarmerRow[],
+  f: FarmerPageFilter,
+): RawFarmerRow[] =>
+  list.filter(
+    (r) =>
+      (f.shift === "both" || smartShift(shiftOf(r.shift)) === f.shift) &&
+      (f.milk === "both" || smartKind(kindOf(r.milktype)) === f.milk),
+  );
+
 const pagedParams = (f: FarmerPageFilter): PagedParams => ({
   from: f.from,
   to: f.to,
@@ -560,6 +572,19 @@ export function useMilkFarmerPage(
     setError(null);
     void (async () => {
       try {
+        // A shift / milk type is selected: read all rows, filter, then page them here
+        if (filter.shift !== "both" || filter.milk !== "both") {
+          const all = onlySelected(
+            await fetchAllFarmerCollectionRows(params, undefined, ctl.signal),
+            filter,
+          );
+          if (ctl.signal.aborted) return;
+          full.current = { key: baseKey, rows: all };
+          setRaw(all.slice((page - 1) * size, page * size));
+          setTotal(all.length);
+          setShownKey(pageKey);
+          return;
+        }
         const got = await fetchFarmerCollectionPage(
           params,
           page,
@@ -650,10 +675,13 @@ export function useMilkFarmerPage(
       const list =
         cached && cached.key === baseKey
           ? cached.rows
-          : await fetchAllFarmerCollectionRows(params, onProgress);
+          : onlySelected(
+              await fetchAllFarmerCollectionRows(params, onProgress),
+              filter,
+            );
       return entriesOf(list, names, plantOf, session?.mccId);
     },
-    [baseKey, params, names, plantOf, session?.mccId],
+    [baseKey, params, filter, names, plantOf, session?.mccId],
   );
 
   const ready = enabled && shownKey === pageKey;
