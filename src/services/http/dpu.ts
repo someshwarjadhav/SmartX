@@ -194,10 +194,15 @@ export const dpuGet = (
   timeoutMs?: number,
 
   fresh = false,
+  headers?: Record<string, string>,
 ): Promise<unknown> =>
   dpuSend(
     path,
-    fresh ? { method: "GET", cache: "no-store" } : { method: "GET" },
+    {
+      method: "GET",
+      ...(fresh ? { cache: "no-store" as RequestCache } : {}),
+      ...(headers ? { headers } : {}),
+    },
     priority,
     timeoutMs,
   );

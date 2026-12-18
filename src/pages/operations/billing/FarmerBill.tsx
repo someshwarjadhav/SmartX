@@ -18,7 +18,6 @@ import {
 } from "../../../components/operations/ReportKit";
 import { CentreField } from "../../../components/operations/ReportFilters";
 import { useCentreOptions } from "../../../hooks/useCentres";
-import { useToast } from "../../../context/ToastContext";
 import { EXTENDED_BILL_MARKER } from "../../../config/portal/reportAccess";
 import { hasRoute, useNav } from "../../../components/layout/operations/nav";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
@@ -80,6 +79,13 @@ const BILL_GROUPS = [
   { label: "Morning", span: 5 },
   { label: "Evening", span: 5 },
 ];
+
+// last cell of a short summary row fills the rest of the row on wide screens
+const SPAN_FROM_MD: Record<number, string> = {
+  1: "md:col-span-4",
+  2: "md:col-span-3",
+  3: "md:col-span-2",
+};
 
 const HEAD = "border border-line bg-soft px-2 py-1.5 text-center font-bold";
 const CELL = "border border-line px-2 py-1.5 text-center";
@@ -154,41 +160,37 @@ const BillCard: React.FC<{ bill: FarmerBillData; range: string }> = ({
       </table>
     </div>
 
-    <div className="mx-auto w-full max-w-[880px] overflow-x-auto px-3 pb-3">
-      <table className="w-full min-w-[680px] border-collapse text-[13px] tnum">
-        <tbody>
-          {bill.summary.map((row, i) => (
-            <tr key={i}>
-              {row.map((p, j) => {
-                const net = /net\s*payment/i.test(p.label);
-                return (
-                  <td
-                    key={`${p.label}${j}`}
-                    colSpan={
-                      j === row.length - 1 && row.length < 4
-                        ? 5 - row.length
-                        : 1
-                    }
-                    className={cn(
-                      "w-1/4 border border-line px-3 py-1.5",
-                      net && "bg-soft",
-                    )}
-                  >
-                    <span className="flex justify-between gap-3">
-                      <span
-                        className={cn("text-mute", net && "font-bold text-ink")}
-                      >
-                        {p.label}:
-                      </span>
-                      <b className={net ? "text-base" : ""}>{p.value}</b>
+    <div className="mx-auto w-full max-w-[880px] px-3 pb-3">
+      <div className="overflow-hidden rounded-sm border-l border-t border-line text-[13px] tnum">
+        {bill.summary.map((row, i) => (
+          <div key={i} className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-4">
+            {row.map((p, j) => {
+              const net = /net\s*payment/i.test(p.label);
+              const last = j === row.length - 1;
+              return (
+                <div
+                  key={`${p.label}${j}`}
+                  className={cn(
+                    "min-w-0 border-b border-r border-line px-3 py-1.5",
+                    last && row.length < 4 && SPAN_FROM_MD[row.length],
+                    last && row.length % 2 === 1 && "min-[480px]:col-span-2",
+                    net && "bg-soft",
+                  )}
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span
+                      className={cn("text-mute", net && "font-bold text-ink")}
+                    >
+                      {p.label}:
                     </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                    <b className={net ? "text-base" : ""}>{p.value}</b>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
 
     <div className="mx-auto grid w-full max-w-[880px] gap-4 px-4 pb-4 pt-5 text-xs text-mute sm:grid-cols-2">
@@ -215,7 +217,6 @@ const holdLoader = (startedAt: number): Promise<void> => {
 };
 
 const FarmerBill: React.FC = () => {
-  const toast = useToast();
   const today = todayISO();
   const extended = hasRoute(useNav(), EXTENDED_BILL_MARKER);
   const options = useCentreOptions();
@@ -237,6 +238,9 @@ const FarmerBill: React.FC = () => {
   const [page, setPage] = useState(1);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [freezing, setFreezing] = useState(false);
+  const [freezeNote, setFreezeNote] = useState("");
+  const [freezeDone, setFreezeDone] = useState("");
+  const [exportNote, setExportNote] = useState("");
   const ticket = useRef(0);
 
   useEffect(() => {
@@ -273,7 +277,8 @@ const FarmerBill: React.FC = () => {
     if (!vlc) return;
     const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
     if (rangeError) {
-      toast(rangeError, "warn");
+      setStatus("error");
+      setError(rangeError);
       return;
     }
     const mine = ++ticket.current;
@@ -340,17 +345,16 @@ const FarmerBill: React.FC = () => {
         e instanceof Error ? e.message : "The bill could not be loaded.",
       );
     }
-  }, [vlc, from, to, toast, extended]);
+  }, [vlc, from, to, extended]);
 
   const freeze = async () => {
-   
-    const gaps = missingRanges(rawReply);
+    setFreezeNote("");
+    setFreezeDone("");
+    const gaps = missing;
     if (gaps.length) {
-      toast(
+      setFreezeNote(
         `Some days could not be loaded (${gaps.join(", ")}). Press Show Record again before freezing.`,
-        "warn",
       );
-      setFreezeOpen(false);
       return;
     }
     setFreezing(true);
@@ -369,13 +373,14 @@ const FarmerBill: React.FC = () => {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 120);
-      toast(note && !/^[{[]/.test(note) ? note : "Bill freeze request sent");
-      setFreezeOpen(false);
-    } catch (e) {
-      toast(
-        e instanceof Error ? e.message : "The bill could not be frozen",
-        "warn",
+      // the server text is shown only when it is plain English
+      setFreezeDone(
+        note && /^[\x20-\x7E]+$/.test(note) && !/^[{[]/.test(note)
+          ? note
+          : "Bill freeze request sent",
       );
+    } catch {
+      setFreezeNote("The bill could not be frozen. Please try again.");
     } finally {
       setFreezing(false);
     }
@@ -383,6 +388,7 @@ const FarmerBill: React.FC = () => {
 
   const run = (kind: BarKind) => {
     if (!ready) return;
+    setExportNote("");
     const name = `farmer-bill-${applied.from}-to-${applied.to}`;
     if (kind === "print" || kind === "download") {
       const label = vlcLabel(applied.vlc);
@@ -394,13 +400,13 @@ const FarmerBill: React.FC = () => {
         to: dmy(applied.to),
       };
       if (kind === "print") {
-        if (printFarmerBills(bills, info, name))
-          toast("Bill opened in a new tab");
-        else toast("Allow pop-ups to print the bill", "warn");
+        if (!printFarmerBills(bills, info, name))
+          setExportNote("Allow pop-ups in your browser to print the bill.");
       } else {
         downloadFarmerBills(bills, info, name)
-          .then(() => toast("Farmer bill PDF downloaded"))
-          .catch(() => toast("The bill PDF could not be created", "warn"));
+          .catch(() =>
+            setExportNote("The bill PDF could not be created. Please try again."),
+          );
       }
       return;
     }
@@ -429,13 +435,10 @@ const FarmerBill: React.FC = () => {
         landscape: true,
         note: "Center Incharge Signature : ______________________          Producer Signature : ______________________",
       });
-      toast("Print dialog opened — choose Save as PDF to download");
     } else if (kind === "csv") {
       exportCSV(name, BILL_COLS, rows);
-      toast("CSV file downloaded");
     } else {
       exportExcel(name, BILL_COLS, rows);
-      toast("XLS file downloaded");
     }
   };
 
@@ -490,7 +493,11 @@ const FarmerBill: React.FC = () => {
                 className="w-full !bg-brand !text-white enabled:hover:!bg-deep dark:!bg-brand/25 dark:!text-brand dark:enabled:hover:!bg-brand/40 disabled:!opacity-50"
                 icon={<Snowflake size={16} />}
                 disabled={!ready}
-                onClick={() => setFreezeOpen(true)}
+                onClick={() => {
+                  setFreezeNote("");
+                  setFreezeDone("");
+                  setFreezeOpen(true);
+                }}
               >
                 Freeze Bill
               </Button>
@@ -529,6 +536,9 @@ const FarmerBill: React.FC = () => {
               </div>
             }
           />
+          {exportNote && (
+            <p className="px-6 pt-3 text-sm text-danger">{exportNote}</p>
+          )}
           {status === "loading" && (
             <div className="p-6">
               <MilkLoader
@@ -599,15 +609,17 @@ const FarmerBill: React.FC = () => {
               disabled={freezing}
               onClick={() => setFreezeOpen(false)}
             >
-              Cancel
+              {freezeDone ? "Close" : "Cancel"}
             </Button>
-            <Button
-              icon={<Snowflake size={15} />}
-              loading={freezing}
-              onClick={freeze}
-            >
-              Freeze Bill
-            </Button>
+            {!freezeDone && (
+              <Button
+                icon={<Snowflake size={15} />}
+                loading={freezing}
+                onClick={freeze}
+              >
+                Freeze Bill
+              </Button>
+            )}
           </>
         }
       >
@@ -615,6 +627,12 @@ const FarmerBill: React.FC = () => {
           The bill of {total} farmer{total === 1 ? "" : "s"} for this VLC and
           these dates will be frozen on the portal.
         </p>
+        {freezeNote && (
+          <p className="mt-3 text-sm text-danger">{freezeNote}</p>
+        )}
+        {freezeDone && (
+          <p className="mt-3 text-sm font-medium text-ink">{freezeDone}</p>
+        )}
       </Modal>
     </div>
   );

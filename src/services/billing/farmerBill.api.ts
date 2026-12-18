@@ -7,7 +7,6 @@ import {
   type SaveAttempt,
 } from "../http/dpu";
 import { ApiError, EmptyReplyError } from "../http/errors";
-import { GLOBALS } from "../../lib/portal/global";
 import { apiDate } from "../utils/date";
 import { isObj, pickValue, type Obj } from "../utils/loose";
 import { num } from "../utils/parse";
@@ -38,14 +37,15 @@ const NO_RECORD = /no\s*(record|data)|not\s*found/i;
 const SERVER_FILE_ERROR = /access to the path|is denied|permission/i;
 
 
-const billPlantId = (): string => String(GLOBALS.plantid ?? "").trim();
+// The bill API must NOT receive a plantid (the server works it out from the login / station).
+const billQuery = (from: string, to: string, stationId: string) =>
+  `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}`;
 
-const billQuery = (from: string, to: string, stationId: string) => {
-  const plant = billPlantId();
-  return (
-    `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}` +
-    (plant ? `&plantid=${encodeURIComponent(plant)}` : "")
-  );
+// Safety net: whatever happens, the farmer bill GET never carries a plantid parameter.
+const withoutPlantId = (url: string): string => {
+  const [path, qs = ""] = url.split("?");
+  const kept = qs.split("&").filter((p) => p && !/^plant_?id=/i.test(p));
+  return kept.length ? `${path}?${kept.join("&")}` : (path as string);
 };
 
 function checkReply(reply: unknown): unknown {
@@ -257,6 +257,33 @@ function mergeBills(parts: Obj[], from: string, to: string): Obj {
   return out;
 }
 
+// Without plantid the server finds the plant from the login token (Postman sends it as Authorization).
+// First call goes without a token (no CORS preflight); if the server refuses (404/401/403) it is
+// repeated with the token, and the working mode is remembered so later calls go straight to it.
+let billNeedsToken = false;
+const REFUSED = /error\s*(404|401|403)\b/;
+
+async function billGet(path: string, timeoutMs?: number): Promise<unknown> {
+  const token = getSession()?.token;
+  const withToken = { Authorization: `Bearer ${token ?? ""}` };
+  if (billNeedsToken && token)
+    return dpuGet(path, 0, timeoutMs, true, withToken);
+  try {
+    return await dpuGet(path, 0, timeoutMs, true);
+  } catch (e) {
+    if (
+      token &&
+      e instanceof ApiError &&
+      (e.kind === "auth" || REFUSED.test(e.message))
+    ) {
+      const reply = await dpuGet(path, 0, timeoutMs, true, withToken);
+      billNeedsToken = true;
+      return reply;
+    }
+    throw e;
+  }
+}
+
 async function billOnce(
   from: string,
   to: string,
@@ -266,9 +293,8 @@ async function billOnce(
   const qs = billQuery(from, to, stationId);
   clearRequestMemo();
   try {
-    
     return checkReply(
-      await dpuGet(`${FARMER_BILL_PATH}?${qs}`, 0, timeoutMs, true),
+      await billGet(withoutPlantId(`${FARMER_BILL_PATH}?${qs}`), timeoutMs),
     );
   } catch (e) {
     if (e instanceof EmptyReplyError) return {};
@@ -315,7 +341,7 @@ const localToday = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const cacheKey = (stationId: string, start: string, end: string) =>
-  `${getSession()?.scope ?? ""}|${billPlantId()}|${stationId}|${start}|${end}`;
+  `${getSession()?.scope ?? ""}|${stationId}|${start}|${end}`;
 function fromCache(
   stationId: string,
   start: string,
@@ -661,9 +687,19 @@ export interface BillHead {
   /** 1 = first; from the bill reply or the Deduction Master */
   priority?: number;
 }
+/** A head the bill API sent as a rate row (array named after the head, e.g. "commission": [{ cow, buff, mix }]). */
+export interface RateHead {
+  /** the array name of the reply, e.g. "commission" */
+  name: string;
+  cow: number;
+  buff: number;
+  mix: number;
+}
 export interface BillExtras {
   /** every head of the Deduction Master, in priority order; when set, the bill summary is built from it */
   heads?: BillHead[];
+  /** head rates found inside the bill reply itself (amount is worked out later, once the head type is known) */
+  rateHeads?: RateHead[];
   incentive: number;
   transport: number;
   deposit: number;
@@ -827,6 +863,39 @@ function scanHeadRows(value: Obj): BillHead[] {
   return out;
 }
 
+const RATE_COW = ["cow", "cowrate"];
+const RATE_BUFF = ["buff", "buffrate", "buffalo"];
+const RATE_MIX = ["mix", "mixrate"];
+const NOT_A_HEAD = /^(farmer|milk|dtdate|date)/i;
+
+/**
+ * Rate rows the bill API sends with the head name as the ARRAY NAME and no name column, e.g.
+ * "commission": [ { farmerid, cow: 2, buff: 2.1, mix: 0, shift, EffectiveDate } ].
+ */
+function scanRateHeads(value: Obj): RateHead[] {
+  const out: RateHead[] = [];
+  for (const [k, v] of Object.entries(value)) {
+    if (!Array.isArray(v) || isMilkList(k, v) || NOT_A_HEAD.test(k)) continue;
+    const first = v.find(isObj);
+    if (!first) continue;
+    if (keyIn(first, HEAD_NAME_KEYS)) continue; // rows that carry their own head name are read by scanHeadRows
+    const ck = keyIn(first, RATE_COW);
+    const bk = keyIn(first, RATE_BUFF);
+    const mk = keyIn(first, RATE_MIX);
+    if (!ck && !bk && !mk) continue;
+    // latest rate row of the period wins
+    const rows = v.filter(isObj) as Obj[];
+    const last = rows[rows.length - 1] as Obj;
+    out.push({
+      name: k,
+      cow: ck ? (toNum(last[ck]) ?? 0) : 0,
+      buff: bk ? (toNum(last[bk]) ?? 0) : 0,
+      mix: mk ? (toNum(last[mk]) ?? 0) : 0,
+    });
+  }
+  return out;
+}
+
 function billOf(
   key: string,
   value: Obj,
@@ -926,12 +995,12 @@ function billOf(
   };
   const headRows = scanHeadRows(value);
   if (headRows.length) extras.heads = headRows;
+  const rateHeads = scanRateHeads(value);
+  if (rateHeads.length) extras.rateHeads = rateHeads;
   const extrasFound =
     found.incentive !== undefined ||
     found.transport !== undefined ||
     found.deposit !== undefined;
-  if (import.meta.env.DEV && !extrasFound) {
-  }
 
   const h = billHeading(key);
   const bill: FarmerBillData = {
@@ -1016,8 +1085,13 @@ function withSummary(bill: FarmerBillData): FarmerBillData {
         p("Total Amount", totalAmount),
       ],
     ];
+    // Totals above always use every head. The head rows below are shown only when the backend
+    // permits the full list (extended bill menu); otherwise only heads that have an amount appear.
+    const shown = bill.extended
+      ? e.heads
+      : e.heads.filter((h) => h.amount !== 0);
     const cells = [
-      ...e.heads.map((h) => p(h.name, h.amount)),
+      ...shown.map((h) => p(h.name, h.amount)),
       p("Total Deduction", ded),
     ];
     for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
@@ -1301,6 +1375,28 @@ export function orderHeads(
   });
 }
 
+/** Amount of every head whose rates came inside the bill reply (head name = array name), by head code. */
+function replyRateAmounts(
+  bill: FarmerBillData,
+  master: DeductionHead[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const byName = new Map(master.map((h) => [normHead(h.name), h]));
+  const { liters: L, amounts: A } = bill.totals;
+  for (const r of bill.extras.rateHeads ?? []) {
+    const m = byName.get(normHead(r.name));
+    if (!m) continue; // not a Deduction Master head: nothing to put on the bill
+    const v =
+      m.type === "Percentage"
+        ? (r.cow * (A.Cow ?? 0) + r.buff * (A.Buff ?? 0) + r.mix * (A.Mix ?? 0)) / 100
+        : m.type === "On Bill Wise"
+          ? r.cow + r.buff + r.mix
+          : r.cow * (L.Cow ?? 0) + r.buff * (L.Buff ?? 0) + r.mix * (L.Mix ?? 0);
+    out.set(m.code, r2n(v));
+  }
+  return out;
+}
+
 export async function completeBills(
   bills: FarmerBillData[],
   from: string,
@@ -1325,8 +1421,11 @@ export async function completeBills(
   return bills.map((b) => {
     const k = idKey(b.id);
     const base = fillMissingExtras(b, summary.get(k));
-    // Deduction Master not readable: keep the old fixed layout
-    return dyn ? applyHeads(base, dyn.master, dyn.amounts.get(k)) : base;
+    if (!dyn) return base; // Deduction Master not readable: keep the old fixed layout
+    // heads the bill reply itself carries win over the figures built from the other APIs
+    const mine = new Map(dyn.amounts.get(k) ?? []);
+    for (const [code, amount] of replyRateAmounts(b, dyn.master)) mine.set(code, amount);
+    return applyHeads(base, dyn.master, mine);
   });
 }
 
