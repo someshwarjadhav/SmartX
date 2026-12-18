@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, FileSpreadsheet, ListChecks, Building2, Search } from "lucide-react";
+import { CheckCircle2, Clock, Eye, FileSpreadsheet, ListChecks, Building2, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Badge } from "../../../components/operations/ui/Badge";
@@ -22,6 +22,7 @@ import { ApiError } from "../../../services/http/errors";
 import { MILK_TYPES, getRateStatus, type RateStatusRow } from "../../../services/master/rate.api.ts";
 import { exportRateStatus } from "../../../assets/excel/rate.excel.ts";
 import { clipTitle } from '../../../lib/clipTitle';
+import { RateChartModal, type RateChartTarget } from "../../../components/operations/RateChartModal";
 
 const GOOD = /^(1|true|active|done|success|sync|synced|downloaded)/i;
 const WAIT = /^(0|pending|waiting|queued)/i;
@@ -38,6 +39,14 @@ const COLUMNS: Array<[keyof RateStatusRow, string]> = [
   ["status", "Status"],
 ];
 
+// ShowRateWeb wants the VLC id (what Rate Master uses), not the display code shown in "Village Id".
+// Try the VLC id that owns this station code first (same id Rate Master uses), then the raw id of the row, then the code itself.
+const stationCandidates = (r: RateStatusRow): string[] => {
+  const byVlcc = getSession()?.stationByVlcc ?? {};
+  const owner = Object.keys(byVlcc).find((id) => byVlcc[id] === r.villageId) ?? "";
+  return [...new Set([owner, r.stationId, r.villageId].filter(Boolean))];
+};
+
 const RateStatus: React.FC = () => {
   const toast = useToast();
   const [type, setType] = useState<string>("C");
@@ -49,6 +58,7 @@ const RateStatus: React.FC = () => {
   const [page, setPage] = useState(1);
   const [needle, setNeedle] = useState("");
   const showLoader = useSmoothLoading(loading);
+  const [chart, setChart] = useState<RateChartTarget | null>(null);
 
   const sess = getSession();
   const mccid = sess?.mccLoginId || GLOBALS.mccLoginId || sess?.mccId || GLOBALS.mccid || "";
@@ -147,6 +157,28 @@ const RateStatus: React.FC = () => {
                             ) : (
                               ""
                             )
+                          ) : k === "effectiveDate" ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              {r.effectiveDate}
+                              <button
+                                type="button"
+                                aria-label={`View rate chart of ${r.villageName || r.villageId}`}
+                                title="View rate chart"
+                                onClick={() =>
+                                  setChart({
+                                    stationIds: stationCandidates(r),
+                                    stationCode: r.villageId,
+                                    villageName: r.villageName,
+                                    effectiveDate: r.effectiveDate,
+                                    milkType: type,
+                                    rateId: r.rateId,
+                                  })
+                                }
+                                className="grid h-7 w-7 place-items-center rounded-lg text-brand transition-colors hover:bg-brand/10"
+                              >
+                                <Eye size={16} />
+                              </button>
+                            </span>
                           ) : (
                             r[k]
                           )}
@@ -169,6 +201,7 @@ const RateStatus: React.FC = () => {
           </div>
         </Card>
       </Reveal>
+      <RateChartModal target={chart} onClose={() => setChart(null)} />
     </ReportPage>
   );
 };
