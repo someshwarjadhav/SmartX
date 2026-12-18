@@ -17,6 +17,8 @@ import {
   getDeductionTypes,
   getDeductions,
 } from "../transaction/deductionEntry.api";
+import { listHeads, type DeductionHead } from "../master/deductionMaster.api";
+import { getPriorityList } from "./deductionPriority.api";
 
 export const FARMER_BILL_PATH = "/Login/MilkBillProcessma";
 export const BILL_FREEZE_PATH = "/Login/getMilkBillFreeze";
@@ -111,10 +113,12 @@ function isDeductionRows(v: unknown): v is Obj[] {
   if (!Array.isArray(v)) return false;
   const first = v.find(isObj);
   if (!first) return false;
+  if (looksLikeMilkRows(v)) return false;
   const keys = Object.keys(first).map(normKey);
+  // Manual rows (headname + deductionamt) and Auto rows (commission, transport...) of the new bill API
   return (
-    keys.includes("headname") &&
-    (keys.includes("deductionamt") || keys.includes("deductionamount"))
+    keys.some((k) => HEAD_NAME_KEYS.includes(k)) &&
+    keys.some((k) => HEAD_AMT_KEYS.includes(k))
   );
 }
 
@@ -476,6 +480,7 @@ async function fetchHeadDeductions(
           reftype: t.code,
           DeductionAmt: r.deduction.toFixed(2),
           HeadName: t.name,
+          __src: "entry", // added by us, not sent by the bill API
         });
         out.set(id, list);
       }
@@ -647,7 +652,18 @@ export interface BillPair {
   label: string;
   value: string;
 }
+/** One head of the Deduction Master with this farmer's amount (dynamic part of the bill). */
+export interface BillHead {
+  code: string;
+  name: string;
+  nature: "Addition" | "Deduction";
+  amount: number;
+  /** 1 = first; from the bill reply or the Deduction Master */
+  priority?: number;
+}
 export interface BillExtras {
+  /** every head of the Deduction Master, in priority order; when set, the bill summary is built from it */
+  heads?: BillHead[];
   incentive: number;
   transport: number;
   deposit: number;
@@ -771,6 +787,46 @@ const billAvg = (
   return live.length ? live.reduce((a, r) => a + val(r), 0) / live.length : 0;
 };
 
+const HEAD_NAME_KEYS = ["headname", "billhead", "head", "deductionname", "particular", "particulars", "refname"];
+const HEAD_AMT_KEYS = ["deductionamt", "deductionamount", "amount", "amt", "commissionamt", "commissionamount", "totalamount", "value"];
+const HEAD_PRI_KEYS = ["priority", "priorityno", "prior", "sequence", "seqno", "orderno"];
+const HEAD_CODE_KEYS = ["refcode", "reftype", "headid", "billheadid", "headcode"];
+const keyIn = (o: Obj, names: string[]): string | undefined =>
+  Object.keys(o).find((k) => names.includes(normKey(k)));
+
+const guessNature = (name: string): "Addition" | "Deduction" =>
+  /commission|incentive|transport|bonus|gift/i.test(name) ? "Addition" : "Deduction";
+
+/**
+ * Head rows the bill API sends inside a farmer (the Auto array: commission, transport...
+ * and the Manual array: cattle feed, advance...), with their priority when the API sends it.
+ */
+function scanHeadRows(value: Obj): BillHead[] {
+  const out: BillHead[] = [];
+  for (const [k, v] of Object.entries(value)) {
+    if (!Array.isArray(v) || isMilkList(k, v)) continue;
+    for (const item of v) {
+      if (!isObj(item) || item.__src) continue;
+      const nk = keyIn(item, HEAD_NAME_KEYS);
+      const ak = keyIn(item, HEAD_AMT_KEYS);
+      if (!nk || !ak) continue;
+      const name = String(item[nk] ?? "").trim();
+      const amount = toNum(item[ak]);
+      if (!name || amount === undefined) continue;
+      const pk = keyIn(item, HEAD_PRI_KEYS);
+      const ck = keyIn(item, HEAD_CODE_KEYS);
+      out.push({
+        code: ck ? String(item[ck] ?? "").trim() : "",
+        name,
+        nature: guessNature(name),
+        amount,
+        priority: pk ? toNum(item[pk]) : undefined,
+      });
+    }
+  }
+  return out;
+}
+
 function billOf(
   key: string,
   value: Obj,
@@ -868,6 +924,8 @@ function billOf(
     ...(found.net !== undefined ? { net: found.net } : {}),
     ...(found.overRate !== undefined ? { overRate: found.overRate } : {}),
   };
+  const headRows = scanHeadRows(value);
+  if (headRows.length) extras.heads = headRows;
   const extrasFound =
     found.incentive !== undefined ||
     found.transport !== undefined ||
@@ -934,6 +992,38 @@ function withSummary(bill: FarmerBillData): FarmerBillData {
     label,
     value: typeof v === "number" ? f2(v) : v,
   });
+
+  if (e.heads?.length) {
+    // dynamic bill: every Deduction Master head (Addition adds to the net, Deduction is cut from it)
+    const add = e.heads
+      .filter((h) => h.nature === "Addition")
+      .reduce((a, h) => a + h.amount, 0);
+    const ded = e.heads
+      .filter((h) => h.nature === "Deduction")
+      .reduce((a, h) => a + h.amount, 0);
+    const dynNet = f2(totalAmount + add - ded);
+    const rows: BillPair[][] = [
+      [
+        p("Cow Liter", L("Cow")),
+        p("Buff Liter", L("Buff")),
+        p("Mix Liter", L("Mix")),
+        p("Cow Amt", A("Cow")),
+      ],
+      [
+        p("Buff Amount", A("Buff")),
+        p("Mix Amount", A("Mix")),
+        p("Total Liter", totalLiter),
+        p("Total Amount", totalAmount),
+      ],
+    ];
+    const cells = [
+      ...e.heads.map((h) => p(h.name, h.amount)),
+      p("Total Deduction", ded),
+    ];
+    for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
+    rows.push([p("Net Payment", dynNet)]);
+    return { ...bill, summary: rows, net: dynNet };
+  }
 
   const summary: BillPair[][] = [
     [
@@ -1031,51 +1121,184 @@ export function fillMissingExtras(
   return withSummary({ ...bill, extras: next, extrasFound: true });
 }
 
-export async function getExtrasFromRates(
+/** Old bill fields a head can fill when the head itself has no figure yet (payment summary etc.). */
+const LEGACY_HEADS: Array<[RegExp, "incentive" | "transport" | "deposit" | "advance" | "cattleFeed"]> = [
+  [/commission|incentive/i, "incentive"],
+  [/transport/i, "transport"],
+  [/deposit|member\s*due/i, "deposit"],
+  [/advance/i, "advance"],
+  [/cattle\s*feed/i, "cattleFeed"],
+];
+
+interface HeadAmounts {
+  master: DeductionHead[];
+  /** farmer key -> head code -> amount */
+  amounts: Map<string, Map<string, number>>;
+}
+
+/**
+ * Amount of every Deduction Master head for every farmer of the bill:
+ *  - Variable heads: Deduction Entry rows (billDeductionDetailsMA, reftype = head code)
+ *  - Standard and Fix heads: rate (FarmerMasterCN, code = head code) x liters of each milk type
+ *  - Percentage heads: rate % of the milk amount of each milk type
+ *  - On Bill Wise heads: the saved amount once per bill (Cow + Buff + Mix)
+ */
+export async function getHeadAmounts(
   bills: FarmerBillData[],
   from: string,
   to: string,
   stationId: string,
-): Promise<Map<string, Partial<BillExtras>>> {
-  const out = new Map<string, Partial<BillExtras>>();
-  if (!bills.length) return out;
-  const CATS: Array<[string, "incentive" | "transport" | "deposit"]> = [
-    ["CM", "incentive"],
-    ["TN", "transport"],
-    ["MD", "deposit"],
-  ];
-  const rateRows = await Promise.all(
-    CATS.map(async ([flag]) => {
-      for (const date of [to, from]) {
-        try {
-          const d = await getStandardRates(stationId, flag, date);
-          if (d.saved.length) return d.saved;
-        } catch {
-          
-        }
-      }
-      return [];
-    }),
-  );
+): Promise<HeadAmounts> {
+  const master = await headsInPriorityOrder();
+  const amounts = new Map<string, Map<string, number>>();
+  const byFarmer = new Map(bills.map((b) => [idKey(b.id), b]));
+  const put = (farmer: string, code: string, v: number) => {
+    if (!(v > 0)) return;
+    const m = amounts.get(farmer) ?? new Map<string, number>();
+    m.set(code, r2n((m.get(code) ?? 0) + v));
+    amounts.set(farmer, m);
+  };
   const rate = (v: string) => {
     const n = Number(String(v).replace(/,/g, "").trim());
     return Number.isFinite(n) ? n : 0;
   };
-  CATS.forEach(([, field], i) => {
-    for (const r of rateRows[i]) {
-      const key = idKey(r.farmerId);
-      const bill = bills.find((b) => idKey(b.id) === key);
-      if (!bill) continue;
-      const L = bill.totals.liters;
-      const v =
-        rate(r.cow) * (L.Cow ?? 0) +
-        rate(r.buff) * (L.Buff ?? 0) +
-        rate(r.mix) * (L.Mix ?? 0);
-      if (!(v > 0)) continue;
-      out.set(key, { ...(out.get(key) ?? {}), [field]: r2n(v) });
+  await Promise.all(
+    master.map(async (h) => {
+      try {
+        if (h.type === "Variable") {
+          const rows = await getDeductions({
+            vlcid: stationId,
+            reftype: h.code,
+            from: apiDate(from),
+            to: apiDate(to),
+          });
+          for (const r of rows) put(idKey(r.farmerId), h.code, r.deduction);
+          return;
+        }
+        let saved: Awaited<ReturnType<typeof getStandardRates>>["saved"] = [];
+        for (const date of [to, from]) {
+          try {
+            const d = await getStandardRates(stationId, date, h.code);
+            if (d.saved.length) {
+              saved = d.saved;
+              break;
+            }
+          } catch {
+            /* try the other date */
+          }
+        }
+        for (const r of saved) {
+          const key = idKey(r.farmerId);
+          const bill = byFarmer.get(key);
+          if (!bill) continue;
+          const { liters: L, amounts: A } = bill.totals;
+          const v =
+            h.type === "Percentage"
+              ? (rate(r.cow) * (A.Cow ?? 0) +
+                  rate(r.buff) * (A.Buff ?? 0) +
+                  rate(r.mix) * (A.Mix ?? 0)) /
+                100
+              : h.type === "On Bill Wise"
+                ? // one amount for the whole bill (not per liter)
+                  rate(r.cow) + rate(r.buff) + rate(r.mix)
+                : // Standard and Fix: rate x liters of each milk type
+                  rate(r.cow) * (L.Cow ?? 0) +
+                  rate(r.buff) * (L.Buff ?? 0) +
+                  rate(r.mix) * (L.Mix ?? 0);
+          put(key, h.code, v);
+        }
+      } catch {
+        /* one head failing must not hide the others */
+      }
+    }),
+  );
+  return { master, amounts };
+}
+
+/** Puts every Deduction Master head on the bill (0.00 when the farmer has none) and builds the summary again. */
+export function applyHeads(
+  bill: FarmerBillData,
+  master: DeductionHead[],
+  mine: Map<string, number> | undefined,
+): FarmerBillData {
+  if (!master.length) return bill;
+  const heads: BillHead[] = master.map((h) => {
+    let amount = mine?.get(h.code) ?? 0;
+    if (!(amount > 0)) {
+      const legacy = LEGACY_HEADS.find(([re]) => re.test(h.name))?.[1];
+      if (legacy) amount = bill.extras[legacy] ?? 0;
     }
+    return { code: h.code, name: h.name, nature: h.nature, amount: r2n(amount) };
   });
-  return out;
+  return withSummary({
+    ...bill,
+    extras: { ...bill.extras, heads },
+    extrasFound: true,
+  });
+}
+
+/** Deduction Master heads in saved priority order (BillHead + GetDeductionPriorities; BillHead alone has no priority). */
+async function headsInPriorityOrder(): Promise<DeductionHead[]> {
+  try {
+    return await getPriorityList();
+  } catch {
+    return listHeads();
+  }
+}
+
+const normHead = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const PRI_LAST = 1_000_000;
+
+/**
+ * The bill API sent the head rows (Auto + Manual arrays): show every head of the Deduction Master,
+ * the amounts from the reply, in priority order (Priority 1 first). Heads the farmer has none of show 0.00.
+ */
+export function orderHeads(
+  bill: FarmerBillData,
+  master: DeductionHead[],
+): FarmerBillData {
+  const byCode = new Map(master.map((h) => [h.code, h]));
+  const byName = new Map(master.map((h) => [normHead(h.name), h]));
+  const acc = new Map<string, BillHead & { rank: number }>();
+  // master is already in priority order: its position is the priority (1 = first)
+  const pos = new Map(master.map((h, i) => [h.code, i + 1]));
+  const rank = (p: number | undefined) => (p && p > 0 ? p : PRI_LAST);
+  for (const r of bill.extras.heads ?? []) {
+    const m =
+      (r.code ? byCode.get(r.code) : undefined) ?? byName.get(normHead(r.name));
+    const key = m?.code ?? (r.code || normHead(r.name));
+    const have = acc.get(key);
+    if (have) {
+      have.amount = r2n(have.amount + r.amount);
+      continue;
+    }
+    acc.set(key, {
+      code: key,
+      name: m?.name ?? r.name,
+      nature: m?.nature ?? r.nature,
+      amount: r2n(r.amount),
+      priority: r.priority ?? (m ? pos.get(m.code) : undefined),
+      rank: rank(r.priority ?? (m ? pos.get(m.code) : undefined)),
+    });
+  }
+  for (const m of master)
+    if (!acc.has(m.code))
+      acc.set(m.code, {
+        code: m.code,
+        name: m.name,
+        nature: m.nature,
+        amount: 0,
+        priority: pos.get(m.code),
+        rank: rank(pos.get(m.code)),
+      });
+  const heads: BillHead[] = [...acc.values()]
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ rank: _r, ...h }) => h);
+  return withSummary({
+    ...bill,
+    extras: { ...bill.extras, heads },
+    extrasFound: true,
+  });
 }
 
 export async function completeBills(
@@ -1085,24 +1308,27 @@ export async function completeBills(
   stationId: string,
 ): Promise<FarmerBillData[]> {
   if (!bills.length) return bills;
-  const [summary, rates] = await Promise.all([
+
+  // new bill API: the head rows (Auto + Manual) come inside every farmer -> only the order/nature is needed
+  if (bills.some((b) => b.extras.heads?.length)) {
+    const master = await headsInPriorityOrder().catch(() => [] as DeductionHead[]);
+    return bills.map((b) => orderHeads(b, master));
+  }
+
+  // old bill API: the heads are fetched one by one
+  const [summary, dyn] = await Promise.all([
     getExtrasFromSummary(from, to, stationId).catch(
       () => new Map<string, Partial<BillExtras>>(),
     ),
-    getExtrasFromRates(bills, from, to, stationId).catch(
-      () => new Map<string, Partial<BillExtras>>(),
-    ),
+    getHeadAmounts(bills, from, to, stationId).catch(() => null),
   ]);
   return bills.map((b) => {
     const k = idKey(b.id);
-    return fillMissingExtras(
-      fillMissingExtras(b, summary.get(k)),
-      rates.get(k),
-    );
+    const base = fillMissingExtras(b, summary.get(k));
+    // Deduction Master not readable: keep the old fixed layout
+    return dyn ? applyHeads(base, dyn.master, dyn.amounts.get(k)) : base;
   });
 }
-
-
 
 const toNum = (v: unknown): number | undefined => {
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
