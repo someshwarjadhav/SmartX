@@ -54,6 +54,7 @@ export const DPU = {
   getAdjustMaster: "/Login/GetAdjustMaster", //              POST   sealed Payload { StationId, DeductionCode } -> Auto list + Manual list
   // farmer bill
   milkBillProcessMA: "/Login/MilkBillProcessMA",
+  milkBillProcessMATrial: "/Login/MilkBillProcessMATrial", // Farmer Bill Trial
   getMilkBillFreeze: "/Login/GetMilkBillFreeze",
   milkBillPaySummMA: "/Login/MilkBillPaySummMA",
   // settings (Mobile App Settings + DPU Settings)

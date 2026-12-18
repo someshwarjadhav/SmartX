@@ -89,6 +89,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/billing/adjust-master": Scale,
   "/billing": Receipt,
   "/billing/farmer-bill": Receipt,
+  "/billing/farmer-bill-trial": Receipt,
   "/billing/bank-payment-summary": Landmark,
   "/billing/cash-payment-summary": Banknote,
   "/billing/standard-deduction": Banknote,
