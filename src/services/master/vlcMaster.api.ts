@@ -303,7 +303,8 @@ function mapVillage(r: Obj, i: number, routeId: string): VlcRecord {
 
   const beneficiaryRaw = pick(r, ["beneficiaryname"]);
   const fromBeneficiary =
-    /^\d{3,}$/.test(beneficiaryRaw) && beneficiaryRaw !== villageId
+    /^(?=.*\d)[A-Za-z0-9]{3,}$/.test(beneficiaryRaw) &&
+    beneficiaryRaw !== villageId
       ? beneficiaryRaw
       : "";
   const customId =
