@@ -1,3 +1,4 @@
+import { BACKEND_WARNING } from "../../../lib/friendlyError";
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,9 +31,7 @@ import {
   farmerLabel,
   getPrintTableData,
   hasBillData,
-  isMergedBill,
   missingRanges,
-  replyKeys,
   idKey,
   parseFarmerBills,
   postBillFreeze,
@@ -344,9 +343,11 @@ const FarmerBill: React.FC = () => {
   }, [vlc, from, to, toast, extended]);
 
   const freeze = async () => {
-    if (isMergedBill(rawReply)) {
+   
+    const gaps = missingRanges(rawReply);
+    if (gaps.length) {
       toast(
-        "This bill was loaded in shorter parts because the period is long or the server was slow. Choose a shorter period (up to 15 days) to freeze it.",
+        `Some days could not be loaded (${gaps.join(", ")}). Press Show Record again before freezing.`,
         "warn",
       );
       setFreezeOpen(false);
@@ -556,18 +557,12 @@ const FarmerBill: React.FC = () => {
           )}
           {unreadable && (
             <p className="px-6 py-10 text-center text-sm text-danger">
-              The server sent data for this VLC, but the bill could not be read
-              {replyKeys(rawReply).length
-                ? ` (${replyKeys(rawReply).join(" | ").slice(0, 160)})`
-                : ""}
-              . Please try a shorter period or contact support.
+              {BACKEND_WARNING}
             </p>
           )}
           {ready && missing.length > 0 && (
             <p className="border-b border-line bg-warn/10 px-5 py-2.5 text-sm text-warn">
-              The server did not answer for {missing.join(", ")}. The bill below
-              does not include those dates. Press Show Record again to load
-              them.
+              {BACKEND_WARNING}
             </p>
           )}
           {status === "ready" && shown.length > 0 && (

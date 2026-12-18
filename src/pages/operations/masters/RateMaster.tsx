@@ -1,3 +1,4 @@
+import { friendlyError } from "../../../lib/friendlyError";
 import { excelFileName } from "../../../assets/excel/fileName.ts";
 import { validateDateRange } from "../../../lib/dateRange";
 import type * as React from "react";
@@ -763,7 +764,7 @@ const ShowRatesCard: React.FC<{
           </Button>
         </div>
 
-        {gridNote && <p className="text-sm text-mute">{gridNote}</p>}
+        {gridNote && <p className="text-sm text-mute">{friendlyError(gridNote)}</p>}
         {showing && (
           <div
             className="h-48 animate-pulse rounded-2xl bg-soft"

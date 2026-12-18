@@ -8,7 +8,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, AlertTriangle, Info, X } from "lucide-react";
-import { friendlyError } from "../lib/friendlyError";
+import { BACKEND_WARNING, friendlyError } from "../lib/friendlyError";
 
 type Tone = "ok" | "warn" | "info" | "error";
 interface Toast {
@@ -52,17 +52,18 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({
       >
         <AnimatePresence>
           {items.map((t) => {
-            const I = Icon[t.tone];
+            const tone = friendlyError(t.msg) === BACKEND_WARNING ? "warn" : t.tone;
+            const I = Icon[tone];
             return (
               <motion.div
                 key={t.id}
                 initial={{ opacity: 0, x: 40 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 40 }}
-                role={t.tone === "error" ? "alert" : undefined}
-                className={`pointer-events-auto flex max-w-sm items-center gap-3 rounded-md px-5 py-4 text-base font-medium text-white shadow-lg ${BG[t.tone]}`}
+                role={tone === "error" ? "alert" : undefined}
+                className={`pointer-events-auto flex max-w-sm items-center gap-3 rounded-md px-5 py-4 text-base font-medium text-white shadow-lg ${BG[tone]}`}
               >
-                {t.tone === "error" ? (
+                {tone === "error" ? (
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-danger">
                     <I size={14} strokeWidth={3} />
                   </span>
@@ -73,7 +74,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({
                   <span className="block">{friendlyError(t.msg)}</span>
                   {t.detail && (
                     <span className="mt-0.5 block text-xs font-normal opacity-90">
-                      {friendlyError(t.detail)}
+                      {friendlyError(t.detail) === friendlyError(t.msg) ? null : friendlyError(t.detail)}
                     </span>
                   )}
                 </span>

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Check, Info, X } from 'lucide-react';
-import { friendlyError } from "../../lib/friendlyError";
+import { BACKEND_WARNING, friendlyError } from "../../lib/friendlyError";
 
 export type ToastTone = 'ok' | 'warn' | 'info' | 'error';
 export interface ToastMessage {
@@ -30,7 +30,7 @@ export const Toast: React.FC<Props> = ({ message, onClose }) => {
   const item: ToastMessage | null = message === null ? null : typeof message === 'string' ? { id: 0, text: message } : message;
   const text = item ? String(friendlyError(item.text)).replace(/\s+/g, ' ').trim() : '';
   const shown = text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
-  const tone: ToastTone = item?.tone ?? (FAILURE.test(text) ? 'error' : 'ok');
+  const tone: ToastTone = text === BACKEND_WARNING ? 'warn' : (item?.tone ?? (FAILURE.test(text) ? 'error' : 'ok'));
   const Icon = ICON[tone];
 
   useEffect(() => {

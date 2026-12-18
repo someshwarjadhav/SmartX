@@ -1,3 +1,4 @@
+import { BACKEND_WARNING } from "../../lib/friendlyError";
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Landmark, ReceiptText, Save, Trash2 } from 'lucide-react';
@@ -271,7 +272,7 @@ const ReceiptVoucher: React.FC = () => {
 
             {lookups.failed && (
               <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm">
-                <span className="min-w-0 flex-1 text-ink">Some lists could not be loaded.</span>
+                <span className="min-w-0 flex-1 text-ink">{BACKEND_WARNING}</span>
                 <Button size="sm" variant="outline" onClick={lookups.retry}>
                   Retry
                 </Button>

@@ -1,3 +1,4 @@
+import { BACKEND_WARNING } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ReceiptText, Search } from "lucide-react";
@@ -272,7 +273,7 @@ const VlcMilkBill: React.FC = () => {
             <div className="space-y-4 p-4 sm:p-5">
               {failed > 0 && (
                 <p className="text-sm text-warn">
-                  {failed} centre(s) could not be loaded, the rest are shown.
+                  {BACKEND_WARNING}
                 </p>
               )}
               {shown.map(({ bill }, i) => (
