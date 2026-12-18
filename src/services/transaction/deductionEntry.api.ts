@@ -11,6 +11,7 @@ import { GLOBALS } from "../../lib/portal/global";
 
 export const HEAD_PATH = DPU.getBillHead;
 export const LIST_PATH = DPU.billDeductionDetailsMA;
+export const TRIAL_LIST_PATH = DPU.billDeductionDetailsMATrial;
 export const SAVE_PATH = DPU.addBillDeduction;
 
 export interface DeductionType {
@@ -25,6 +26,8 @@ export interface DeductionRow {
   farmerName: string;
 
   billAmount: number;
+  /** Deduction Entry Trial only: bill after commission, transport etc.; the deduction is cut from this */
+  finalBillAmount?: number;
  
   deduction: number;
 
@@ -60,26 +63,27 @@ export function calcRow(
   allowOverRemaining = false,
 ): RowCalc {
   const d = money(deduction);
+  const bill = row.finalBillAmount ?? row.billAmount;
   if (!(d >= 0))
     return {
-      payable: money(row.billAmount),
+      payable: money(bill),
       remaining: money(row.original),
       error: "Deduction cannot be negative.",
     };
   if (!allowOverRemaining && d > money(row.original))
     return {
-      payable: money(row.billAmount),
+      payable: money(bill),
       remaining: money(row.original),
       error: `Deduction is more than the remaining amount (${two(row.original)}).`,
     };
-  if (!allowOverRemaining && d > money(row.billAmount))
+  if (!allowOverRemaining && d > money(bill))
     return {
-      payable: money(row.billAmount),
+      payable: money(bill),
       remaining: money(row.original),
-      error: `Deduction is more than the bill amount (${two(row.billAmount)}).`,
+      error: `Deduction is more than the ${row.finalBillAmount === undefined ? "bill" : "final bill"} amount (${two(bill)}).`,
     };
   return {
-    payable: money(row.billAmount - d),
+    payable: money(bill - d),
     remaining: allowOverRemaining ? 0 : money(row.original - d),
     error: null,
   };
@@ -283,13 +287,16 @@ export interface ListQuery {
   to: string;
 }
 
-export async function getDeductions(q: ListQuery): Promise<DeductionRow[]> {
+export async function getDeductions(
+  q: ListQuery,
+  path: string = LIST_PATH,
+): Promise<DeductionRow[]> {
   const base =
     `reftype=${encodeURIComponent(q.reftype)}` +
     `&fromdate=${encodeURIComponent(q.from)}` +
     `&todate=${encodeURIComponent(q.to)}` +
     `&stationid=${encodeURIComponent(q.vlcid)}`;
-  const reply = await readWith(LIST_PATH, [base, `id=0&${base}`]);
+  const reply = await readWith(path, [base, `id=0&${base}`]);
   const bad = failure(reply);
   if (bad) throw new ApiError(bad, "server");
 
@@ -308,6 +315,10 @@ export async function getDeductions(q: ListQuery): Promise<DeductionRow[]> {
       farmerId,
       farmerName: text(field(r, ["farmername", "name"])),
       billAmount,
+      ...(path === TRIAL_LIST_PATH
+        ? 
+          { finalBillAmount: toNum(field(r, ["finalbillamount"])) || billAmount }
+        : {}),
       deduction,
       remaining,
       original: money(remaining + deduction),

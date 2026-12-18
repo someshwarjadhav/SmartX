@@ -22,6 +22,7 @@ import { useCentreOptions } from "../../../hooks/useCentres";
 import { useHeadCategories } from "../../../hooks/useHeadCategories";
 import { clearRequestMemo } from "../../../services/http/client";
 import { ApiError } from "../../../services/http/errors";
+import { plantId } from "../../../services/http/sealedPost";
 import {
   STANDARD_FORM_TYPES,
   getFarmers,
@@ -108,9 +109,10 @@ const StandardDeduction: React.FC = () => {
     try {
       const reply = await saveCommission({
         vlcid: vlcId,
-        flag: category!.flag,
+        flag: "0", 
         effectiveDate: from,
         code: category!.id, 
+        orderNo: String(plantId()), 
         rows: right,
       });
       toast(reply || "Standard deduction saved");

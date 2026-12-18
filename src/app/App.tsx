@@ -54,6 +54,7 @@ const FarmerMilkEntry = lazy(() => import('../pages/operations/transactions/Farm
 const ManageCollection = lazy(() => import('../pages/operations/transactions/ManageCollection'));
 const SaleEntry = lazy(() => import('../pages/operations/transactions/SaleEntry'));
 const DeductionEntry = lazy(() => import('../pages/operations/transactions/DeductionEntry'));
+const DeductionEntryTrial = lazy(() => import('../pages/operations/transactions/DeductionEntryTrial'));
 const CleaningReport = lazy(() => import('../pages/operations/reports/CleaningReport'));
 const EkoCalibration = lazy(() => import('../pages/operations/reports/EkoCalibration'));
 const EkoCorrection = lazy(() => import('../pages/operations/reports/EkoCorrection'));
@@ -119,6 +120,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/transactions/dispatch': Dispatch,
   '/master/purchase-party': PurchaseParty,
   '/transactions/deduction-entry': DeductionEntry,
+  '/transactions/deduction-entry-trial': DeductionEntryTrial,
   '/farmers': Farmers,
   '/farmers/report': Farmers,
   '/centers': Centers,
