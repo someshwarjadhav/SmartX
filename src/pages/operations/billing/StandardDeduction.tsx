@@ -84,7 +84,7 @@ const StandardDeduction: React.FC = () => {
     reset();
     const mine = ++ticket.current;
     try {
-      const d = await getFarmers(vlcId, category.flag, from);
+      const d = await getFarmers(vlcId, from, category.id);
       if (mine !== ticket.current) return;
       setLeft(d.farmers);
       setRight(d.saved);

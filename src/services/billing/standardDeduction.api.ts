@@ -105,14 +105,15 @@ const listAt = (
   return Array.isArray(v) ? v.filter(isObj) : [];
 };
 
+
 export async function getFarmers(
   vlcid: string,
-  flag: string,
   effectiveDate: string,
+  code: string,
 ): Promise<CnData> {
   const qs =
     `id=${encodeURIComponent(vlcid)}` +
-    `&flag=${encodeURIComponent(flag)}` +
+    `&code=${encodeURIComponent(code)}` +
     `&effectivedate=${encodeURIComponent(effectiveDate)}`;
   const reply = await dpuGet(`${CN_LIST_PATH}?${qs}`, 0); // already decrypted by dpu.ts
   const json = unwrapObj(reply, ["FarmerList", "CommisionList"]);
