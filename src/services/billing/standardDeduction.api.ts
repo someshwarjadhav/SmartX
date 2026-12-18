@@ -105,7 +105,9 @@ const listAt = (
   return Array.isArray(v) ? v.filter(isObj) : [];
 };
 
-
+/**
+ * FarmerMasterCN list. Query params: id, code (deduction head RefCode, e.g. 5003), effectivedate. No flag.
+ */
 export async function getFarmers(
   vlcid: string,
   effectiveDate: string,
