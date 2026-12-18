@@ -31,7 +31,7 @@ export const ErrorBlock: React.FC<{ message: string; onRetry: () => void; busy?:
 
 export function Notice({ q }: { q: QueryState<unknown> }) {
   if (q.note && !q.error) {
-    return <p className="flex items-start gap-1.5 px-5 pt-3 text-xs text-mute sm:px-6"><Info size={13} className="mt-px shrink-0" />{q.note}</p>;
+    return <p className="flex items-start gap-1.5 px-5 pt-3 text-xs text-mute sm:px-6"><Info size={13} className="mt-px shrink-0" />{friendlyError(q.note)}</p>;
   }
   if (q.fetching && q.rows.length > 0) {
     const progress = !q.stale && q.total > 1 ? ` (${q.done} of ${q.total} requests done)` : '';

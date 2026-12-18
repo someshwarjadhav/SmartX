@@ -1054,7 +1054,7 @@ const FarmerMilkEntry: React.FC = () => {
             />
             {note && !loading && (
               <p className="border-b border-line px-4 py-2 text-xs text-mute sm:px-6">
-                {note}
+                {friendlyError(note)}
               </p>
             )}
             {loading ? (

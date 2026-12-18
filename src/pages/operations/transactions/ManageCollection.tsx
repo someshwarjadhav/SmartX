@@ -1,3 +1,4 @@
+import { friendlyError } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { Check, Eye, ListChecks, Pencil, Trash2, X } from "lucide-react";
@@ -631,7 +632,7 @@ const ManageCollection: React.FC = () => {
           />
           {note && !loading && (
             <p className="border-b border-line px-4 py-2 text-xs text-mute sm:px-6">
-              {note}
+              {friendlyError(note)}
             </p>
           )}
           {loading ? (

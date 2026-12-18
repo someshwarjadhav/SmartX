@@ -1,3 +1,4 @@
+import { friendlyError } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, RotateCcw, Save, Milk } from "lucide-react";
@@ -620,7 +621,7 @@ const VlcMilkEntry: React.FC = () => {
           />
           {note && !loading && (
             <p className="border-b border-line px-4 py-2 text-xs text-mute sm:px-6">
-              {note}
+              {friendlyError(note)}
             </p>
           )}
           {loading ? (
