@@ -33,6 +33,7 @@ const Centers = lazy(() => import('../pages/operations/Centers'));
 const RateChart = lazy(() => import('../pages/operations/RateChart'));
 const Billing = lazy(() => import('../pages/operations/Billing'));
 const FarmerBill = lazy(() => import('../pages/operations/billing/FarmerBill'));
+const FarmerBillTrial = lazy(() => import('../pages/operations/billing/FarmerBillTrial'));
 const CashPaymentSummary = lazy(() => import('../pages/operations/billing/CashPaymentSummary'));
 const BankPaymentSummary = lazy(() => import('../pages/operations/billing/BankPaymentSummary'));
 const StandardDeduction = lazy(() => import('../pages/operations/billing/StandardDeduction'));
@@ -132,6 +133,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/master/deduction-master': DeductionMaster,
   '/billing': Billing,
   '/billing/farmer-bill': FarmerBill,
+  '/billing/farmer-bill-trial': FarmerBillTrial,
   '/billing/bank-payment-summary': BankPaymentSummary,
   '/billing/cash-payment-summary': CashPaymentSummary,
   '/billing/adjust-master': AdjustMaster,

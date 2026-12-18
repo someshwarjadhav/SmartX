@@ -294,6 +294,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     to: "/billing/farmer-bill",
     aliases: ["farmerbill", "farmerbillsinglecode"],
   },
+  {
+    to: "/billing/farmer-bill-trial",
+    aliases: ["farmerbilltrial", "farmerbilltrail"],
+  },
 
   {
     to: "/billing/cash-payment-summary",
