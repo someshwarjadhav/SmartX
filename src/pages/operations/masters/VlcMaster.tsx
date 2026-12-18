@@ -83,6 +83,9 @@ const msg = (e: unknown, fallback: string) => {
 };
 
 const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
+
+const alnum = (v: string, max: number) =>
+  v.replace(/[^A-Za-z0-9]/g, "").slice(0, max);
 const randomPass = () => String(Math.floor(100000 + Math.random() * 900000));
 
 const Err: React.FC<{ text?: string; float?: boolean }> = ({ text, float }) =>
@@ -165,9 +168,11 @@ const PassInput: React.FC<{
 const listCache = new Map<string, VlcRecord[]>();
 
 const VlcMaster: React.FC = () => {
-
   const toast = useToast();
-  const [banner, setBanner] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [banner, setBanner] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
   const { user } = useAuth();
   const sess = getSession();
 
@@ -203,7 +208,9 @@ const VlcMaster: React.FC = () => {
   const [slots, setSlots] = useState<VlcSlots | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(true);
 
-  const [rows, setRows] = useState<VlcRecord[]>(() => listCache.get(mccid) ?? []);
+  const [rows, setRows] = useState<VlcRecord[]>(
+    () => listCache.get(mccid) ?? [],
+  );
   const [listLoading, setListLoading] = useState(() => !listCache.has(mccid));
   const [moreLoading, setMoreLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -356,8 +363,7 @@ const VlcMaster: React.FC = () => {
     if (editing || customTouched.current || !autoId) return;
     const prevAuto = lastAuto.current;
     setForm((f) =>
-      (!f.villageId || f.villageId === prevAuto) &&
-      f.villageId !== autoId
+      (!f.villageId || f.villageId === prevAuto) && f.villageId !== autoId
         ? { ...f, villageId: autoId }
         : f,
     );
@@ -368,7 +374,8 @@ const VlcMaster: React.FC = () => {
     const e: Partial<Record<keyof VlcInput, string>> = {};
     const typed = form.villageId.trim();
     if (!typed && (editing || !autoId)) e.villageId = "VLC id is required";
-    else if (typed &&
+    else if (
+      typed &&
       rows.some(
         (r) =>
           r.villageId !== editing?.villageId &&
@@ -400,8 +407,7 @@ const VlcMaster: React.FC = () => {
     prevCustom: string,
   ) => {
     const id = saved.villageId.trim();
-    const customId =
-      saved.customerId.trim() || (wasEdit ? prevCustom : "") || id;
+    const customId = saved.customerId.trim() || id;
     const prev = getSession();
     const known = prevCustom || prev?.stationByVlcc?.[id] || "";
     const changed = !wasEdit || customId !== (known || id);
@@ -420,7 +426,6 @@ const VlcMaster: React.FC = () => {
     });
 
     if (SHOW_CUSTOMER_ID && changed) {
-
       const next = addStationToLists(getLoginStationLists(), id, customId);
       const ses = getSession();
       const loginId = GLOBALS.userid || ses?.mccLoginId || "";
@@ -446,11 +451,21 @@ const VlcMaster: React.FC = () => {
     }
     if (saving) return;
     if (!editing && /sequence/i.test(seqError)) {
-      setBanner({ tone: "error", text: `${friendlyError(seqError)} Ask the admin to allocate station ids.` });
+      setBanner({
+        tone: "error",
+        text: `${friendlyError(seqError)} Ask the admin to allocate station ids.`,
+      });
       return;
     }
-    if (!editing && !autoId && !/^\d{5,}$/.test(form.villageId.trim())) {
-      setBanner({ tone: "error", text: "Enter a valid VLC id (at least 5 digits)." });
+    if (
+      !editing &&
+      !autoId &&
+      !/^[A-Za-z0-9]{5,}$/.test(form.villageId.trim())
+    ) {
+      setBanner({
+        tone: "error",
+        text: "Enter a valid VLC id (at least 5 letters or digits).",
+      });
       return;
     }
     if (
@@ -461,7 +476,10 @@ const VlcMaster: React.FC = () => {
           form.villageName.trim().toLowerCase(),
       )
     ) {
-      setBanner({ tone: "error", text: "A VLC with this name already exists." });
+      setBanner({
+        tone: "error",
+        text: "A VLC with this name already exists.",
+      });
       return;
     }
     setSaving(true);
@@ -489,7 +507,10 @@ const VlcMaster: React.FC = () => {
       if (!editing && /^\d{5,}$/.test(stationId)) {
         const free = await findFreeVillageId(stationId, slots?.endId ?? "");
         if (!free) {
-          setBanner({ tone: "error", text: "No free station id could be found." });
+          setBanner({
+            tone: "error",
+            text: "No free station id could be found.",
+          });
           return;
         }
         stationId = free;
@@ -498,6 +519,8 @@ const VlcMaster: React.FC = () => {
         ...form,
         villageId: stationId,
 
+        beneficiary: editing?.customId ? "" : form.beneficiary,
+
         customerId:
           typed !== stationId && typed !== autoId && typed !== lastAuto.current
             ? typed
@@ -505,7 +528,6 @@ const VlcMaster: React.FC = () => {
       };
       if (editing) await updateVillage(saved, ctx);
       else {
-
         let tries = 0;
         for (;;) {
           try {
@@ -523,11 +545,16 @@ const VlcMaster: React.FC = () => {
           }
         }
       }
-      const done = editing ? "VLC updated successfully!" : "VLC saved successfully!";
+      const done = editing
+        ? "VLC updated successfully!"
+        : "VLC saved successfully!";
       try {
         await syncStations(saved, !!editing, editing?.customId ?? "");
       } catch {
-        toast("VLC saved, but the station list of the login could not be updated.", "error");
+        toast(
+          "VLC saved, but the station list of the login could not be updated.",
+          "error",
+        );
       }
       hideBoth();
       customTouched.current = false;
@@ -552,7 +579,9 @@ const VlcMaster: React.FC = () => {
     try {
       const got = await getVillageById(r.villageId);
       if (got) {
-        const sameIdCount = rows.filter((x) => x.villageId === r.villageId).length;
+        const sameIdCount = rows.filter(
+          (x) => x.villageId === r.villageId,
+        ).length;
         const gotClean = Object.fromEntries(
           Object.entries(got).filter(([, v]) => v !== ""),
         );
@@ -577,9 +606,10 @@ const VlcMaster: React.FC = () => {
       setRouteId(rec.routeId);
 
     const applied = rec.ekoPassFlag === "1";
-    const current = !rec.ekoPass || rec.ekoPass === "0" ? DEFAULT_PASS : rec.ekoPass;
+    const current =
+      !rec.ekoPass || rec.ekoPass === "0" ? DEFAULT_PASS : rec.ekoPass;
     setForm({
-      villageId: rec.villageId,
+      villageId: rec.customId || rec.villageId,
       beneficiary: rec.beneficiary ?? "",
       customerId: "",
       villageName: rec.villageName,
@@ -644,7 +674,9 @@ const VlcMaster: React.FC = () => {
       key: "route",
       header: "Route",
       cell: (r) =>
-        routes.find((x) => x.routeId === r.routeId)?.routeName || r.routeId || "—",
+        routes.find((x) => x.routeId === r.routeId)?.routeName ||
+        r.routeId ||
+        "—",
     },
     { key: "agent", header: "Agent Name", cell: (r) => r.agentName || "—" },
     { key: "contact", header: "Contact", cell: (r) => r.contact || "—" },
@@ -740,8 +772,8 @@ const VlcMaster: React.FC = () => {
 
           {!editing && /sequence/i.test(seqError) && (
             <div className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">
-              {friendlyError(seqError)} Ask the admin to allocate station ids to this MCC/BMC
-              before adding a new VLC.
+              {friendlyError(seqError)} Ask the admin to allocate station ids to
+              this MCC/BMC before adding a new VLC.
             </div>
           )}
 
@@ -801,15 +833,15 @@ const VlcMaster: React.FC = () => {
                     <Field label="VLC ID">
                       <div className="relative">
                         <Input
-                          inputMode="numeric"
-
+                          inputMode="text"
+                          autoCapitalize="characters"
                           value={form.villageId}
                           placeholder={autoId || "VLC id"}
                           title="Filled automatically - you can change it and type your own id."
                           className={invalid(shown("villageId"))}
                           onChange={(e) => {
                             customTouched.current = true;
-                            set("villageId", digits(e.target.value, 12));
+                            set("villageId", alnum(e.target.value, 12));
                           }}
                         />
                         <Err float text={shown("villageId")} />
