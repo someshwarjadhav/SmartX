@@ -34,7 +34,72 @@ export interface DeductionRow {
   remaining: number;
 
   original: number;
+
+  extras?: Record<string, string>;
 }
+
+
+const KNOWN_KEYS = new Set(
+  [
+    "farmerid", "farmercode", "codeno", "farmername", "name",
+    "billamount", "finalbillamount", "finalpayablebill",
+    "deduction", "deductionamount", "remaining", "remainingamount",
+  ].map(norm),
+);
+
+export const prettyKey = (k: string): string =>
+  k
+    .replace(/[_\-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+export interface ExtraColumn {
+  key: string;
+  label: string;
+}
+
+
+const SHOWN_FIRST: Array<[string, string]> = [
+  ["memberthev", "Member Thev"],
+  ["commission", "Commission"],
+  ["printing", "Printing"],
+  ["bonus", "Bonus"],
+  ["management", "Management"],
+  ["loan", "Loan"],
+  ["totaladditions", "Total Additions"],
+  ["totaldeductions", "Total Deductions"],
+];
+
+
+export function extraColumns(rows: DeductionRow[]): ExtraColumn[] {
+  const seen = new Set<string>();
+  const found: ExtraColumn[] = [];
+  for (const r of rows)
+    for (const k of Object.keys(r.extras ?? {})) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const known = SHOWN_FIRST.find(([n]) => n === norm(k));
+      found.push({ key: k, label: known ? known[1] : prettyKey(k) });
+    }
+  const rank = (c: ExtraColumn) => {
+    const i = SHOWN_FIRST.findIndex(([n]) => n === norm(c.key));
+    return i < 0 ? SHOWN_FIRST.length : i;
+  };
+  return found
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+    .map((x) => x.c);
+}
+
+const showCell = (v: unknown): string => {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number") return Number.isFinite(v) ? two(v) : "";
+  if (typeof v === "object") return JSON.stringify(v);
+  const t = String(v).trim();
+  return /^-?\d+(\.\d+)?$/.test(t) ? two(parseFloat(t)) : t;
+};
 
 
 
@@ -317,11 +382,20 @@ export async function getDeductions(
       billAmount,
       ...(path === TRIAL_LIST_PATH
         ? 
-          { finalBillAmount: toNum(field(r, ["finalbillamount"])) || billAmount }
+          { finalBillAmount: toNum(field(r, ["finalbillamount", "finalpayablebill"])) || billAmount }
         : {}),
       deduction,
       remaining,
       original: money(remaining + deduction),
+      ...(path === TRIAL_LIST_PATH
+        ? {
+            extras: Object.fromEntries(
+              Object.keys(r)
+                .filter((k) => !KNOWN_KEYS.has(norm(k)))
+                .map((k) => [k, showCell(r[k])]),
+            ),
+          }
+        : {}),
     });
   }
   // old portal: farmers whose bill amount is 0 are not listed
