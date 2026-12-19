@@ -10,7 +10,7 @@ import {
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Badge } from "../../../components/operations/ui/Badge";
-import { Field, Input, Select } from "../../../components/operations/ui/Fields";
+import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
 import {
   DataTable,
   type Column,
@@ -253,19 +253,15 @@ const DeductionMaster: React.FC = () => {
         <Reveal delay={0.05}>
           <div ref={formRef} className="scroll-mt-4">
             <Card>
-              <CardHeader
-                title={
-                  <CardTitle icon={Layers}>
-                    {editing ? `Edit Deduction ${editing.code}` : "Deduction Information"}
-                  </CardTitle>
-                }
-                subtitle={
-                  editing
-                    ? `Code ${editing.code}`
-                    : "A new code is given automatically."
-                }
-                action={
-                  editing ? (
+              {editing && (
+                <CardHeader
+                  title={
+                    <CardTitle icon={Layers}>
+                      {`Edit Deduction ${editing.code}`}
+                    </CardTitle>
+                  }
+                  subtitle={`Code ${editing.code}`}
+                  action={
                     <Button
                       variant="ghost"
                       size="sm"
@@ -274,9 +270,9 @@ const DeductionMaster: React.FC = () => {
                     >
                       Cancel edit
                     </Button>
-                  ) : undefined
-                }
-              />
+                  }
+                />
+              )}
               <div
                 className="space-y-5 px-5 pb-5 pt-3 sm:px-6 sm:pb-6"
                 onKeyDown={(e) => {
@@ -289,7 +285,7 @@ const DeductionMaster: React.FC = () => {
                   }
                 }}
               >
-                <div className="grid items-start gap-4 md:grid-cols-3">
+                <div className="grid items-start gap-x-4 gap-y-0 md:grid-cols-3">
                   <div>
                     <Field label="Deduction Name" required>
                       <Input
@@ -346,16 +342,18 @@ const DeductionMaster: React.FC = () => {
                     <Err text={errors.nature} />
                   </div>
                   <div>
-                    <Field label="Is Active">
-                      <Select
+                    <Field label="Is Active" group>
+                      <Segmented
+                        fill
+                        label="Is Active"
                         value={form.active ? "1" : "0"}
-                        onChange={(e) => set("active", e.target.value === "1")}
-                      >
-                        <option value="1">Active</option>
-                        <option value="0">Inactive</option>
-                      </Select>
+                        onChange={(v) => set("active", v === "1")}
+                        options={[
+                          { value: "1", label: "Active" },
+                          { value: "0", label: "Inactive" },
+                        ]}
+                      />
                     </Field>
-                    <Err />
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -388,7 +386,6 @@ const DeductionMaster: React.FC = () => {
           <Card>
             <CardHeader
               title={<CardTitle icon={Layers}>Deductions</CardTitle>}
-              subtitle={loading ? undefined : `${rows.length} in total`}
             />
             <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div className="w-full sm:max-w-sm">
