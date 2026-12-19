@@ -17,7 +17,7 @@ import { useSmoothLoading } from "../../../hooks/useSmoothLoading";
 import { useCentreOptions } from "../../../hooks/useCentres";
 import { useToast } from "../../../context/ToastContext";
 import { cn } from "../../../lib/portal/cn";
-import { todayISO } from "../../../lib/portal/format";
+import { inr, todayISO } from "../../../lib/portal/format";
 import { clearRequestMemo } from "../../../services/http/client";
 import { ApiError } from "../../../services/http/errors";
 import {
@@ -32,6 +32,13 @@ import {
   type DeductionRow,
   type DeductionType,
 } from "../../../services/transaction/deductionEntry.api";
+
+
+const rs = (v: number): string => `${v < 0 ? "-" : ""}${inr(Math.abs(v), 2)}`;
+
+
+const rsText = (v: string | undefined): string =>
+  v && /^-?\d+(\.\d+)?$/.test(v.trim()) ? rs(parseFloat(v)) : v || "—";
 
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
@@ -331,7 +338,7 @@ const DeductionEntryTrial: React.FC = () => {
               <>
                 <CardHeader
                   title={<CardTitle icon={Wallet}>Farmers</CardTitle>}
-                  subtitle={`${view.length} farmer${view.length === 1 ? "" : "s"} · Deduction ${two(totals.deduction)} · Final Bill ${two(totals.payable)}`}
+                  subtitle={`${view.length} farmer${view.length === 1 ? "" : "s"} · Deduction ${rs(totals.deduction)} · Final Bill ${rs(totals.payable)}`}
                 />
                 <div className="max-w-full overflow-x-auto p-3 sm:p-4">
                   <table className="block w-full border-separate border-spacing-0 text-sm xl:table xl:min-w-[1100px]">
@@ -402,19 +409,19 @@ const DeductionEntryTrial: React.FC = () => {
                             className={cn(td, "font-semibold tnum")}
                             data-label="Final Bill Amount"
                           >
-                            {two(calc.payable)}
+                            {rs(calc.payable)}
                           </td>
                           <td
                             className={cn(td, "tnum")}
                             data-label="Rem Ded Amount"
                           >
-                            {two(calc.remaining)}
+                            {rs(calc.remaining)}
                           </td>
                           <td
                             className={cn(td, "tnum")}
                             data-label="Bill Amount"
                           >
-                            {two(row.billAmount)}
+                            {rs(row.billAmount)}
                           </td>
                           {extras.map((c) => (
                             <td
@@ -422,7 +429,7 @@ const DeductionEntryTrial: React.FC = () => {
                               className={cn(td, "tnum")}
                               data-label={c.label}
                             >
-                              {row.extras?.[c.key] || "—"}
+                              {rsText(row.extras?.[c.key])}
                             </td>
                           ))}
                         </tr>

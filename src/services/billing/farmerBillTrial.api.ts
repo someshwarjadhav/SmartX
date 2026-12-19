@@ -7,11 +7,14 @@ import { isObj, type Obj } from "../utils/loose";
 import { listHeads, type DeductionHead } from "../master/deductionMaster.api";
 import { getPriorityList } from "./deductionPriority.api";
 import {
+  idKey,
   parseFarmerBills,
   type BillHead,
   type BillPair,
   type FarmerBillData,
 } from "./farmerBill.api";
+import { headAmount, typeFromSubType, type HeadRates } from "./deductionCalc";
+import { getFarmers as getStandardRates } from "./standardDeduction.api";
 
 export const FARMER_BILL_TRIAL_PATH = "/Login/MilkBillProcessMATrial";
 
@@ -29,6 +32,10 @@ interface RateRow {
   buff: number;
   mix: number;
   priority?: number;
+  /** SubType column of the row (S / O / F / P / V), when the API sends one */
+  subType?: string;
+  /** EffectiveDate of the chosen row (yyyy-mm-dd), "" when the row has none */
+  eff?: string;
 }
 
 
@@ -99,6 +106,8 @@ const HEAD_AMT_KEYS = [
   "value",
 ];
 const HEAD_PRI_KEYS = ["priority", "priorityno", "prior", "sequence", "seqno", "orderno"];
+const EFFECTIVE_KEYS = ["effectivedate", "effdate", "fromdate", "applicablefrom"];
+const HEAD_SUBTYPE_KEYS = ["subtype", "headsubtype", "deductiontype"];
 const HEAD_CODE_KEYS = ["refcode", "reftype", "headid", "billheadid", "headcode", "code"];
 const RATE_COW = ["cow", "cowrate"];
 const RATE_BUFF = ["buff", "buffrate", "buffalo"];
@@ -405,9 +414,31 @@ export async function getTrialBillData(
 }
 
 
-function scanRateRows(value: Obj): RateRow[] {
-  const out: RateRow[] = [];
-  const seen = new Set<string>();
+/** d/m/y, d-m-y, y-m-d (optional time) -> "yyyy-mm-dd"; "" when it is not a date. */
+function isoOf(v: unknown): string {
+  const t = String(v ?? "").trim();
+  let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(t);
+  if (m) return `${m[1]}-${m[2]!.padStart(2, "0")}-${m[3]!.padStart(2, "0")}`;
+  m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(t);
+  if (m) return `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
+  return "";
+}
+
+/** Last date of the farmer key, e.g. "... : 01-12-2026 To 10-12-2026" -> "2026-12-10". */
+const endOfKey = (key: string): string => {
+  const last = key.split(" : ").pop() ?? "";
+  const to = last.split(/\s+To\s+/i).pop() ?? "";
+  return isoOf(to);
+};
+
+/**
+ * Rate rows of every head. A head can come with several rows (rate history): the rate that is
+ * in force on the LAST day of the bill wins = the row with the latest EffectiveDate that is not
+ * after that day. Rows without a date: the last row wins.
+ */
+function scanRateRows(value: Obj, endIso = ""): RateRow[] {
+  const groups = new Map<string, Array<{ row: RateRow; eff: string; at: number }>>();
+  let at = 0;
   for (const [k, v] of Object.entries(value)) {
     if (!Array.isArray(v) || isMilkList(k, v)) continue;
     for (const item of v) {
@@ -423,18 +454,31 @@ function scanRateRows(value: Obj): RateRow[] {
       const cd = keyIn(item, HEAD_CODE_KEYS);
       const code = cd ? String(item[cd] ?? "").trim() : "";
       const dedupe = `${code}|${normHead(name)}`;
-      if (seen.has(dedupe)) continue;
-      seen.add(dedupe);
       const pk = keyIn(item, HEAD_PRI_KEYS);
-      out.push({
+      const sk = keyIn(item, HEAD_SUBTYPE_KEYS);
+      const ek = keyIn(item, EFFECTIVE_KEYS);
+      const row: RateRow = {
         code,
         name,
         cow: ck ? (toNum(item[ck]) ?? 0) : 0,
         buff: bk ? (toNum(item[bk]) ?? 0) : 0,
         mix: mk ? (toNum(item[mk]) ?? 0) : 0,
         priority: pk ? toNum(item[pk]) : undefined,
-      });
+        subType: sk ? String(item[sk] ?? "").trim() : undefined,
+      };
+      const list = groups.get(dedupe) ?? [];
+      list.push({ row, eff: ek ? isoOf(item[ek]) : "", at: at++ });
+      groups.set(dedupe, list);
     }
+  }
+  const out: RateRow[] = [];
+  for (const list of groups.values()) {
+    const inForce = list.filter((c) => c.eff && (!endIso || c.eff <= endIso));
+    const pool = inForce.length ? inForce : list;
+    const best = pool.reduce((a, b) =>
+      b.eff > a.eff || (b.eff === a.eff && b.at > a.at) ? b : a,
+    );
+    out.push({ ...best.row, eff: best.eff });
   }
   return out;
 }
@@ -495,7 +539,7 @@ function trialSummary(
   const ded = heads
     .filter((h) => h.nature === "Deduction")
     .reduce((a, h) => a + h.amount, 0);
-  const net = f2(totalAmount + add - ded);
+  const net = f2(r2n(totalAmount + add - ded));
   const p = (label: string, v: number | string): BillPair => ({
     label,
     value: typeof v === "number" ? f2(v) : v,
@@ -516,6 +560,9 @@ function trialSummary(
   ];
   const cells = [
     ...heads.map((h) => p(h.name, h.amount)),
+    ...(heads.some((h) => h.nature === "Addition")
+      ? [p("Total Addition", add)]
+      : []),
     // no deduction came from the API -> no Total Deduction either
     ...(heads.some((h) => h.nature === "Deduction")
       ? [p("Total Deduction", ded)]
@@ -527,9 +574,51 @@ function trialSummary(
 }
 
 
+/** Where the saved Standard Deduction rates come from (head code -> farmer id key -> rates). */
+export type RateLoader = (code: string) => Promise<Map<string, HeadRates>>;
+export interface TrialRateSource {
+  /** VLC of the bill; with from/to it reads the Standard Deduction screen rates */
+  stationId?: string;
+  from?: string;
+  to?: string;
+  /** replaces the Standard Deduction read (tests) */
+  loadRates?: RateLoader;
+}
+
+const num0 = (v: unknown): number => toNum(v) ?? 0;
+
+/** Standard Deduction screen (FarmerMasterCN) rates of one head, newest bill day first. */
+function standardScreenRates(src: TrialRateSource): RateLoader | undefined {
+  if (src.loadRates) return src.loadRates;
+  const { stationId, from, to } = src;
+  if (!stationId || !from || !to) return undefined;
+  return async (code) => {
+    for (const date of [to, from]) {
+      try {
+        const d = await getStandardRates(stationId, date, code);
+        if (d.saved.length)
+          return new Map(
+            d.saved.map((r) => [
+              idKey(r.farmerId),
+              { cow: num0(r.cow), buff: num0(r.buff), mix: num0(r.mix) },
+            ]),
+          );
+      } catch {
+        /* try the other date */
+      }
+    }
+    return new Map();
+  };
+}
+
+/** The bill API sent this head with no rate at all (0 / 0 / 0 and no EffectiveDate). */
+const noRate = (r: RateRow): boolean =>
+  !r.eff && !r.cow && !r.buff && !r.mix && !!r.code;
+
 export async function buildTrialBills(
   raw: unknown,
   extended = false,
+  source: TrialRateSource = {},
 ): Promise<FarmerBillData[]> {
   const json = asObj(raw);
   if (!json) return [];
@@ -548,9 +637,28 @@ export async function buildTrialBills(
   const find = (code: string, name: string) =>
     (code ? byCode.get(code) : undefined) ?? byName.get(normHead(name));
 
+  // Heads the bill API sent without any rate: take the rate saved on the Standard Deduction screen.
+  const needed = new Set<string>();
+  for (const { value, key } of entries)
+    for (const r of scanRateRows(value, endOfKey(key)))
+      if (noRate(r) && find(r.code, r.name)?.type !== "Variable") needed.add(r.code);
+  const fallback = new Map<string, Map<string, HeadRates>>();
+  const loader = needed.size ? standardScreenRates(source) : undefined;
+  if (loader)
+    await Promise.all(
+      [...needed].map(async (code) => {
+        try {
+          fallback.set(code, await loader(code));
+        } catch {
+          /* no fallback for this head: it stays 0.00 */
+        }
+      }),
+    );
+
   return entries.map(({ bill, value, key }) => {
-    const { liters: L, amounts: A } = bill.totals;
+    const farmer = idKey(keyParts(key).id || bill.id);
     const picked: Array<BillHead & { rank: number }> = [];
+    const debugRows: Array<Record<string, unknown>> = [];
     // every head the API sent is shown (0.00 when the rate / amount is 0)
     const push = (h: BillHead) => {
       picked.push({
@@ -563,15 +671,36 @@ export async function buildTrialBills(
       const m = find(r.code, r.name);
       push({ ...r, nature: m?.nature ?? r.nature });
     }
-    for (const r of scanRateRows(value)) {
+    for (const r0 of scanRateRows(value, endOfKey(key))) {
+      let r = r0;
+      let from = "bill reply";
+      if (noRate(r0)) {
+        const saved = fallback.get(r0.code)?.get(farmer);
+        if (saved) {
+          r = { ...r0, ...saved };
+          from = "Standard Deduction screen";
+        }
+      }
       const m = find(r.code, r.name);
-      const amount =
-        m?.type === "Percentage"
-          ? (r.cow * (A.Cow ?? 0) + r.buff * (A.Buff ?? 0) + r.mix * (A.Mix ?? 0)) /
-            100
-          : m?.type === "On Bill Wise"
-            ? r.cow + r.buff + r.mix
-            : r.cow * (L.Cow ?? 0) + r.buff * (L.Buff ?? 0) + r.mix * (L.Mix ?? 0);
+      if (m?.type === "Variable") continue; // Variable = Deduction Entry amount (amount rows above), not a rate
+      // S / O / F / P rules: deductionCalc.ts (Deduction Master type first, the row's SubType as backup)
+      const amount = headAmount(
+        m?.type ?? typeFromSubType(r.subType),
+        { cow: r.cow, buff: r.buff, mix: r.mix },
+        bill.totals,
+      );
+      if (import.meta.env.DEV)
+        debugRows.push({
+          head: r.name,
+          code: r.code,
+          type: m?.type ?? typeFromSubType(r.subType) ?? "(not found: Standard)",
+          cow: r.cow,
+          buff: r.buff,
+          mix: r.mix,
+          effective: r.eff || "-",
+          rateFrom: from,
+          amount,
+        });
       push({
         code: r.code,
         name: r.name,
@@ -579,6 +708,11 @@ export async function buildTrialBills(
         amount,
         priority: r.priority,
       });
+    }
+    if (import.meta.env.DEV && debugRows.length) {
+      // dev only: press F12 > Console to see which rate every head was calculated from
+      console.log(`[Farmer Bill Trial] ${bill.id} ${bill.name} · liters`, bill.totals.liters, "· amounts", bill.totals.amounts);
+      console.table(debugRows);
     }
     const heads: BillHead[] = picked
       .sort((a, b) => a.rank - b.rank)

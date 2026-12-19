@@ -322,7 +322,9 @@ const FarmerBillTrial: React.FC = () => {
       await holdLoader(startedAt);
       if (mine !== ticket.current) return;
       // only what the Trial API sent (no extra heads from other APIs)
-      const list = named(await buildTrialBills(raw, extended));
+      const list = named(
+        await buildTrialBills(raw, extended, { stationId: vlc, from, to }),
+      );
       if (mine !== ticket.current) return;
       setBills(list);
       setRawReply(raw);
@@ -617,9 +619,7 @@ const FarmerBillTrial: React.FC = () => {
           The bill of {total} farmer{total === 1 ? "" : "s"} for this VLC and
           these dates will be frozen on the portal.
         </p>
-        {freezeNote && (
-          <p className="mt-3 text-sm text-danger">{freezeNote}</p>
-        )}
+        {freezeNote && <p className="mt-3 text-sm text-danger">{freezeNote}</p>}
       </Modal>
     </div>
   );
