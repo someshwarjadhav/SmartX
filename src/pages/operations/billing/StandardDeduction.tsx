@@ -120,6 +120,8 @@ const StandardDeduction: React.FC = () => {
       reset();
       setGen((g) => g + 1);
     } catch (e) {
+      if (import.meta.env.DEV)
+        console.error("[standard-deduction] Submit failed. Real error:", e);
       toast(msg(e, "The standard deduction could not be saved."), "warn");
     } finally {
       setSaving(false);

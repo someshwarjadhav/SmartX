@@ -398,11 +398,13 @@ export async function dpuSaveAttempts(
     const a = ordered[n]!;
     try {
       const token = getSession()?.token;
+   
       const message = await dpuSave(a.path, JSON.stringify(a.body), method, {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       });
       winningLabel.set(key, a.label);
+      
       return message;
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
