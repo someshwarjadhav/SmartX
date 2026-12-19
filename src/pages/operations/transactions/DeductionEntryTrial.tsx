@@ -22,6 +22,7 @@ import { clearRequestMemo } from "../../../services/http/client";
 import { ApiError } from "../../../services/http/errors";
 import {
   calcRow,
+  extraColumns,
   getDeductionTypes,
   getDeductions,
   saveDeductions,
@@ -129,6 +130,8 @@ const DeductionEntryTrial: React.FC = () => {
       if (mine === ticket.current) setLoading(false);
     }
   };
+
+  const extras = useMemo(() => extraColumns(rows), [rows]);
 
   const view = useMemo(
     () =>
@@ -331,7 +334,7 @@ const DeductionEntryTrial: React.FC = () => {
                   subtitle={`${view.length} farmer${view.length === 1 ? "" : "s"} · Deduction ${two(totals.deduction)} · Final Bill ${two(totals.payable)}`}
                 />
                 <div className="max-w-full overflow-x-auto p-3 sm:p-4">
-                  <table className="block w-full border-separate border-spacing-0 text-sm xl:table xl:min-w-[900px]">
+                  <table className="block w-full border-separate border-spacing-0 text-sm xl:table xl:min-w-[1100px]">
                     <thead className="hidden xl:table-header-group">
                       <tr>
                         <th className={th}>Farmer Id</th>
@@ -340,6 +343,11 @@ const DeductionEntryTrial: React.FC = () => {
                         <th className={th}>Final Bill Amount</th>
                         <th className={th}>Rem Ded Amount</th>
                         <th className={th}>Bill Amount</th>
+                        {extras.map((c) => (
+                          <th key={c.key} className={th}>
+                            {c.label}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="block xl:table-row-group">
@@ -408,6 +416,15 @@ const DeductionEntryTrial: React.FC = () => {
                           >
                             {two(row.billAmount)}
                           </td>
+                          {extras.map((c) => (
+                            <td
+                              key={c.key}
+                              className={cn(td, "tnum")}
+                              data-label={c.label}
+                            >
+                              {row.extras?.[c.key] || "—"}
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>
