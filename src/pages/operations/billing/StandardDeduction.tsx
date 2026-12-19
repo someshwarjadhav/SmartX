@@ -45,7 +45,8 @@ const StandardDeduction: React.FC = () => {
     error: catsError,
     retry: retryCats,
   } = useHeadCategories();
-  const [dedType, setDedType] = useState<string>("");
+
+  const [dedType, setDedType] = useState<string>(STANDARD_FORM_TYPES[0] ?? "");
   const [cat, setCat] = useState("");
   // the Deduction list follows the picked Deduction Type
   const categories = useMemo(
@@ -65,8 +66,9 @@ const StandardDeduction: React.FC = () => {
   const [gen, setGen] = useState(0);
 
   const vlcId = vlc || centres[0]?.id || "";
+
   const category = useMemo(
-    () => categories.find((c) => c.id === cat),
+    () => categories.find((c) => c.id === cat) ?? categories[0],
     [categories, cat],
   );
 
@@ -98,7 +100,7 @@ const StandardDeduction: React.FC = () => {
   };
 
   const submit = async () => {
-    if (saving) return;
+    if (saving || !category) return;
     const bad = right.find((r) => !noNegative(r));
     if (bad)
       return toast(
@@ -109,9 +111,8 @@ const StandardDeduction: React.FC = () => {
     try {
       const reply = await saveCommission({
         vlcid: vlcId,
-        flag: "0", 
         effectiveDate: from,
-        code: category!.id, 
+        code: category.id,
         orderNo: String(plantId()), 
         rows: right,
       });
@@ -157,7 +158,6 @@ const StandardDeduction: React.FC = () => {
                   reset();
                 }}
               >
-                <option value="">Select Deduction Type</option>
                 {STANDARD_FORM_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -174,13 +174,11 @@ const StandardDeduction: React.FC = () => {
                   reset();
                 }}
               >
-                <option value="">
-                  {catsLoading
-                    ? "Loading…"
-                    : dedType && categories.length === 0
-                      ? "No deduction found"
-                      : "Select Deduction"}
-                </option>
+                {categories.length === 0 && (
+                  <option value="">
+                    {catsLoading ? "Loading…" : "No deduction found"}
+                  </option>
+                )}
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}

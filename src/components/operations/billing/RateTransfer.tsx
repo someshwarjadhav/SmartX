@@ -33,6 +33,11 @@ export const noNegative = (r: { cow: string; buff: string; mix: string }) =>
     (v) => v === "" || (Number.isFinite(parseFloat(v)) && parseFloat(v) >= 0),
   );
 
+
+const selectAll = (e: React.FocusEvent<HTMLInputElement>) => e.target.select();
+/** "05" -> "5", "00" -> "0", "0.5" stays. */
+const cleanNum = (v: string) => v.replace(/^0+(?=\d)/, "");
+
 const th =
   "px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-mute whitespace-nowrap";
 const td = "px-3 py-2 text-sm";
@@ -195,8 +200,9 @@ export const RateTransfer: React.FC<Props> = ({
                 step="any"
                 aria-label={LABEL[k]}
                 value={vals[k]}
+                onFocus={selectAll}
                 onChange={(e) =>
-                  setVals((s) => ({ ...s, [k]: e.target.value }))
+                  setVals((s) => ({ ...s, [k]: cleanNum(e.target.value) }))
                 }
                 className="h-10 px-2 text-center"
               />
@@ -248,8 +254,9 @@ export const RateTransfer: React.FC<Props> = ({
                         step="any"
                         aria-label={`${LABEL[k]} for ${r.farmerName}`}
                         value={r[k]}
+                        onFocus={selectAll}
                         onChange={(e) =>
-                          edit(r.farmerId, { [k]: e.target.value })
+                          edit(r.farmerId, { [k]: cleanNum(e.target.value) })
                         }
                         className="h-8 w-20 px-2 text-right"
                       />

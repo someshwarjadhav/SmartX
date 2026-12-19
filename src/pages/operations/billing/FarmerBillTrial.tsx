@@ -239,6 +239,7 @@ const FarmerBillTrial: React.FC = () => {
   const [page, setPage] = useState(1);
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [freezing, setFreezing] = useState(false);
+  const [freezeNote, setFreezeNote] = useState("");
   const ticket = useRef(0);
 
   useEffect(() => {
@@ -275,7 +276,8 @@ const FarmerBillTrial: React.FC = () => {
     if (!vlc) return;
     const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
     if (rangeError) {
-      toast(rangeError, "warn");
+      setStatus("error");
+      setError(rangeError);
       return;
     }
     const mine = ++ticket.current;
@@ -341,14 +343,12 @@ const FarmerBillTrial: React.FC = () => {
   }, [vlc, from, to, toast, extended]);
 
   const freeze = async () => {
-   
-    const gaps = missingTrialRanges(rawReply);
+    setFreezeNote("");
+    const gaps = missing;
     if (gaps.length) {
-      toast(
+      setFreezeNote(
         `Some days could not be loaded (${gaps.join(", ")}). Press Show Record again before freezing.`,
-        "warn",
       );
-      setFreezeOpen(false);
       return;
     }
     setFreezing(true);
@@ -367,13 +367,15 @@ const FarmerBillTrial: React.FC = () => {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 120);
-      toast(note && !/^[{[]/.test(note) ? note : "Bill freeze request sent");
-      setFreezeOpen(false);
-    } catch (e) {
+      // the server text is shown only when it is plain English
       toast(
-        e instanceof Error ? e.message : "The bill could not be frozen",
-        "warn",
+        note && /^[\x20-\x7E]+$/.test(note) && !/^[{[]/.test(note)
+          ? note
+          : "Bill freeze request sent",
       );
+      setFreezeOpen(false);
+    } catch {
+      setFreezeNote("The bill could not be frozen. Please try again.");
     } finally {
       setFreezing(false);
     }
@@ -394,11 +396,10 @@ const FarmerBillTrial: React.FC = () => {
       if (kind === "print") {
         if (printFarmerBills(bills, info, name))
           toast("Bill opened in a new tab");
-        else toast("Allow pop-ups to print the bill", "warn");
       } else {
         downloadFarmerBills(bills, info, name)
           .then(() => toast("Farmer bill PDF downloaded"))
-          .catch(() => toast("The bill PDF could not be created", "warn"));
+          .catch(() => undefined);
       }
       return;
     }
@@ -483,7 +484,19 @@ const FarmerBillTrial: React.FC = () => {
                 Show Record
               </Button>
             </div>
-            {/* Trial: no Freeze Bill button - trial numbers must never be frozen */}
+            <div className="flex items-end">
+              <Button
+                className="w-full !bg-brand !text-white enabled:hover:!bg-deep dark:!bg-brand/25 dark:!text-brand dark:enabled:hover:!bg-brand/40 disabled:!opacity-50"
+                icon={<Snowflake size={16} />}
+                disabled={!ready}
+                onClick={() => {
+                  setFreezeNote("");
+                  setFreezeOpen(true);
+                }}
+              >
+                Freeze Bill
+              </Button>
+            </div>
           </div>
         </Card>
       </Reveal>
@@ -604,6 +617,9 @@ const FarmerBillTrial: React.FC = () => {
           The bill of {total} farmer{total === 1 ? "" : "s"} for this VLC and
           these dates will be frozen on the portal.
         </p>
+        {freezeNote && (
+          <p className="mt-3 text-sm text-danger">{freezeNote}</p>
+        )}
       </Modal>
     </div>
   );
