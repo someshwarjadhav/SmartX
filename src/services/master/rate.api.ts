@@ -321,6 +321,8 @@ export async function syncAsyncRate(p: {
 }
 
 export interface RateStatusRow {
+  /** raw VLC id (what Rate Master / ShowRateWeb use as stationid) */
+  stationId: string;
   villageId: string;
   villageName: string;
   effectiveDate: string;
@@ -350,6 +352,7 @@ export async function getRateStatus(
     const code =
       pick(r, ["beneficiaryname", "centercode", "customstationid"]) || vid;
     return {
+      stationId: vid,
       villageId: code,
       villageName:
         pick(r, [
