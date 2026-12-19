@@ -12,7 +12,7 @@ import { ApiError } from "../http/errors";
 import { isObj, norm } from "../utils/loose";
 import {
   DEDUCTION_TYPES,
-  listHeads,
+  listActiveHeads,
   listHeadsByMode,
   type DeductionHead,
   type DeductionType,
@@ -65,7 +65,7 @@ export interface HeadCategory extends CategoryOption {
 
 /** Every head of the Deduction Master with its type; the form filters them by the type picked on screen. */
 export async function getHeadCategories(): Promise<HeadCategory[]> {
-  return (await listHeads())
+  return (await listActiveHeads())
     .filter((h) => STANDARD_FORM_TYPES.includes(h.type))
     .map((h) => ({ ...toCategory(h), type: h.type }));
 }
@@ -154,7 +154,8 @@ export async function getFarmers(
 
 export interface CnSave {
   vlcid: string;
-  flag: string;
+  /** not sent any more (the backend has no Flag now) */
+  flag?: string;
   effectiveDate: string;
   code: string;
 
@@ -164,7 +165,6 @@ export interface CnSave {
 
 export const toPayload = (s: CnSave) => ({
   StationId: s.vlcid,
-  Flag: s.flag,
   EffectiveDate: s.effectiveDate,
   Code: s.code,
   OrderNo: s.orderNo,
@@ -202,7 +202,6 @@ export function saveLayouts(
     const rate = (v: string) => (o.rates === "money" ? money(v) : n0(v));
     return {
       StationId: idv(s.vlcid),
-      Flag: s.flag,
       EffectiveDate: s.effectiveDate,
       Code: s.code,
       OrderNo: s.orderNo,
@@ -228,7 +227,17 @@ export function saveLayouts(
     };
   };
 
+  // same names as the list call (id, code, effectivedate), no Flag
+  const listStyle = (pascalRows: boolean) => ({
+    id: s.vlcid,
+    code: s.code,
+    effectivedate: s.effectiveDate,
+    Details: portal({ pascalRows }).Details,
+  });
+
   const attempts: SaveAttempt[] = [
+    { label: "xor-list-style", path, body: xor(listStyle(false)) },
+    { label: "xor-list-style-pascal-rows", path, body: xor(listStyle(true)) },
     { label: "xor-portal-exact", path, body: xor(portal()) },
     {
       label: "xor-portal-exact-money",
@@ -259,9 +268,9 @@ export function saveLayouts(
   ];
   try {
     attempts.push({
-      label: "aes-portal-exact",
+      label: "aes-list-style",
       path,
-      body: encryptedShapes(portal())[0],
+      body: encryptedShapes(listStyle(false))[0],
     });
   } catch {
     /* no AES key: the XOR layouts are enough */

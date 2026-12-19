@@ -3,11 +3,14 @@ import { DPU } from "../http/dpuEndpoints";
 import { plantId, send } from "../http/sealedPost";
 import { pick, rowsFrom } from "../utils/loose";
 import { readSealed } from "../transaction/tankerDispatch.api";
-import { listHeads, type DeductionHead } from "../master/deductionMaster.api";
+import {
+  activeFromServer,
+  activeRaw,
+  listHeads,
+  type DeductionHead,
+} from "../master/deductionMaster.api";
 
 
-
-/** Order given on screen first; heads that are not in it go to the bottom; heads that are gone vanish. */
 export function applyOrder(
   heads: DeductionHead[],
   order: string[],
@@ -20,8 +23,15 @@ export function applyOrder(
   return [...placed, ...heads.filter((h) => !have.has(h.code))];
 }
 
+interface SavedRow {
+  code: string;
+  priority: number;
+  /** raw IsActive value when this reply carries one, otherwise undefined */
+  activeRaw: unknown;
+}
+
 /** POST GetDeductionPriorities { PlantId } -> RefCode codes in saved order (Priority 1, 2, 3 ...). */
-async function savedOrder(): Promise<string[]> {
+async function savedRows(): Promise<SavedRow[]> {
   let reply: unknown;
   try {
     reply = await readSealed(
@@ -35,20 +45,34 @@ async function savedOrder(): Promise<string[]> {
     if (e instanceof ApiError && /no\s*(record|data)/i.test(e.message)) return [];
     throw e;
   }
+ 
   return rowsFrom(reply)
     .map((r) => ({
       code: pick(r, ["refcode", "headid", "id", "code"]),
       priority: Number(pick(r, ["priority"])) || 0,
+      activeRaw: activeRaw(r),
     }))
-    .filter((r) => r.code && r.priority > 0)
-    .sort((a, b) => a.priority - b.priority)
-    .map((r) => r.code);
+    .filter((r) => r.code);
 }
 
-/** Every head of the plant, in the saved priority order (heads without a priority go to the bottom). */
+
 export async function getPriorityList(): Promise<DeductionHead[]> {
-  const [heads, order] = await Promise.all([listHeads(), savedOrder()]);
-  return order.length ? applyOrder(heads, order) : heads;
+  const [heads, saved] = await Promise.all([listHeads(), savedRows()]);
+
+  const activeByCode = new Map<string, unknown>();
+  for (const r of saved) if (r.activeRaw !== undefined) activeByCode.set(r.code, r.activeRaw);
+
+  const merged = heads.map((h) =>
+    !h.activeKnown && activeByCode.has(h.code)
+      ? { ...h, active: activeFromServer(activeByCode.get(h.code)), activeKnown: true }
+      : h,
+  );
+
+  const order = saved
+    .filter((r) => r.priority > 0)
+    .sort((a, b) => a.priority - b.priority)
+    .map((r) => r.code);
+  return order.length ? applyOrder(merged, order) : merged;
 }
 
 const today = (): string => {

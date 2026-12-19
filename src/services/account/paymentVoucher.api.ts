@@ -16,7 +16,7 @@ import {
   saveVoucherPayload,
 } from "./voucher.http";
 import { getSession } from "../session";
-import { listHeads } from "../master/deductionMaster.api";
+import { listActiveHeads, listHeads } from "../master/deductionMaster.api";
 
 export const PAYMENT_LEDGER_PATH = DPU.getAccountLedger;
 export const PAYMENT_BILL_HEAD_PATH = DPU.getBillHead;
@@ -82,7 +82,7 @@ export async function getDeductionTypes(
   _vlcid: string,
 ): Promise<VoucherOption[]> {
   try {
-    const heads = (await listHeads()).filter((h) => h.type === "Variable");
+    const heads = (await listActiveHeads()).filter((h) => h.type === "Variable");
     return heads.length
       ? heads.map((h) => ({ value: h.code, label: h.name }))
       : [ADVANCE];

@@ -6,7 +6,7 @@ import { payloadLayouts, replyMessage } from "../http/dpuHelpers";
 import { ApiError } from "../http/errors";
 import { isObj, norm, pickLike, type Obj } from "../utils/loose";
 import { getSession } from "../session";
-import { listHeads } from "../master/deductionMaster.api";
+import { listActiveHeads } from "../master/deductionMaster.api";
 import { GLOBALS } from "../../lib/portal/global";
 
 export const HEAD_PATH = DPU.getBillHead;
@@ -294,7 +294,7 @@ export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
   
-  const master = await listHeads().catch(() => null);
+  const master = await listActiveHeads().catch(() => null);
   if (!master) return getBillHeads(vlcid); // master not readable: keep the old list so the page still works
   const seen = new Set<string>();
   const out: DeductionType[] = [];

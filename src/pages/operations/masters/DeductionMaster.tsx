@@ -33,7 +33,6 @@ import {
   NAME_MAX,
   NATURES,
   emptyHead,
-  modeOfType,
   saveHead,
   validateHead,
   type DeductionHead,
@@ -120,7 +119,7 @@ const DeductionMaster: React.FC = () => {
 
   const openEdit = (h: DeductionHead) => {
     setEditing(h);
-    setForm({ name: h.name, type: h.type, nature: h.nature });
+    setForm({ name: h.name, type: h.type, nature: h.nature, active: h.active });
     setSubmitted(false);
     window.setTimeout(
       () =>
@@ -142,7 +141,7 @@ const DeductionMaster: React.FC = () => {
     if (Object.keys(validateHead(form, rows, editing?.code)).length) return;
     setSaving(true);
     try {
-      const saved = await saveHead(form, editing?.code);
+      const saved = await saveHead(form, editing ?? undefined);
       toast(
         editing
           ? `${saved.name} updated`
@@ -163,7 +162,7 @@ const DeductionMaster: React.FC = () => {
     const t = q.trim().toLowerCase();
     if (!t) return rows;
     return rows.filter((r) =>
-      [r.code, r.name, r.type, r.mode, r.nature].some((x) =>
+      [r.code, r.name, r.type, r.mode, r.nature, r.active ? "active" : "inactive"].some((x) =>
         x.toLowerCase().includes(t),
       ),
     );
@@ -213,6 +212,15 @@ const DeductionMaster: React.FC = () => {
       key: "nature",
       header: "Deduction/Addition",
       cell: (r) => <NatureBadge nature={r.nature} />,
+    },
+    {
+      key: "active",
+      header: "Is Active",
+      cell: (r) => (
+        <Badge tone={r.active ? "ok" : "neutral"} dot>
+          {r.active ? "Active" : "Inactive"}
+        </Badge>
+      ),
     },
     {
       key: "edit",
@@ -315,13 +323,6 @@ const DeductionMaster: React.FC = () => {
                         ))}
                       </Select>
                     </Field>
-                    <span className="mt-2 block text-xs font-semibold leading-4 text-mute">
-                      {form.type
-                        ? modeOfType(form.type) === "Manual"
-                          ? "Manual: entered in Deduction Entry"
-                          : "Auto: cut from Standard Deduction"
-                        : ""}
-                    </span>
                     <Err text={errors.type} />
                   </div>
                   <div>
@@ -343,6 +344,18 @@ const DeductionMaster: React.FC = () => {
                       </Select>
                     </Field>
                     <Err text={errors.nature} />
+                  </div>
+                  <div>
+                    <Field label="Is Active">
+                      <Select
+                        value={form.active ? "1" : "0"}
+                        onChange={(e) => set("active", e.target.value === "1")}
+                      >
+                        <option value="1">Active</option>
+                        <option value="0">Inactive</option>
+                      </Select>
+                    </Field>
+                    <Err />
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">

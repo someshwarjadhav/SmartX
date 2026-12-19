@@ -17,7 +17,7 @@ import { useToast } from "../../../context/ToastContext";
 import { useCentreOptions } from "../../../hooks/useCentres";
 import { ApiError } from "../../../services/http/errors";
 import {
-  listHeads,
+  listActiveHeads,
   type DeductionHead,
 } from "../../../services/master/deductionMaster.api";
 import {
@@ -92,7 +92,7 @@ const AdjustMaster: React.FC = () => {
     setError(null);
     setHeadsFailed(false);
     try {
-      const list = await listHeads();
+      const list = await listActiveHeads();
       if (!alive.current) return;
       setHeads(list);
       setCode((c) => c || list[0]?.code || "");
