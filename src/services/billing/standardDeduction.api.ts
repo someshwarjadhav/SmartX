@@ -154,7 +154,7 @@ export async function getFarmers(
 
 export interface CnSave {
   vlcid: string;
-  /** not sent any more (the backend has no Flag now) */
+  /** Insert flag of the save API. The old working branch always sent "0". Default "0" when not given. */
   flag?: string;
   effectiveDate: string;
   code: string;
@@ -196,12 +196,15 @@ export function saveLayouts(
       ids?: "text" | "number";
       rates?: "number" | "money";
       pascalRows?: boolean;
+      /** add the `Flag` field ("0" = insert), exactly like the old working branch */
+      flag?: boolean;
     } = {},
   ) => {
     const idv = (v: string) => (o.ids === "number" ? num(v) : v);
     const rate = (v: string) => (o.rates === "money" ? money(v) : n0(v));
     return {
       StationId: idv(s.vlcid),
+      ...(o.flag ? { Flag: s.flag ?? "0" } : {}),
       EffectiveDate: s.effectiveDate,
       Code: s.code,
       OrderNo: s.orderNo,
@@ -228,14 +231,23 @@ export function saveLayouts(
   };
 
   // same names as the list call (id, code, effectivedate), no Flag
-  const listStyle = (pascalRows: boolean) => ({
+  const listStyle = (pascalRows: boolean, withFlag = false) => ({
     id: s.vlcid,
+    ...(withFlag ? { Flag: s.flag ?? "0" } : {}),
     code: s.code,
     effectivedate: s.effectiveDate,
     Details: portal({ pascalRows }).Details,
   });
 
   const attempts: SaveAttempt[] = [
+    // The old branch (which saved fine) always sent Flag "0": these go first.
+    { label: "xor-portal-exact-flag0", path, body: xor(portal({ flag: true })) },
+    {
+      label: "xor-portal-exact-money-flag0",
+      path,
+      body: xor(portal({ flag: true, rates: "money" })),
+    },
+    { label: "xor-list-style-flag0", path, body: xor(listStyle(false, true)) },
     { label: "xor-list-style", path, body: xor(listStyle(false)) },
     { label: "xor-list-style-pascal-rows", path, body: xor(listStyle(true)) },
     { label: "xor-portal-exact", path, body: xor(portal()) },
@@ -279,6 +291,7 @@ export function saveLayouts(
 }
 
 export async function saveCommission(s: CnSave): Promise<string> {
+  
   const message = await dpuSaveAttempts(
     "FarmerMasterCNEntry",
     saveLayouts(s),
