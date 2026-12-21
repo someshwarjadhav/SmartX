@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeftRight, Banknote, ChevronDown, Database, FileBarChart, LayoutDashboard, LayoutGrid, Milk, PanelLeftClose, PanelLeftOpen, Receipt, Settings, ShieldCheck, Wallet, X, type LucideIcon } from 'lucide-react';
@@ -7,6 +7,8 @@ import { findNavIn, useNavGroups } from '../../config/nav';
 import { useAuth } from '../../context/AuthContext';
 import { LogoMark, Wordmark } from '../brand/Logo';
 import { cn } from '../../lib/cn';
+import type { PendingShortcut, ShortcutGroup } from '../../hooks/useGoShortcuts';
+
 
 /** Icon in front of every menu heading (the menu API only gives the names) */
 const GROUP_ICON: Record<string, LucideIcon> = {
@@ -34,9 +36,11 @@ interface Props {
   onToggle: () => void;
   mobile?: boolean;
   onNavigate?: () => void;
+  tree?: ShortcutGroup[];
+  pending?: PendingShortcut | null;
 }
 
-export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNavigate }) => {
+export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNavigate, pending = null }) => {
   const { pathname } = useLocation();
   useAuth();
   const NAV = useNavGroups();
@@ -46,6 +50,30 @@ export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNaviga
   useEffect(() => {
     if (activeGroup) setOpen((prev) => (prev.has(activeGroup) ? prev : new Set(prev).add(activeGroup)));
   }, [activeGroup]);
+
+  
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const box = listRef.current;
+      const el = box?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!box || !el) return;
+      const top = box.scrollTop + (el.getBoundingClientRect().top - box.getBoundingClientRect().top) - box.clientHeight / 2 + el.offsetHeight / 2;
+      box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }, 300); 
+    return () => window.clearTimeout(t);
+  }, [pathname, collapsed, NAV]);
+
+  
+  useEffect(() => {
+    if (!pending?.group) return undefined;
+    const t = window.setTimeout(() => {
+      document
+        .querySelector(`[data-nav-group="${CSS.escape(pending.group!)}"]`)
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 340);
+    return () => window.clearTimeout(t);
+  }, [pending?.group]);
 
   const toggleGroup = (id: string) =>
     setOpen((prev) => {
@@ -75,10 +103,11 @@ export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNaviga
         )}
       </div>
 
-      <div className="thin-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2">
+      <div ref={listRef} className="thin-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2">
         {NAV.map((group) => {
           const single = group.items.length === 1 && group.items[0].label.trim().toLowerCase() === group.title.trim().toLowerCase();
-          const isOpen = rail || single || open.has(group.id);
+          const picked = pending?.group === group.title;
+          const isOpen = rail || single || open.has(group.id) || picked;
           const hasActive = group.id === activeGroup;
           const GroupIcon = groupIcon(group.title, group.icon);
 
@@ -146,13 +175,14 @@ export const Sidebar: React.FC<Props> = ({ collapsed, onToggle, mobile, onNaviga
 
           /* ---------- Parent group with sub-menu ---------- */
           return (
-            <div key={group.id} className="mb-1">
+            <div key={group.id} className="mb-1" data-nav-group={group.title}>
               <button
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={isOpen}
                 className={cn(
                   'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-semibold transition-colors duration-200',
                   isOpen ? 'bg-white/[0.06] text-white' : 'text-white/90 hover:bg-white/10 hover:text-white',
+                  picked && 'ring-1 ring-glow/70',
                 )}
               >
                 <span

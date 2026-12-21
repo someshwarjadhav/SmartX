@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleUserRound,
   Cloud,
+  Keyboard,
   LifeBuoy,
   LogOut,
   Menu,
@@ -23,6 +24,7 @@ import { ShiftBadge } from "./ShiftBadge";
 interface Props {
   onMenu: () => void;
   onSearch: () => void;
+  onShortcuts?: () => void;
 }
 
 const popover =
@@ -114,7 +116,7 @@ const DateTimeChip: React.FC = () => {
   );
 };
 
-export const Navbar: React.FC<Props> = ({ onMenu, onSearch }) => {
+export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const groups = useNavGroups();
@@ -141,7 +143,9 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch }) => {
         >
           <span
             className="min-w-0 max-w-[45%] shrink-0 truncate text-mute"
-            title={onStoragePlan ? "SmartX" : (current?.group.title ?? "SmartX")}
+            title={
+              onStoragePlan ? "SmartX" : (current?.group.title ?? "SmartX")
+            }
           >
             {onStoragePlan ? "SmartX" : (current?.group.title ?? "SmartX")}
           </span>
@@ -152,9 +156,15 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch }) => {
           />
           <span
             className="min-w-0 truncate font-semibold"
-            title={onStoragePlan ? "Storage Plan" : (current?.item.label ?? "Not found")}
+            title={
+              onStoragePlan
+                ? "Storage Plan"
+                : (current?.item.label ?? "Not found")
+            }
           >
-            {onStoragePlan ? "Storage Plan" : (current?.item.label ?? "Not found")}
+            {onStoragePlan
+              ? "Storage Plan"
+              : (current?.item.label ?? "Not found")}
           </span>
         </nav>
 
@@ -176,11 +186,25 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch }) => {
             title="Storage Plan: cloud storage renewal"
             className="group relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-brand to-glow text-xs font-bold text-brand-ink shadow-card transition hover:brightness-105 sm:h-10 sm:w-10 md:w-auto md:px-3.5 md:text-sm"
           >
-            <Cloud size={16} aria-hidden className="transition group-hover:-translate-y-0.5 group-hover:scale-110" />
+            <Cloud
+              size={16}
+              aria-hidden
+              className="transition group-hover:-translate-y-0.5 group-hover:scale-110"
+            />
             <span className="hidden md:inline">Storage Plan</span>
           </Link>
           <DateTimeChip />
           <ShiftBadge />
+          {onShortcuts && (
+            <button
+              onClick={onShortcuts}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-panel text-mute transition hover:border-brand/60 hover:text-ink sm:h-10 sm:w-10 lg:grid"
+            >
+              <Keyboard size={18} aria-hidden />
+            </button>
+          )}
           <ModeToggle />
 
           <div className="relative" ref={menuRef}>
