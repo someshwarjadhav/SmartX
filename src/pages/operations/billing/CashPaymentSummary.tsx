@@ -17,7 +17,6 @@ import {
   Reveal,
   type ExportKind,
 } from "../../../components/operations/ReportKit";
-import { ErrorBlock } from "../../../components/operations/Widget";
 import { useCentreOptions } from "../../../hooks/useCentres";
 import { usePlantScope } from "../../../hooks/usePlantScope";
 import { PlantSelectField } from "../../../components/operations/ReportFilters";
@@ -42,7 +41,6 @@ import { ApiError } from "../../../services/http/errors";
 import { pick, type Obj } from "../../../services/utils/loose";
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import { useToast } from "../../../context/ToastContext";
-import { friendlyError } from "../../../lib/friendlyError";
 
 interface Row {
   raw: Obj;
@@ -131,7 +129,7 @@ const CashPaymentSummary: React.FC = () => {
   const options = allOptions.filter((o) => belongs(o.id));
   const today = todayISO();
 
-  const [type, ] = useState<SummaryType>("farmer"); //setType
+  const [type] = useState<SummaryType>("farmer"); //setType
   const [picked, setPicked] = useState<string[]>([]);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -145,8 +143,6 @@ const CashPaymentSummary: React.FC = () => {
 
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [needle, setNeedle] = useState("");
 
   const allChecked = options.length > 0 && picked.length === options.length;
@@ -173,8 +169,6 @@ const CashPaymentSummary: React.FC = () => {
     const f = { type, ids: picked, from, to };
     setApplied(f);
     setLoading(true);
-    setError(null);
-    setNote(null);
     setNeedle("");
     try {
       const results = await Promise.allSettled(
@@ -203,14 +197,19 @@ const CashPaymentSummary: React.FC = () => {
       });
       const unique = [...new Set(problems)];
       if (merged.length === 0 && unique.length > 0) {
+        // nothing could be loaded: the message comes as a toast and the empty result card is not shown
         setRows([]);
-        setError(unique.join(" "));
+        setApplied(null);
+        const text = unique.join(" ");
+        // "Please freeze Milk Bill Process !" is advice for the person, not a failure
+        toast(text, /freeze/i.test(text) ? "info" : "error");
         return;
       }
       setRows(merged);
       if (unique.length > 0)
-        setNote(
+        toast(
           `${problems.length} of ${f.ids.length} centres: ${unique.join(" ")}`,
+          "warn",
         );
     } finally {
       setLoading(false);
@@ -640,8 +639,8 @@ const CashPaymentSummary: React.FC = () => {
           <Card>
             <ReportBar
               count={visible.length}
-              hideCount={loading || !!error}
-              disabled={loading || !!error || visible.length === 0}
+              hideCount={loading}
+              disabled={loading || visible.length === 0}
               kinds={["xls", "pdf", "print", "csv"]}
               onExport={run}
               left={
@@ -654,15 +653,8 @@ const CashPaymentSummary: React.FC = () => {
                 </div>
               }
             />
-            {note && !loading && (
-              <p className="border-b border-line px-4 py-2 text-xs text-mute sm:px-6">
-                {friendlyError(note)}
-              </p>
-            )}
             {loading ? (
               <MilkLoader label="Loading summary…" />
-            ) : error ? (
-              <ErrorBlock message={error} onRetry={() => void submit()} />
             ) : visible.length === 0 ? (
               <p className="px-6 py-10 text-center text-sm text-mute">
                 {rows.length === 0

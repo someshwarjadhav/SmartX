@@ -57,6 +57,12 @@ const VlcStandardDeduction: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [gen, setGen] = useState(0);
+  
+  const [applied, setApplied] = useState<{
+    flag: string;
+    from: string;
+    categoryId: string;
+  } | null>(null);
 
   // only the Auto deductions of the Deduction Master are listed here
   const category = useMemo(
@@ -68,6 +74,7 @@ const VlcStandardDeduction: React.FC = () => {
     setLeft([]);
     setRight([]);
     setLoaded(false);
+    setApplied(null);
     setError(null);
   };
 
@@ -82,6 +89,7 @@ const VlcStandardDeduction: React.FC = () => {
       if (mine !== ticket.current) return;
       setLeft(d.farmers);
       setRight(d.saved);
+      setApplied({ flag: category.flag, from, categoryId: category.id });
       setLoaded(true);
     } catch (e) {
       if (mine !== ticket.current) return;
@@ -92,7 +100,7 @@ const VlcStandardDeduction: React.FC = () => {
   };
 
   const submit = async () => {
-    if (saving) return;
+    if (saving || !applied) return;
     const bad = right.find((r) => !noNegative(r));
     if (bad)
       return toast(
@@ -103,13 +111,16 @@ const VlcStandardDeduction: React.FC = () => {
     try {
       const reply = await saveVlcCommission({
         stationId: ids[0] ?? getSession()?.stationId ?? "",
-        flag: category!.flag,
-        effectiveDate: from,
-        code: category!.id, 
+        flag: applied.flag,
+        effectiveDate: applied.from,
+        code: applied.categoryId,
         rows: right,
       });
       toast(reply || "VLC standard deduction saved");
       reset();
+     
+      setCat("");
+      setFrom(todayISO());
       setGen((g) => g + 1);
     } catch (e) {
       toast(msg(e, "The VLC standard deduction could not be saved."), "warn");
@@ -132,7 +143,6 @@ const VlcStandardDeduction: React.FC = () => {
                 disabled={catsLoading || categories.length === 0}
                 onChange={(e) => {
                   setCat(e.target.value);
-                  reset();
                 }}
               >
                 {categories.length === 0 && (
@@ -153,7 +163,6 @@ const VlcStandardDeduction: React.FC = () => {
                 value={from}
                 onChange={(e) => {
                   setFrom(e.target.value);
-                  reset();
                 }}
               />
             </Field>

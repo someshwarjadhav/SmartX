@@ -65,6 +65,12 @@ const StandardDeduction: React.FC = () => {
   const [loaded, setLoaded] = useState(false);
   const [gen, setGen] = useState(0);
 
+  const [applied, setApplied] = useState<{
+    vlcId: string;
+    from: string;
+    categoryId: string;
+  } | null>(null);
+
   const vlcId = vlc || centres[0]?.id || "";
 
   const category = useMemo(
@@ -76,6 +82,7 @@ const StandardDeduction: React.FC = () => {
     setLeft([]);
     setRight([]);
     setLoaded(false);
+    setApplied(null);
     setError(null);
   };
 
@@ -90,6 +97,7 @@ const StandardDeduction: React.FC = () => {
       if (mine !== ticket.current) return;
       setLeft(d.farmers);
       setRight(d.saved);
+      setApplied({ vlcId, from, categoryId: category.id });
       setLoaded(true);
     } catch (e) {
       if (mine !== ticket.current) return;
@@ -100,7 +108,7 @@ const StandardDeduction: React.FC = () => {
   };
 
   const submit = async () => {
-    if (saving || !category) return;
+    if (saving || !applied) return;
     const bad = right.find((r) => !noNegative(r));
     if (bad)
       return toast(
@@ -110,14 +118,19 @@ const StandardDeduction: React.FC = () => {
     setSaving(true);
     try {
       const reply = await saveCommission({
-        vlcid: vlcId,
-        effectiveDate: from,
-        code: category.id,
-        orderNo: String(plantId()), 
+        vlcid: applied.vlcId,
+        effectiveDate: applied.from,
+        code: applied.categoryId,
+        orderNo: String(plantId()),
         rows: right,
       });
       toast(reply || "Standard deduction saved");
       reset();
+
+      setVlc("");
+      setDedType(STANDARD_FORM_TYPES[0] ?? "");
+      setCat("");
+      setFrom(todayISO());
       setGen((g) => g + 1);
     } catch (e) {
       if (import.meta.env.DEV)
@@ -141,7 +154,6 @@ const StandardDeduction: React.FC = () => {
                 value={vlcId}
                 onChange={(e) => {
                   setVlc(e.target.value);
-                  reset();
                 }}
               >
                 {centres.map((c) => (
@@ -157,7 +169,6 @@ const StandardDeduction: React.FC = () => {
                 onChange={(e) => {
                   setDedType(e.target.value);
                   setCat("");
-                  reset();
                 }}
               >
                 {STANDARD_FORM_TYPES.map((t) => (
@@ -173,7 +184,6 @@ const StandardDeduction: React.FC = () => {
                 disabled={catsLoading || categories.length === 0}
                 onChange={(e) => {
                   setCat(e.target.value);
-                  reset();
                 }}
               >
                 {categories.length === 0 && (
@@ -194,7 +204,6 @@ const StandardDeduction: React.FC = () => {
                 value={from}
                 onChange={(e) => {
                   setFrom(e.target.value);
-                  reset();
                 }}
               />
             </Field>

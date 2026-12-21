@@ -64,6 +64,9 @@ const DeductionEntry: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ticket = useRef(0);
+  
+  type Applied = { vlcId: string; typeCode: string; from: string; to: string };
+  const [applied, setApplied] = useState<Applied | null>(null);
 
   const vlcId = vlc || centres[0]?.id || "";
 
@@ -72,6 +75,7 @@ const DeductionEntry: React.FC = () => {
     setRows([]);
     setTyped({});
     setLoaded(false);
+    setApplied(null);
     setError(null);
     setLoading(false);
   };
@@ -103,25 +107,28 @@ const DeductionEntry: React.FC = () => {
     };
   }, [vlcId, typesTick]);
 
-  const show = async () => {
-    if (!vlcId || !typeCode || loading) return;
-    if (validateDateRange(from, to)) return;
+  const show = async (
+    f: Applied = { vlcId, typeCode, from, to },
+  ) => {
+    if (!f.vlcId || !f.typeCode || loading) return;
+    if (validateDateRange(f.from, f.to)) return;
     clearRequestMemo();
     reset();
     setLoading(true);
     const mine = ticket.current;
     try {
       const list = await getDeductions({
-        vlcid: vlcId,
-        reftype: typeCode,
-        from,
-        to,
+        vlcid: f.vlcId,
+        reftype: f.typeCode,
+        from: f.from,
+        to: f.to,
       });
       if (mine !== ticket.current) return;
       setRows(list);
       setTyped(
         Object.fromEntries(list.map((r) => [r.farmerId, two(r.deduction)])),
       );
+      setApplied(f);
       setLoaded(true);
     } catch (e) {
       if (mine !== ticket.current) return;
@@ -172,21 +179,21 @@ const DeductionEntry: React.FC = () => {
   };
 
   const submit = async () => {
-    if (saving || !loaded || view.length === 0) return;
+    if (saving || !loaded || !applied || view.length === 0) return;
     if (view.some((v) => v.calc.error)) return;
     setSaving(true);
     try {
       const reply = await saveDeductions({
-        vlcid: vlcId,
-        reftype: typeCode,
-        from,
-        to,
+        vlcid: applied.vlcId,
+        reftype: applied.typeCode,
+        from: applied.from,
+        to: applied.to,
         allowOverRemaining: isZero,
         rows: view.map((v) => ({ row: v.row, deduction: toNum(v.text) })),
       });
       toast(reply || "Deduction saved");
       setSaving(false);
-      await show(); // like the old portal: the list is loaded again after saving
+      await show(applied); // like the old portal: the list is loaded again after saving
     } catch (e) {
       setError(msg(e, "The deduction could not be saved."));
     } finally {
@@ -207,7 +214,6 @@ const DeductionEntry: React.FC = () => {
                 value={vlcId}
                 onChange={(e) => {
                   setVlc(e.target.value);
-                  reset();
                 }}
               >
                 {centres.map((c) => (
@@ -224,7 +230,6 @@ const DeductionEntry: React.FC = () => {
                   disabled={typesLoading || types.length === 0}
                   onChange={(e) => {
                     setTypeCode(e.target.value);
-                    reset();
                   }}
                 >
                   {types.length === 0 && (
@@ -258,7 +263,6 @@ const DeductionEntry: React.FC = () => {
                 value={from}
                 onChange={(e) => {
                   setFrom(e.target.value);
-                  reset();
                 }}
               />
             </Field>
@@ -268,7 +272,6 @@ const DeductionEntry: React.FC = () => {
                 value={to}
                 onChange={(e) => {
                   setTo(e.target.value);
-                  reset();
                 }}
               />
             </Field>
