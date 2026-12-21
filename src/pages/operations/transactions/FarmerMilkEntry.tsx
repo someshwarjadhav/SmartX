@@ -73,8 +73,8 @@ const MILKS = [
 ];
 
 const BOTH = "Z";
-/** Shift picker of the entry form: Both saves the same entry for Morning and Evening (and shows both shifts) */
-const SHIFT_PICK = [...SHIFTS, { Id: BOTH, Name: "Both" }];
+
+const SHIFT_PICK = SHIFTS;
 const shiftsOf = (s: string): string[] =>
   s === BOTH ? SHIFTS.map((x) => x.Id as string) : [s];
 const shiftHas = (sel: string, sh: string) => sel === BOTH || sel === sh;

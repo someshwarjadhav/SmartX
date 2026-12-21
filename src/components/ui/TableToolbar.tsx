@@ -1,6 +1,6 @@
-import type * as React from 'react';
-import { PAGE_SIZES } from '../../hooks/usePagination';
-import { Select } from './Select';
+import type * as React from "react";
+import { PAGE_SIZES } from "../../hooks/usePagination";
+import { Select } from "./Select";
 
 interface Props {
   from: number;
@@ -15,10 +15,22 @@ interface Props {
   actions?: React.ReactNode;
 }
 
-export const TableToolbar: React.FC<Props> = ({ from, to, total, pageSize, onPageSize, sizes = PAGE_SIZES, sizeLabel = 'Result', filters, search, actions }) => (
-  <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line bg-soft/50 px-4 py-3 sm:px-5">
+export const TableToolbar: React.FC<Props> = ({
+  from,
+  to,
+  total,
+  pageSize,
+  onPageSize,
+  sizes = PAGE_SIZES,
+  sizeLabel = "Result",
+  filters,
+  search,
+  actions,
+}) => (
+  <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line bg-soft/50 px-4 py-3 sm:px-5 ">
     <p className="tnum text-sm text-mute">
-      <span className="font-bold text-ink">Record Count:</span> {from} - {to} of {total}
+      <span className="font-bold text-ink">Record Count:</span> {from} - {to} of{" "}
+      {total}
     </p>
     <div className="flex items-center gap-2">
       <span className="text-sm font-bold">{sizeLabel}:</span>
@@ -32,6 +44,10 @@ export const TableToolbar: React.FC<Props> = ({ from, to, total, pageSize, onPag
     </div>
     {search}
     {filters}
-    {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto lg:ml-auto">{actions}</div>}
+    {actions && (
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto lg:ml-auto">
+        {actions}
+      </div>
+    )}
   </div>
 );
