@@ -26,8 +26,8 @@ export interface DeductionRow {
   farmerName: string;
 
   billAmount: number;
-  /** Deduction Entry Trial only: bill after commission, transport etc.; the deduction is cut from this */
   finalBillAmount?: number;
+  short?: boolean;
  
   deduction: number;
 
@@ -37,7 +37,6 @@ export interface DeductionRow {
 
   extras?: Record<string, string>;
 }
-
 
 const KNOWN_KEYS = new Set(
   [
@@ -60,7 +59,6 @@ export interface ExtraColumn {
   label: string;
 }
 
-
 const SHOWN_FIRST: Array<[string, string]> = [
   ["memberthev", "Member Thev"],
   ["commission", "Commission"],
@@ -71,7 +69,6 @@ const SHOWN_FIRST: Array<[string, string]> = [
   ["totaladditions", "Total Additions"],
   ["totaldeductions", "Total Deductions"],
 ];
-
 
 export function extraColumns(rows: DeductionRow[]): ExtraColumn[] {
   const seen = new Set<string>();
@@ -101,8 +98,6 @@ const showCell = (v: unknown): string => {
   return /^-?\d+(\.\d+)?$/.test(t) ? two(parseFloat(t)) : t;
 };
 
-
-
 export const money = (v: number): number =>
   Math.round((v + Number.EPSILON) * 100) / 100;
 export const two = (v: number): string => money(v).toFixed(2);
@@ -113,14 +108,11 @@ export const toNum = (v: unknown): number => {
 };
 
 export interface RowCalc {
-  /** what the farmer gets: bill amount - deduction */
   payable: number;
-  /** what is still left to recover: original - deduction */
   remaining: number;
 
   error: string | null;
 }
-
 
 export function calcRow(
   row: DeductionRow,
@@ -154,8 +146,6 @@ export function calcRow(
   };
 }
 
-/* ------------------------------------------------------------------ reading replies */
-
 const CONTROL = /[\u0000-\u001F\u007F-\u009F]/g;
 const WRAP_KEYS = [
   "message",
@@ -166,7 +156,6 @@ const WRAP_KEYS = [
   "rows",
   "list",
 ];
-
 
 function listOf(reply: unknown): Obj[] {
   let v = reply;
@@ -191,14 +180,13 @@ function listOf(reply: unknown): Obj[] {
         } else v = opened;
         continue;
       } catch {
-        return []; // plain text such as "No Record Found"
+        return [];
       }
     }
     if (Array.isArray(v)) return v.filter(isObj);
     if (!isObj(v)) return [];
     const obj: Obj = v;
     const keys = Object.keys(obj).filter((k) => WRAP_KEYS.includes(norm(k)));
-    // a list / object wins over a text; a text is used only when it looks like JSON or encrypted data (not "Data fetched")
     const key =
       keys.find((k) => typeof obj[k] === "object" && obj[k] !== null) ??
       keys.find((k) => {
@@ -215,7 +203,6 @@ function listOf(reply: unknown): Obj[] {
   return [];
 }
 
-/** A { Success:false } reply that is not just "no record" becomes an error. */
 function failure(reply: unknown): string | null {
   if (!isObj(reply)) return null;
   const ok = reply.Success ?? reply.success ?? reply.status ?? reply.Status;
@@ -235,7 +222,6 @@ function field(r: Obj, names: string[]): unknown {
   return undefined;
 }
 
-
 async function readWith(path: string, queries: string[]): Promise<unknown> {
   let last: unknown;
   for (let i = 0; i < queries.length; i++) {
@@ -250,7 +236,6 @@ async function readWith(path: string, queries: string[]): Promise<unknown> {
   }
   throw last;
 }
-
 
 const FALLBACK_HEAD_STATION = "7010101";
 
@@ -289,13 +274,12 @@ function parseTypes(reply: unknown): DeductionType[] {
 
 let headStationThatWorked = { scope: "", id: "" };
 
-
 export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
   
   const master = await listActiveHeads().catch(() => null);
-  if (!master) return getBillHeads(vlcid); // master not readable: keep the old list so the page still works
+  if (!master) return getBillHeads(vlcid);
   const seen = new Set<string>();
   const out: DeductionType[] = [];
   for (const h of master) {
@@ -371,7 +355,6 @@ export async function getDeductions(
     if (!farmerId) continue;
     const billAmount = toNum(field(r, ["billamount"]));
     const deduction = toNum(field(r, ["deduction", "deductionamount"]));
-    // old portal: a negative "Remaining" is shown as 0; OrgDedAmt = Remaining + Deduction
     const remaining = Math.max(
       0,
       toNum(field(r, ["remaining", "remainingamount"])),
@@ -382,7 +365,7 @@ export async function getDeductions(
       billAmount,
       ...(path === TRIAL_LIST_PATH
         ? 
-          { finalBillAmount: toNum(field(r, ["finalbillamount", "finalpayablebill"])) || billAmount }
+          { finalBillAmount: toNum(field(r, ["finalbillamount", "finalpayablebill"]) ?? billAmount) }
         : {}),
       deduction,
       remaining,
@@ -398,7 +381,6 @@ export async function getDeductions(
         : {}),
     });
   }
-  // old portal: farmers whose bill amount is 0 are not listed
   const shown = rows.filter((r) => r.billAmount > 0);
   return shown;
 }
@@ -408,7 +390,6 @@ export interface SaveInput {
   reftype: string;
   from: string;
   to: string;
-  /** every listed farmer with the deduction typed for him */
   rows: Array<{ row: DeductionRow; deduction: number }>;
 
   allowOverRemaining?: boolean;

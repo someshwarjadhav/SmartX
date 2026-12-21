@@ -32,10 +32,13 @@ import {
   type DeductionRow,
   type DeductionType,
 } from "../../../services/transaction/deductionEntry.api";
-
+import { getPriorityList } from "../../../services/billing/deductionPriority.api";
+import {
+  cutByPriority,
+  limitDeduction,
+} from "../../../services/billing/priorityCut";
 
 const rs = (v: number): string => `${v < 0 ? "-" : ""}${inr(Math.abs(v), 2)}`;
-
 
 const rsText = (v: string | undefined): string =>
   v && /^-?\d+(\.\d+)?$/.test(v.trim()) ? rs(parseFloat(v)) : v || "—";
@@ -120,10 +123,14 @@ const DeductionEntryTrial: React.FC = () => {
     setLoading(true);
     const mine = ticket.current;
     try {
-      const list = await getDeductions(
-        { vlcid: vlcId, reftype: typeCode, from, to },
-        TRIAL_LIST_PATH,
-      );
+      const [found, heads] = await Promise.all([
+        getDeductions(
+          { vlcid: vlcId, reftype: typeCode, from, to },
+          TRIAL_LIST_PATH,
+        ),
+        getPriorityList(),
+      ]);
+      const list = found.map((r) => cutByPriority(r, heads, typeCode));
       if (mine !== ticket.current) return;
       setRows(list);
       setTyped(
@@ -143,18 +150,17 @@ const DeductionEntryTrial: React.FC = () => {
   const view = useMemo(
     () =>
       rows.map((row) => {
-        const text = typed[row.farmerId] ?? two(row.deduction);
-        return { row, text, calc: calcRow(row, toNum(text), isZero) };
+        const raw = typed[row.farmerId] ?? two(row.deduction);
+        const amount = limitDeduction(row, toNum(raw), isZero);
+        const text = toNum(raw) === amount ? raw : two(amount);
+        return { row, text, calc: calcRow(row, amount, isZero) };
       }),
     [rows, typed, isZero],
   );
 
   const totals = useMemo(
     () => ({
-      deduction: view.reduce(
-        (s, v) => s + (v.calc.error ? 0 : toNum(v.text)),
-        0,
-      ),
+      deduction: view.reduce((s, v) => s + toNum(v.text), 0),
       payable: view.reduce((s, v) => s + v.calc.payable, 0),
     }),
     [view],
@@ -165,9 +171,7 @@ const DeductionEntryTrial: React.FC = () => {
 
   const commit = (id: string) => {
     const v = view.find((x) => x.row.farmerId === id);
-    if (!v) return;
-
-    if (!v.calc.error) setText(id, two(toNum(v.text)));
+    if (v) setText(id, two(toNum(v.text)));
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>, id: string) => {
@@ -182,7 +186,6 @@ const DeductionEntryTrial: React.FC = () => {
 
   const submit = async () => {
     if (saving || !loaded || view.length === 0) return;
-    if (view.some((v) => v.calc.error)) return;
     setSaving(true);
     try {
       const reply = await saveDeductions({
@@ -195,7 +198,7 @@ const DeductionEntryTrial: React.FC = () => {
       });
       toast(reply || "Deduction saved");
       setSaving(false);
-      await show(); // like the old portal: the list is loaded again after saving
+      await show();
     } catch (e) {
       setError(msg(e, "The deduction could not be saved."));
     } finally {
@@ -295,9 +298,7 @@ const DeductionEntryTrial: React.FC = () => {
                 className="h-11 w-full min-w-0 bg-ok px-3 text-white hover:bg-ok/90 sm:px-4"
                 icon={<Save size={16} />}
                 loading={saving}
-                disabled={
-                  !loaded || view.length === 0 || view.some((v) => v.calc.error)
-                }
+                disabled={!loaded || view.length === 0}
                 onClick={() => void submit()}
               >
                 Submit
@@ -385,24 +386,14 @@ const DeductionEntryTrial: React.FC = () => {
                                 min="0"
                                 step="any"
                                 aria-label={`Deduction for farmer ${row.farmerId}`}
-                                aria-invalid={calc.error ? true : undefined}
                                 value={text}
                                 onChange={(e) =>
                                   setText(row.farmerId, e.target.value)
                                 }
                                 onBlur={() => commit(row.farmerId)}
                                 onKeyDown={(e) => onKey(e, row.farmerId)}
-                                className={cn(
-                                  "h-10 text-right",
-                                  calc.error &&
-                                    "border-danger focus:border-danger focus:ring-danger/15",
-                                )}
+                                className="h-10 text-right"
                               />
-                              {calc.error && (
-                                <span className="mt-1 block text-left text-xs text-danger">
-                                  {calc.error}
-                                </span>
-                              )}
                             </div>
                           </td>
                           <td
