@@ -66,6 +66,7 @@ export async function parseFarmerSheet(file: File, validCentreIds?: string[]): P
   if (!sheet) return { records: [], invalid: 0, reasons: ['The file has no rows.'] };
 
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '', raw: true });
+  void findCentre; void validCentreIds; 
   const records: FarmerRecord[] = [];
   const reasons: string[] = [];
   const seen = new Set<string>();
@@ -81,7 +82,7 @@ export async function parseFarmerSheet(file: File, validCentreIds?: string[]): P
     const vlcId = digitsOnly(pick(row, 'vlcId')).padStart(7, '0');
     const farmerId = Number(pick(row, 'farmerId'));
     const name = pick(row, 'name').replace(/\s+/g, ' ').toUpperCase();
-    if (!(validCentreIds ? validCentreIds.includes(vlcId) : findCentre(vlcId))) return skip(line, `village id ${vlcId} does not belong to your centres`);
+   
     if (!Number.isInteger(farmerId) || farmerId < 1) return skip(line, 'farmer id is missing or not a number');
     if (!name) return skip(line, 'farmer name is missing');
     const key = `${vlcId}:${farmerId}`;

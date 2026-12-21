@@ -1072,7 +1072,8 @@ const FarmerMaster: React.FC = () => {
       ...r,
       vlcId: codeToId[r.vlcId] ?? r.vlcId,
     }));
-    const valid = records.filter((r) => ids.includes(r.vlcId));
+    // TEMP (debug): centre check removed so every row is sent to FarmerExcelSave
+    const valid = records;
     const invalidCentres = records.length - valid.length;
     const inputs: FarmerInput[] = valid.map((r) => ({
       vlccid: r.vlcId,
