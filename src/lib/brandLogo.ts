@@ -4,44 +4,49 @@ import { getProfileFromSession } from "../services/profile/profile.api";
 export interface BrandLogo {
   key: string;
   name: string;
-  /** the logo to use (the first one that really exists) */
   src: string;
-  /** tried one after the other when `src` cannot be loaded */
+
   fallbacks: string[];
 }
 
-/**
- * Own logos live in public/logos. A transparent PNG (background removed) is preferred; the older .jpeg is the fallback,
- * so either file works. Put the file in public/logos as numax.png / nutrrymist.png.
- */
-const BRANDS: Array<{ key: string; name: string; test: RegExp; files: string[] }> =
-  [
-    {
-      key: "numax",
-      name: "Numax",
-      test: /numax/i,
-      files: ["logos/numax.png", "logos/numax.jpeg"],
-    },
-    {
-      key: "nutrymist",
-      name: "NutryMist",
-      test: /nutr[yr]+mist|nutrition/i,
-      files: ["logos/nutrrymist.png", "logos/nutrrymist.jpeg"],
-    },
-  ];
+const BRANDS: Array<{
+  key: string;
+  name: string;
+  ids: string[];
 
-/** STIPL logo for every login that has no logo of its own. Put it in public/logos (stipl.jpeg / stipl.png) or anywhere under src/assets. */
-const bundledStipl = Object.values(
-  import.meta.glob("../assets/**/stipl.{jpeg,jpg,png}", {
+  test?: RegExp;
+  files: string[];
+}> = [
+  {
+    key: "numax",
+    name: "Numax",
+    ids: ["191"],
+    files: ["logos/numax.png", "logos/numax.jpeg"],
+  },
+  {
+    key: "nutrymist",
+    name: "NutryMist",
+    ids: ["208"],
+    test: /nutr[yr]+mist|nutrition/i,
+    files: ["logos/nutrrymist.png", "logos/nutrrymist.jpeg"],
+  },
+];
+
+const bundledLogicShell = Object.values(
+  import.meta.glob("../assets/**/logicshell.{jpeg,jpg,png}", {
     eager: true,
     query: "?url",
     import: "default",
   }) as Record<string, string>,
 );
 const DEFAULT_BRAND = {
-  key: "stipl",
-  name: "STIPL",
-  files: ["logos/stipl.jpeg", "logos/stipl.png", "logos/stipl.jpg"],
+  key: "logicshell",
+  name: "LogicShell",
+  files: [
+    "logos/logicshell.jpeg",
+    "logos/logicshell.png",
+    "logos/logicshell.jpg",
+  ],
 };
 
 const absolute = (path: string): string => {
@@ -57,7 +62,8 @@ const absolute = (path: string): string => {
 const found = new Map<string, string>();
 const probing = new Set<string>();
 function probe(key: string, urls: string[]): void {
-  if (found.has(key) || probing.has(key) || typeof Image === "undefined") return;
+  if (found.has(key) || probing.has(key) || typeof Image === "undefined")
+    return;
   probing.add(key);
   const next = (i: number) => {
     if (i >= urls.length) {
@@ -75,10 +81,10 @@ function probe(key: string, urls: string[]): void {
   next(0);
 }
 
-/** The logo of the logged-in dairy: Numax / NutryMist have their own, every other login gets the STIPL logo. */
 export function getBrandLogo(): BrandLogo | null {
   let text = "";
   let serverLogo = "";
+  let loginId = "";
   try {
     const s = getSession();
     const p = getProfileFromSession();
@@ -86,15 +92,19 @@ export function getBrandLogo(): BrandLogo | null {
       .filter(Boolean)
       .join(" ");
     serverLogo = p.logoUrl || "";
+    loginId = String(p.id ?? "").trim();
   } catch {
     /* no login yet */
   }
-  // Numax / NutryMist use their own logo; every other login uses the STIPL logo
-  const hit = BRANDS.find((b) => b.test.test(text)) ?? DEFAULT_BRAND;
+
+  const hit =
+    BRANDS.find((b) =>
+      b.ids.length ? b.ids.includes(loginId) : b.test?.test(text),
+    ) ?? DEFAULT_BRAND;
   const urls = [
     ...hit.files.map(absolute),
-    ...(hit.key === "stipl" ? bundledStipl : []),
-    ...(serverLogo && hit.key !== "stipl" ? [serverLogo] : []),
+    ...(hit.key === "logicshell" ? bundledLogicShell : []),
+    ...(serverLogo && hit.key !== "logicshell" ? [serverLogo] : []),
   ];
   probe(hit.key, urls);
   const src = found.get(hit.key) ?? urls[0]!;
@@ -110,7 +120,11 @@ export function getBrandLogo(): BrandLogo | null {
 export const isCenteredBrand = (): boolean => true;
 
 /** <img> for the HTML of print / PDF windows. If the file is missing the image just disappears. */
-export function brandImgHtml(b: BrandLogo | null, height = 40, maxWidth = 150): string {
+export function brandImgHtml(
+  b: BrandLogo | null,
+  height = 40,
+  maxWidth = 150,
+): string {
   if (!b) return "";
   const q = (v: string) => v.replace(/"/g, "&quot;");
   const fb = q(b.fallbacks.join("|"));
