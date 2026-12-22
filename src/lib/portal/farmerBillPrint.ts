@@ -9,18 +9,18 @@ import {
   type BrandLogo,
 } from "../brandLogo";
 
-/** Header block of the printed Farmer Bill (dairy name on top, then village / period). */
 export interface BillPrintInfo {
   dairy: string;
   villageId: string;
   villageName: string;
-  /** e.g. 01-10-2026 */
   from: string;
   to: string;
-  /** contact details of the dairy (from the login profile) - shown under the dairy name */
   address?: string;
   phone?: string;
   gst?: string;
+  columns?: boolean;
+ 
+  layout?: "columns" | "rows";
 }
 
 const KEYS: Array<keyof BillShift> = ["wt", "fat", "snf", "rate", "amt"];
@@ -41,6 +41,184 @@ const contactLine = (i: BillPrintInfo) =>
   [i.phone ? `Ph: ${i.phone}` : "", i.gst ? `GST: ${i.gst}` : ""]
     .filter(Boolean)
     .join("  |  ");
+
+export interface SummaryCell {
+  label: string;
+  value: string;
+
+  kind?: "total" | "net";
+}
+
+
+export interface SummaryRow {
+  group: number;
+  cells: Array<SummaryCell | undefined>;
+}
+
+const ROW_CELLS = 4;
+
+export function summaryColumns(b: FarmerBillData) {
+  const { liters, amounts } = b.totals;
+  const heads = b.extras?.heads ?? [];
+  const sum = (list: number[]) => list.reduce((a, n) => a + n, 0);
+  const cell = (label: string, n: number): SummaryCell => ({
+    label,
+    value: n.toFixed(2),
+  });
+  const side = (nature: "Addition" | "Deduction") =>
+    heads.filter((h) => h.nature === nature);
+  const total = (nature: "Addition" | "Deduction") =>
+    sum(side(nature).map((h) => h.amount));
+  const billAmount = sum(Object.values(amounts));
+  const columns: SummaryCell[][] = [
+    [
+      cell("Cow Liter", liters.Cow ?? 0),
+      cell("Buff Liter", liters.Buff ?? 0),
+      cell("Mix Liter", liters.Mix ?? 0),
+      cell("Total Liter", sum(Object.values(liters))),
+    ],
+    [
+      cell("Cow Amt", amounts.Cow ?? 0),
+      cell("Buff Amt", amounts.Buff ?? 0),
+      cell("Mix Amt", amounts.Mix ?? 0),
+      cell("Total Amount", billAmount),
+    ],
+    side("Addition").map((h) => cell(h.name, h.amount)),
+    side("Deduction").map((h) => cell(h.name, h.amount)),
+  ];
+  const rows = Array.from(
+    { length: Math.max(...columns.map((c) => c.length)) },
+    (_, i) => columns.map((c) => c[i]),
+  );
+  const totals = [
+    cell("Bill Amount", billAmount),
+    cell("Total Addition", total("Addition")),
+    cell("Total Deduction", total("Deduction")),
+    {
+      label: "Payable Amount",
+      value: b.net ?? (billAmount + total("Addition") - total("Deduction")).toFixed(2),
+    },
+  ];
+  return { titles: ["Liter", "Amount", "Addition", "Deduction"], rows, totals };
+}
+
+
+export function summaryRows(b: FarmerBillData): SummaryRow[] {
+  const { liters, amounts } = b.totals;
+  const heads = b.extras?.heads ?? [];
+  const sum = (list: number[]) => list.reduce((a, n) => a + n, 0);
+  const cell = (
+    label: string,
+    n: number | string,
+    kind?: SummaryCell["kind"],
+  ): SummaryCell => ({
+    label,
+    value: typeof n === "number" ? n.toFixed(2) : n,
+    ...(kind ? { kind } : {}),
+  });
+  const side = (nature: "Addition" | "Deduction") =>
+    heads.filter((h) => h.nature === nature);
+  const totalOf = (nature: "Addition" | "Deduction") =>
+    sum(side(nature).map((h) => h.amount));
+
+  const totalLiter = sum(Object.values(liters));
+  const billAmount = sum(Object.values(amounts));
+  const addition = totalOf("Addition");
+  const deduction = totalOf("Deduction");
+  const net = b.net ?? (billAmount + addition - deduction).toFixed(2);
+
+  const out: SummaryRow[] = [];
+  const push = (group: number, cells: Array<SummaryCell | undefined>) =>
+    out.push({
+      group,
+      cells: Array.from({ length: ROW_CELLS }, (_, i) => cells[i]),
+    });
+
+  push(0, [
+    cell("Cow Liter", liters.Cow ?? 0),
+    cell("Buff Liter", liters.Buff ?? 0),
+    cell("Mix Liter", liters.Mix ?? 0),
+    cell("Total Liter", totalLiter, "total"),
+  ]);
+  push(1, [
+    cell("Cow Amt", amounts.Cow ?? 0),
+    cell("Buff Amt", amounts.Buff ?? 0),
+    cell("Mix Amt", amounts.Mix ?? 0),
+    cell("Total Amt", billAmount, "total"),
+  ]);
+
+ 
+  const headBlock = (
+    group: number,
+    nature: "Addition" | "Deduction",
+    totalLabel: string,
+    total: number,
+    // shown in the total column on the first line, above this block's total
+    above?: SummaryCell,
+  ) => {
+    const cells = side(nature).map((h) => cell(h.name, h.amount));
+    const lineCount = Math.max(
+      above ? 2 : 1,
+      Math.ceil(cells.length / (ROW_CELLS - 1)),
+    );
+    for (let line = 0; line < lineCount; line++) {
+      const mine: Array<SummaryCell | undefined> = cells.slice(
+        line * (ROW_CELLS - 1),
+        (line + 1) * (ROW_CELLS - 1),
+      );
+      while (mine.length < ROW_CELLS - 1) mine.push(undefined);
+      mine.push(
+        line === lineCount - 1
+          ? cell(totalLabel, total, "total")
+          : line === 0
+            ? above
+            : undefined,
+      );
+      push(group, mine);
+    }
+  };
+  headBlock(2, "Addition", "Total Addition", addition);
+  headBlock(
+    3,
+    "Deduction",
+    "Total Deduction",
+    deduction,
+    cell("Total Balance", billAmount + addition, "total"),
+  );
+
+  push(4, [undefined, undefined, undefined, cell("Net Amt", net, "net")]);
+  return out;
+}
+
+function rowsHtml(b: FarmerBillData): string {
+  const rows = summaryRows(b);
+  const td = (p: SummaryCell | undefined) =>
+    p
+      ? `<td class="${p.kind ?? ""}"><span>${esc(p.label)}</span><b>${esc(p.value)}</b></td>`
+      : "<td></td>";
+  return `<tbody>${rows
+    .map(
+      (r, i) =>
+        `<tr class="${i > 0 && rows[i - 1].group !== r.group ? "gs" : ""}">${r.cells.map(td).join("")}</tr>`,
+    )
+    .join("")}</tbody>`;
+}
+
+function columnsHtml(b: FarmerBillData): string {
+  const { titles, rows, totals } = summaryColumns(b);
+  const td = (p: SummaryCell | undefined, cls = "") =>
+    p
+      ? `<td class="${cls}"><span>${esc(p.label)}</span><b>${esc(p.value)}</b></td>`
+      : "<td></td>";
+  return `<thead><tr>${titles.map((t) => `<th>${t}</th>`).join("")}</tr></thead><tbody>${rows
+    .map((r) => `<tr>${r.map((p) => td(p)).join("")}</tr>`)
+    .join("")}${totals
+    .map(
+      (p, i) =>
+        `<tr><td colspan="3"></td>${td(p, i === totals.length - 1 ? "net" : "")}</tr>`,
+    )
+    .join("")}</tbody>`;
+}
 
 function billHtml(
   b: FarmerBillData,
@@ -87,16 +265,12 @@ function billHtml(
       </thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div class="scroll"><table class="sum"><tbody>${summary}</tbody></table></div>
+    <div class="scroll"><table class="sum">${i.layout === "rows" ? rowsHtml(b) : i.columns ? columnsHtml(b) : `<tbody>${summary}</tbody>`}</table></div>
     <div class="sign"><span>Center Incharge Signature :</span><span>Producer Signature :</span></div>
     <footer><span>${brand ? esc(i.dairy) : "SmartX · Data from the SmartX portal"}</span></footer>
   </section>`;
 }
 
-/**
- * Print Bill: the bill opens in a NEW TAB as a normal page (the same content that Show Record shows).
- * Nothing is printed by itself - the print dialog opens only when the person clicks "Print Bill" on that page.
- */
 const BILL_CSS = `
 
     :root { color-scheme: light; --deep:#0b1a3d; --brand:#2563eb; --line:#cddbf3; --soft:#f1f5fe; --mute:#5b6b8f; }
@@ -139,6 +313,8 @@ const BILL_CSS = `
     table.sum td.net { background: #e3ecfd !important; border-top: 2px solid var(--brand); }
     table.sum td.net span { color: var(--deep); font-weight: 800; }
     table.sum td.net b { font-size: 14px; }
+    table.sum td.total span, table.sum td.total b { font-weight: 800; color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
+    table.sum tr.gs td { border-top: 2px solid var(--line); }
     .sign { display: flex; justify-content: space-between; gap: 40px; margin-top: 40px; color: var(--mute); font-size: 11px; }
     .sign span { flex: 1; padding-top: 5px; border-top: 1px dashed var(--line); text-align: center; }
     footer { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--mute); font-size: 10px; }
@@ -206,20 +382,26 @@ const PAGE_CSS = `
 
 const SHEET_H = 1010;
 
-function printHeight(b: FarmerBillData): number {
+function printHeight(b: FarmerBillData, i: BillPrintInfo): number {
+  const sumRows =
+    i.layout === "rows"
+      ? summaryRows(b).length
+      : i.columns
+        ? 1 + summaryColumns(b).rows.length + summaryColumns(b).totals.length
+        : b.summary.length;
   return (
     70 +
-    5 + // header
-    21 +
-    6 + // chips
-    (2 + b.lines.length) * 16 +
-    2 + // main table
     5 +
-    b.summary.length * 20 +
-    2 + // summary table
+    21 +
+    6 +
+    (2 + b.lines.length) * 16 +
+    2 +
+    5 +
+    sumRows * 20 +
+    2 +
     34 +
-    18 + // signature (space to sign + line)
-    8 // space under the bill
+    18 +
+    8
   );
 }
 
@@ -227,12 +409,12 @@ interface Sheet {
   items: Array<{ bill: FarmerBillData; zoom: number }>;
 }
 
-function planSheets(bills: FarmerBillData[]): Sheet[] {
+function planSheets(bills: FarmerBillData[], info: BillPrintInfo): Sheet[] {
   const sheets: Sheet[] = [];
   let cur: Sheet = { items: [] };
   let used = 0;
   for (const bill of bills) {
-    const h = printHeight(bill);
+    const h = printHeight(bill, info);
     const zoom = h > SHEET_H ? Math.max(0.45, SHEET_H / h) : 1;
     const eff = h * zoom;
     if (cur.items.length && (cur.items.length >= 2 || used + eff > SHEET_H)) {
@@ -261,7 +443,7 @@ export function printFarmerBills(
   });
   const count = `${bills.length} farmer bill${bills.length === 1 ? "" : "s"}`;
 
-  const sheetsHtml = planSheets(bills)
+  const sheetsHtml = planSheets(bills, info)
     .map(
       (sh) =>
         `<div class="sheet${sh.items.length === 2 ? " two" : ""}">${sh.items
@@ -361,23 +543,22 @@ export async function downloadFarmerBills(
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const M = 62; // left / right margin: the bill box is centred and narrower than the page
-  const TOP = 30; // top of every page
-  const BOTTOM = H - 30; // nothing is drawn below this line
-  const GAP = 16; // space between two bills on the same page
+  const M = 62;
+  const TOP = 30;
+  const BOTTOM = H - 30;
+  const GAP = 16;
   const line = {
     lineColor: [0, 0, 0] as [number, number, number],
     lineWidth: 0.5,
   };
 
-  // A4 portrait: two 7-day farmer bills fit on one page with room to spare
   const TABLE_FONT = 8;
   const TABLE_PAD = 2.3;
   const SUM_FONT = 8.5;
   const SUM_PAD = 3.2;
   const rowH = TABLE_FONT * 1.15 + TABLE_PAD * 2;
   const sumRowH = SUM_FONT * 1.15 + SUM_PAD * 2;
-  const HEADER_H = 66; // dairy name, address / contact, village + farmer lines
+  const HEADER_H = 66;
   const SIGN_H = 50;
 
   const flexOf = (b: FarmerBillData) =>
@@ -388,7 +569,6 @@ export async function downloadFarmerBills(
       1,
       Math.max(0.5, (BOTTOM - TOP - HEADER_H - SIGN_H - 8) / flexOf(b)),
     );
-  /** Height this farmer bill will need (a little extra is kept so it never gets cut). */
   const heightOf = (b: FarmerBillData) =>
     HEADER_H + flexOf(b) * fitOf(b) + SIGN_H + 4;
 
@@ -412,7 +592,6 @@ export async function downloadFarmerBills(
     doc.text(value, start + lw, y);
   };
 
-  /** Draws one farmer bill starting at y. Returns the y where it ends. */
   const drawBill = (b: FarmerBillData, y0: number): number => {
     const k = fitOf(b);
     doc.setTextColor(0);
@@ -433,7 +612,6 @@ export async function downloadFarmerBills(
     doc.setFontSize(9.5);
     doc.text("Farmer Bill", W / 2, hy + 12, { align: "center" });
     if (logo) {
-      // own logo of the dairy, top left (keeps its shape)
       const lk = Math.min(110 / logo.w, 40 / logo.h);
       doc.addImage(logo.data, logo.format, M, y0, logo.w * lk, logo.h * lk);
     }
@@ -531,7 +709,6 @@ export async function downloadFarmerBills(
     return y + 14;
   };
 
-  // pages: at most 2 farmers, only if both fit; a bigger farmer is alone on his page
   const pages: FarmerBillData[][] = [];
   let curPage: FarmerBillData[] = [];
   let usedH = 0;
@@ -554,7 +731,6 @@ export async function downloadFarmerBills(
     if (n > 0) doc.addPage();
     const end1 = drawBill(pg[0], TOP);
     if (pg[1]) {
-      // the free space of the page goes between the two farmers, with a cut line in the middle of it
       const free = Math.max(
         GAP,
         BOTTOM - TOP - heightOf(pg[0]) - heightOf(pg[1]),

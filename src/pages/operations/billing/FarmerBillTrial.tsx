@@ -35,7 +35,6 @@ import {
   type BillShift,
   type FarmerBillData,
 } from "../../../services/billing/farmerBill.api.ts";
-// Farmer Bill Trial has its own service (MilkBillProcessMATrial)
 import {
   buildTrialBills,
   getTrialBillData,
@@ -50,7 +49,9 @@ import {
 import {
   downloadFarmerBills,
   printFarmerBills,
+  summaryRows,
   type BillPrintInfo,
+  type SummaryCell,
 } from "../../../lib/portal/farmerBillPrint";
 import { getSession } from "../../../services/session";
 import { getBrandLogo } from "../../../lib/brandLogo";
@@ -85,6 +86,59 @@ const BILL_GROUPS = [
 
 const HEAD = "border border-line bg-soft px-2 py-1.5 text-center font-bold";
 const CELL = "border border-line px-2 py-1.5 text-center";
+
+const SummaryValue: React.FC<{ cell?: SummaryCell }> = ({ cell }) => (
+  <td
+    className={cn(
+      "w-1/4 border border-line px-3 py-1.5",
+      cell?.kind === "net" && "bg-soft",
+    )}
+  >
+    {cell && (
+      <span className="flex justify-between gap-3">
+        <span
+          className={cn(
+            "text-mute",
+            cell.kind === "total" && "font-bold text-ink",
+            cell.kind === "net" && "font-bold text-ink",
+          )}
+        >
+          {cell.label}:
+        </span>
+        <b className={cn(cell.kind === "net" && "text-base")}>
+          {cell.value}
+        </b>
+      </span>
+    )}
+  </td>
+);
+
+
+const SummaryTable: React.FC<{ bill: FarmerBillData }> = ({ bill }) => {
+  const rows = summaryRows(bill);
+  return (
+    <div className="mx-auto w-full max-w-[880px] overflow-x-auto px-3 pb-3">
+      <table className="w-full min-w-[680px] border-collapse text-[13px] tnum">
+        <tbody>
+          {rows.map((row, i) => (
+            <tr
+              key={i}
+              className={
+                i > 0 && rows[i - 1].group !== row.group
+                  ? "[&>td]:border-t-2"
+                  : ""
+              }
+            >
+              {row.cells.map((cell, j) => (
+                <SummaryValue key={j} cell={cell} />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 const BillCard: React.FC<{ bill: FarmerBillData; range: string }> = ({
   bill,
@@ -156,42 +210,7 @@ const BillCard: React.FC<{ bill: FarmerBillData; range: string }> = ({
       </table>
     </div>
 
-    <div className="mx-auto w-full max-w-[880px] overflow-x-auto px-3 pb-3">
-      <table className="w-full min-w-[680px] border-collapse text-[13px] tnum">
-        <tbody>
-          {bill.summary.map((row, i) => (
-            <tr key={i}>
-              {row.map((p, j) => {
-                const net = /net\s*payment/i.test(p.label);
-                return (
-                  <td
-                    key={`${p.label}${j}`}
-                    colSpan={
-                      j === row.length - 1 && row.length < 4
-                        ? 5 - row.length
-                        : 1
-                    }
-                    className={cn(
-                      "w-1/4 border border-line px-3 py-1.5",
-                      net && "bg-soft",
-                    )}
-                  >
-                    <span className="flex justify-between gap-3">
-                      <span
-                        className={cn("text-mute", net && "font-bold text-ink")}
-                      >
-                        {p.label}:
-                      </span>
-                      <b className={net ? "text-base" : ""}>{p.value}</b>
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <SummaryTable bill={bill} />
 
     <div className="mx-auto grid w-full max-w-[880px] gap-4 px-4 pb-4 pt-5 text-xs text-mute sm:grid-cols-2">
       <p className="border-t border-dashed border-line pt-1.5 text-center">
@@ -321,7 +340,6 @@ const FarmerBillTrial: React.FC = () => {
       await namesReady;
       await holdLoader(startedAt);
       if (mine !== ticket.current) return;
-      // only what the Trial API sent (no extra heads from other APIs)
       const list = named(
         await buildTrialBills(raw, extended, { stationId: vlc, from, to }),
       );
@@ -369,7 +387,6 @@ const FarmerBillTrial: React.FC = () => {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 120);
-      // the server text is shown only when it is plain English
       toast(
         note && /^[\x20-\x7E]+$/.test(note) && !/^[{[]/.test(note)
           ? note
@@ -389,6 +406,7 @@ const FarmerBillTrial: React.FC = () => {
     if (kind === "print" || kind === "download") {
       const label = vlcLabel(applied.vlc);
       const info: BillPrintInfo = {
+        layout: "rows",
         dairy: getSession()?.mccName || "SmartX Dairy",
         villageId: applied.vlc,
         villageName: label.split(" | ")[0] || label,
