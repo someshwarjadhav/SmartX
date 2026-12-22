@@ -673,7 +673,7 @@ const FarmerList: React.FC<ListProps> = ({
       width: 220,
       cell: (r) => (
         <span className="flex items-center gap-3">
-          <Avatar name={r.name} size="sm" />
+         
           <span className="min-w-0 truncate font-semibold">{r.name}</span>
         </span>
       ),

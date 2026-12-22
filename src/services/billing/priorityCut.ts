@@ -7,6 +7,17 @@ const TOTAL_DEDUCTIONS = "totaldeductions";
 
 const roundDown = (v: number): number => Math.floor(v / 10) * 10;
 
+export function shareByPriority(amounts: number[], available: number): number[] {
+  const wanted = money(amounts.reduce((s, a) => s + Math.max(0, a), 0));
+  let left = wanted > available ? roundDown(Math.max(0, available)) : wanted;
+  return amounts.map((a) => {
+    if (a <= 0) return a;
+    const cut = money(Math.min(left, a));
+    left = money(left - cut);
+    return cut;
+  });
+}
+
 export function cutByPriority(
   row: DeductionRow,
   heads: DeductionHead[],
@@ -28,14 +39,13 @@ export function cutByPriority(
   const wanted = money(cuts.reduce((s, c) => s + c.amount, 0));
   const available = Math.max(0, money(final + wanted));
   const short = wanted > available;
-  let left = short ? roundDown(available) : wanted;
+  cuts.sort((a, b) => a.rank - b.rank);
+  const shares = shareByPriority(cuts.map((c) => c.amount), available);
   let total = 0;
-  for (const c of cuts.sort((a, b) => a.rank - b.rank)) {
-    const cut = money(Math.min(left, c.amount));
-    left = money(left - cut);
-    total = money(total + cut);
-    extras[c.key] = two(cut);
-  }
+  cuts.forEach((c, i) => {
+    total = money(total + shares[i]!);
+    extras[c.key] = two(shares[i]!);
+  });
 
   const totalKey = Object.keys(extras).find((k) => norm(k) === TOTAL_DEDUCTIONS);
   if (totalKey) {
