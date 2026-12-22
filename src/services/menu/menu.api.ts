@@ -303,11 +303,16 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     to: "/billing/cash-payment-summary",
     aliases: ["cashpaymentsummary", "cashpaymentsummarysinglecode"],
   },
+  {
+    to: "/billing/bank-payment-summary",
+    // the portal menu may still send the old "...Trial" form name for this page
+    aliases: ["bankpaymentsummary", "bankpaymentsummarytrial", "bankpaymentsummarytrail", "paymentsummarytrial"],
+  },
   { to: "/billing/standard-deduction", aliases: ["commissionmaster", "standarddeduction"] },
   { to: "/billing/vlc-standard-deduction", aliases: ["commissionmasterowner", "vlcstandarddeduction"] },
   {
-    to: "/billing/bank-payment-summary",
-    aliases: ["paymentsummarysinglecode", "bankpaymentsummary"],
+    to: "/billing/payment-summary",
+    aliases: ["paymentsummary", "paymentsummarysinglecode"],
   },
   {
     to: "/billing/cattlefeed-farmer-bill",

@@ -34,6 +34,15 @@ const labelFor = (route: string) =>
 
 const RATE_MASTER_ROUTE = "/master/excel-rate-upload";
 
+/** Pages whose menu name is fixed here, whatever the portal menu calls them. */
+const FIXED_LABELS: Record<string, string> = {
+  "/billing/payment-summary": "Payment Summary",
+  "/billing/bank-payment-summary": "Bank Payment Summary",
+};
+
+/** Forms removed from the app: hidden even if the portal menu still sends them. */
+const REMOVED_FORMS = /^cashpaymentsummary(trial|trail)$/;
+
 const TANKER_MODULE = "tankerdispatch";
 const TANKER_PAGES: Record<string, string> = {
   milkpurchaseparty: "/portal/tanker-dispatch/milkpurchaseparty",
@@ -68,6 +77,11 @@ export function buildNav(tree: MenuNode[]): NavSection[] {
     moduleTitle: string,
     apiIndex: number,
   ): { leaf: NavLeaf; order: number } | null => {
+    if (
+      REMOVED_FORMS.test(norm(node.title)) ||
+      REMOVED_FORMS.test(norm(urlKey(node.url)))
+    )
+      return null;
     const tankerTo =
       !mod && norm(moduleTitle) === TANKER_MODULE
         ? (TANKER_PAGES[norm(node.title)] ?? TANKER_PAGES[urlKey(node.url)])
@@ -113,7 +127,7 @@ export function buildNav(tree: MenuNode[]): NavSection[] {
     const label =
       to === RATE_MASTER_ROUTE
         ? "Rate Master"
-        : node.title || sf?.name || labelFor(to) || "Menu";
+        : FIXED_LABELS[to] || node.title || sf?.name || labelFor(to) || "Menu";
     return {
       leaf: { to, label, hint: hintFor(to) ?? moduleTitle, built, portalPath },
       order,

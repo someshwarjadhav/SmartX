@@ -13,6 +13,7 @@ import {
   type BillPair,
   type FarmerBillData,
 } from "./farmerBill.api";
+import { plantIdOf } from "./cattleFeed.api";
 import { headAmount, typeFromSubType, type HeadRates } from "./deductionCalc";
 import { getFarmers as getStandardRates } from "./standardDeduction.api";
 
@@ -163,7 +164,7 @@ function checkReply(reply: unknown): unknown {
 
 
 const trialQuery = (from: string, to: string, stationId: string): string =>
-  `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}`;
+  `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}&plantid=${encodeURIComponent(plantIdOf())}`;
 
 async function trialOnce(
   from: string,

@@ -56,7 +56,8 @@ export const DPU = {
   milkBillProcessMA: "/Login/MilkBillProcessMA",
   milkBillProcessMATrial: "/Login/MilkBillProcessMATrial", // Farmer Bill Trial
   getMilkBillFreeze: "/Login/GetMilkBillFreeze",
-  milkBillPaySummMA: "/Login/MilkBillPaySummMA",
+  milkBillPaySummMA: "/Login/MilkBillPaySummMA", //         Payment Summary
+  bankPaymentSummary: "/Login/bankPaymentSummary", //       GET    Bank Payment Summary (fromdate, todate, stationid, plantid)
   // settings (Mobile App Settings + DPU Settings)
   saveDairyMenu: "/Login/SaveDairyMenu",
   getDairyMenu: "/Login/GetDairyMenu",

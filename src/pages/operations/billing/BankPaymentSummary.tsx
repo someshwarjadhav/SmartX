@@ -24,7 +24,6 @@ import { PlantSelectField } from "../../../components/operations/ReportFilters";
 import { useToast } from "../../../context/ToastContext";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
 import { nf, todayISO } from "../../../lib/portal/format";
-import { PAYMENT_AVERAGE } from "../../../config/averageMode";
 import { cn } from "../../../lib/portal/cn";
 import {
   exportCSV,
@@ -35,18 +34,18 @@ import {
 import { exportBansiPaymentExcel } from "../../../assets/excel/bansiPaymentExcel";
 import { excelLayout } from "../../../assets/excel/bansiExcel";
 import {
-  getPaymentSummary,
-  PAY_TYPES,
-  type PayResult,
-  type PayRow,
-  type PayType,
+  getBankPaymentSummary,
+  BANK_PAY_TYPES,
+  type BankPayResult,
+  type BankPayRow,
+  type BankPayType,
 } from "../../../services/billing/bankPaymentSummary.api.ts";
 import { clipTitle } from "../../../lib/clipTitle";
 import { filterRows } from "../../../lib/tableSearch";
 
 const dmy = (s: string) => s.split("-").reverse().join("-");
 const f2 = (n: number) => n.toFixed(2);
-const sum = (rows: PayRow[], pick: (r: PayRow) => number) =>
+const sum = (rows: BankPayRow[], pick: (r: BankPayRow) => number) =>
   rows.reduce((a, r) => a + pick(r), 0);
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -63,15 +62,15 @@ const BankPaymentSummary: React.FC = () => {
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const plantCentres = centres.filter((c) => belongs(c.id));
 
-  const [type, ] = useState<PayType>("farmer");
+  const [type, ] = useState<BankPayType>("farmer");
   const [picked, setPicked] = useState<string[]>([]);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const [result, setResult] = useState<PayResult | null>(null);
+  const [result, setResult] = useState<BankPayResult | null>(null);
   const [applied, setApplied] = useState({
-    type: "farmer" as PayType,
+    type: "farmer" as BankPayType,
     from: "",
     to: "",
     vlcs: [] as string[],
@@ -96,13 +95,13 @@ const BankPaymentSummary: React.FC = () => {
         r.bankName,
         r.accountNo,
         r.ifsc,
-        r.avgFat,
-        r.avgSnf,
-        r.avgRate,
-        r.totalQty,
-        r.totalAmount,
-        r.totalIncentive,
+        r.contact,
+        r.billAmount,
+        r.remaining,
         r.deduction,
+        ...Object.values(r.heads),
+        r.totalAdditions,
+        r.totalDeductions,
         r.payable,
       ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,30 +113,27 @@ const BankPaymentSummary: React.FC = () => {
   const shown = rows.slice((current - 1) * pageSize, current * pageSize);
   const ready = status === "ready" && allRows.length > 0;
 
-  const totals = useMemo(() => {
-    const qty = sum(rows, (r) => r.totalQty);
-    const amount = sum(rows, (r) => r.totalAmount);
-
-    const simple = PAYMENT_AVERAGE === "simple";
-    const wavg = (pick: (r: PayRow) => number) =>
-      simple
-        ? rows.length
-          ? sum(rows, pick) / rows.length
-          : 0
-        : qty
-          ? sum(rows, (r) => pick(r) * r.totalQty) / qty
-          : 0;
-    return {
-      qty,
-      amount,
-      avgFat: wavg((r) => r.avgFat),
-      avgSnf: wavg((r) => r.avgSnf),
-      avgRate: simple ? wavg((r) => r.avgRate) : qty ? amount / qty : 0,
-      incentive: sum(rows, (r) => r.totalIncentive),
-      deduction: sum(rows, (r) => r.deduction),
-      payable: sum(rows, (r) => r.payable),
-    };
-  }, [rows]);
+  // one column per head of the reply, in the order the API sends them
+  const heads = useMemo(
+    () => [...new Set(allRows.flatMap((r) => Object.keys(r.heads)))],
+    [allRows],
+  );
+  const amounts: Array<{ header: string; value: (r: BankPayRow) => number }> = [
+    { header: "Bill Amount", value: (r) => r.billAmount },
+    { header: "Remaining", value: (r) => r.remaining },
+    { header: "Deduction", value: (r) => r.deduction },
+    ...heads.map((h) => ({ header: h, value: (r: BankPayRow) => r.heads[h] ?? 0 })),
+    { header: "Total Additions", value: (r) => r.totalAdditions },
+    { header: "Total Deductions", value: (r) => r.totalDeductions },
+    { header: "Final Payable Bill", value: (r) => r.payable },
+  ];
+  const texts: Array<{ header: string; value: (r: BankPayRow) => string }> = [
+    { header: "Bank Name", value: (r) => r.bankName },
+    { header: "Account No", value: (r) => r.accountNo },
+    { header: "IFSC", value: (r) => r.ifsc },
+    { header: "Contact", value: (r) => r.contact },
+  ];
+  const totals = amounts.map((a) => sum(rows, a.value));
 
   const changePlant = (p: string) => {
     setPlant(p);
@@ -156,7 +152,7 @@ const BankPaymentSummary: React.FC = () => {
     setError("");
     setPage(1);
     try {
-      const r = await getPaymentSummary(type, from, to, ids);
+      const r = await getBankPaymentSummary(type, from, to, ids);
       if (mine !== ticket.current) return;
       setResult(r);
       setApplied({ type, from, to, vlcs: ids });
@@ -175,23 +171,17 @@ const BankPaymentSummary: React.FC = () => {
     }
   };
 
-  const cols: Array<ExportCol<PayRow>> = [
+  const cols: Array<ExportCol<BankPayRow>> = [
     ...(multi
-      ? [{ header: "VLC", value: (r: PayRow) => labelOf(r.vlcId) }]
+      ? [{ header: "VLC", value: (r: BankPayRow) => labelOf(r.vlcId) }]
       : []),
     { header: idLabel, value: (r) => r.id },
     { header: "Name", value: (r) => r.name },
-    { header: "Bank Name", value: (r) => r.bankName },
-    { header: "Account No", value: (r) => r.accountNo },
-    { header: "IFSC", value: (r) => r.ifsc },
-    { header: "Avg Fat", value: (r) => f2(r.avgFat) },
-    { header: "Avg Snf", value: (r) => f2(r.avgSnf) },
-    { header: "Avg Rate", value: (r) => f2(r.avgRate) },
-    { header: "Total Qty", value: (r) => f2(r.totalQty) },
-    { header: "Total Amount", value: (r) => f2(r.totalAmount) },
-    { header: "Total Incentive", value: (r) => f2(r.totalIncentive) },
-    { header: "Deduction Amount", value: (r) => f2(r.deduction) },
-    { header: "Payable Amount", value: (r) => f2(r.payable) },
+    ...texts,
+    ...amounts.map((a) => ({
+      header: a.header,
+      value: (r: BankPayRow) => f2(a.value(r)),
+    })),
   ];
 
   const run = (kind: ExportKind) => {
@@ -202,7 +192,7 @@ const BankPaymentSummary: React.FC = () => {
       toast("CSV file downloaded");
     } else if (kind === "xls") {
       if (excelLayout() === "bansi") {
-        exportBansiPaymentExcel<PayRow>({
+        exportBansiPaymentExcel<BankPayRow>({
           rows,
           from: applied.from,
           to: applied.to,
@@ -212,51 +202,8 @@ const BankPaymentSummary: React.FC = () => {
           nameOf: (r) => r.name,
           centreLabel: (id: string) =>
             centres.find((c) => c.id === id)?.plainLabel ?? labelOf(id),
-          texts: [
-            { header: "Bank Name", value: (r) => r.bankName },
-            { header: "Account No", value: (r) => r.accountNo },
-            { header: "IFSC", value: (r) => r.ifsc },
-          ],
-          cols: [
-            {
-              header: "Total Qty",
-              agg: "sum",
-              dec: 2,
-              value: (r) => r.totalQty,
-            },
-            { header: "Avg Fat", agg: "wavg", dec: 1, value: (r) => r.avgFat },
-            { header: "Avg Snf", agg: "wavg", dec: 1, value: (r) => r.avgSnf },
-            {
-              header: "Avg Rate",
-              agg: "wavg",
-              dec: 2,
-              value: (r) => r.avgRate,
-            },
-            {
-              header: "Total Amount",
-              agg: "sum",
-              dec: 2,
-              value: (r) => r.totalAmount,
-            },
-            {
-              header: "Total Incentive",
-              agg: "sum",
-              dec: 2,
-              value: (r) => r.totalIncentive,
-            },
-            {
-              header: "Deduction Amount",
-              agg: "sum",
-              dec: 2,
-              value: (r) => r.deduction,
-            },
-            {
-              header: "Payable Amount",
-              agg: "sum",
-              dec: 2,
-              value: (r) => r.payable,
-            },
-          ],
+          texts,
+          cols: amounts.map((a) => ({ ...a, agg: "sum" as const, dec: 2 as const })),
           weightIndex: 0,
         })
           .then(() => toast("XLS file downloaded"))
@@ -264,35 +211,28 @@ const BankPaymentSummary: React.FC = () => {
         return;
       }
       exportExcel(name, cols, rows, {
-        avgMode: PAYMENT_AVERAGE,
         idsAsText: true,
       });
       toast("XLS file downloaded");
     } else {
-      const lead = cols.length - 8;
+      const lead = cols.length - amounts.length;
       exportPDF(name, cols, rows, {
         subtitle: `Bank Payment Summary · ${dmy(applied.from)} To ${dmy(applied.to)}`,
         meta: [
-          ["Type", PAY_TYPES.find((t) => t.id === applied.type)?.label ?? ""],
+          ["Type", BANK_PAY_TYPES.find((t) => t.id === applied.type)?.label ?? ""],
           ["VLC", applied.vlcs.map(labelOf).join(", ")],
         ],
         summary: [
           { label: "Farmers", value: String(total) },
-          { label: "Total Qty", value: f2(totals.qty) },
-          { label: "Total Amount", value: f2(totals.amount) },
-          { label: "Payable Amount", value: f2(totals.payable), tone: "ok" },
+          { label: "Bill Amount", value: f2(sum(rows, (r) => r.billAmount)) },
+          { label: "Total Deductions", value: f2(sum(rows, (r) => r.totalDeductions)) },
+          { label: "Final Payable Bill", value: f2(sum(rows, (r) => r.payable)), tone: "ok" },
         ],
         totals: [
           { text: "Total", span: lead, align: "left" },
-          { text: f2(totals.avgFat) },
-          { text: f2(totals.avgSnf) },
-          { text: f2(totals.avgRate) },
-          { text: f2(totals.qty) },
-          { text: f2(totals.amount) },
-          { text: f2(totals.incentive) },
-          { text: f2(totals.deduction) },
-          { text: f2(totals.payable) },
+          ...totals.map((v) => ({ text: f2(v) })),
         ],
+        compact: true,
         landscape: true,
       });
       toast(kind === "print" ? "Print dialog opened" : "Print dialog opened — choose Save as PDF to download");
@@ -300,7 +240,7 @@ const BankPaymentSummary: React.FC = () => {
   };
 
   return (
-    <ReportPage title="Payment Summary">
+    <ReportPage title="Bank Payment Summary">
       <Reveal delay={0.05}>
         <Card>
           <CardHeader
@@ -402,21 +342,14 @@ const BankPaymentSummary: React.FC = () => {
                     {multi && <th className={cn(TH, "text-left")}>VLC</th>}
                     <th className={cn(TH, "text-left")}>{idLabel}</th>
                     <th className={cn(TH, "text-left")}>Name</th>
-                    <th className={cn(TH, "text-left")}>Bank Name</th>
-                    <th className={cn(TH, "text-left")}>Account No</th>
-                    <th className={cn(TH, "text-left")}>IFSC</th>
-                    {[
-                      "Avg Fat",
-                      "Avg Snf",
-                      "Avg Rate",
-                      "Total Qty",
-                      "Total Amount",
-                      "Total Incentive",
-                      "Deduction Amount",
-                      "Payable Amount",
-                    ].map((h) => (
-                      <th key={h} className={cn(TH, "text-right")}>
-                        {h}
+                    {texts.map((t) => (
+                      <th key={t.header} className={cn(TH, "text-left")}>
+                        {t.header}
+                      </th>
+                    ))}
+                    {amounts.map((a) => (
+                      <th key={a.header} className={cn(TH, "text-right")}>
+                        {a.header}
                       </th>
                     ))}
                   </tr>
@@ -432,90 +365,41 @@ const BankPaymentSummary: React.FC = () => {
                       <td className={cn(TD, "font-semibold")}>
                         {r.name || "—"}
                       </td>
-                      <td className={TD}>{r.bankName || "—"}</td>
-                      <td className={TD}>{r.accountNo || "—"}</td>
-                      <td className={TD}>{r.ifsc || "—"}</td>
-                      <td className={cn(TD, "text-right")}>{f2(r.avgFat)}</td>
-                      <td className={cn(TD, "text-right")}>{f2(r.avgSnf)}</td>
-                      <td className={cn(TD, "text-right")}>{f2(r.avgRate)}</td>
-                      <td className={cn(TD, "text-right")}>
-                        {nf(r.totalQty, 2)}
-                      </td>
-                      <td className={cn(TD, "text-right")}>
-                        {nf(r.totalAmount, 2)}
-                      </td>
-                      <td className={cn(TD, "text-right")}>
-                        {nf(r.totalIncentive, 2)}
-                      </td>
-                      <td className={cn(TD, "text-right")}>
-                        {nf(r.deduction, 2)}
-                      </td>
-                      <td className={cn(TD, "text-right font-bold")}>
-                        {nf(r.payable, 2)}
-                      </td>
+                      {texts.map((t) => (
+                        <td key={t.header} className={TD}>
+                          {t.value(r) || "—"}
+                        </td>
+                      ))}
+                      {amounts.map((a, i) => (
+                        <td
+                          key={a.header}
+                          className={cn(
+                            TD,
+                            "text-right",
+                            i === amounts.length - 1 && "font-bold",
+                          )}
+                        >
+                          {nf(a.value(r), 2)}
+                        </td>
+                      ))}
                     </tr>
                   ))}
                   {ready && total > 0 && (
                     <tr className="bg-soft font-bold">
                       <td
                         className={cn(TD, "border-t-2 border-t-brand")}
-                        colSpan={multi ? 6 : 5}
+                        colSpan={(multi ? 3 : 2) + texts.length}
                       >
                         Total ({total})
                       </td>
-                      {[totals.avgFat, totals.avgSnf, totals.avgRate].map(
-                        (v, i) => (
-                          <td
-                            key={i}
-                            className={cn(
-                              TD,
-                              "border-t-2 border-t-brand text-right",
-                            )}
-                          >
-                            {nf(v, 2)}
-                          </td>
-                        ),
-                      )}
-                      <td
-                        className={cn(
-                          TD,
-                          "border-t-2 border-t-brand text-right",
-                        )}
-                      >
-                        {nf(totals.qty, 2)}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          "border-t-2 border-t-brand text-right",
-                        )}
-                      >
-                        {nf(totals.amount, 2)}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          "border-t-2 border-t-brand text-right",
-                        )}
-                      >
-                        {nf(totals.incentive, 2)}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          "border-t-2 border-t-brand text-right",
-                        )}
-                      >
-                        {nf(totals.deduction, 2)}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          "border-t-2 border-t-brand text-right",
-                        )}
-                      >
-                        {nf(totals.payable, 2)}
-                      </td>
+                      {totals.map((v, i) => (
+                        <td
+                          key={amounts[i].header}
+                          className={cn(TD, "border-t-2 border-t-brand text-right")}
+                        >
+                          {nf(v, 2)}
+                        </td>
+                      ))}
                     </tr>
                   )}
                 </tbody>
