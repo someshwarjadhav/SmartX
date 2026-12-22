@@ -154,6 +154,8 @@ export interface PdfOptions {
   totals?: Array<{ text: string | number; span?: number; align?: 'left' | 'right' | 'center' }>;
 
   landscape?: boolean;
+  /** smaller cells and wrapping headings, so a report with many columns fits the page */
+  compact?: boolean;
   
   note?: string;
 }
@@ -267,6 +269,7 @@ export function exportPDF<T>(title: string, cols: ExportCol<T>[], rows: T[], opt
         @media print { body { padding: 0; } .tw { overflow: visible; } tr { break-inside: avoid; } .top, .cards, .chips { break-inside: avoid; } }
         @media (max-width: 480px) { h1 { font-size: 18px; } .logo { width: 42px; height: 42px; } .cards { grid-template-columns: 1fr 1fr; } }
         @media (max-width: 700px) { body { padding: 14px; } .top { flex-wrap: wrap; } .top.center { display: flex; } .top.center .ttl { text-align: left; } .stamp { text-align: left; } table { font-size: 9px; } }
+        ${options.compact ? 'table { font-size: 8px; } th, td, tr.total td { padding: 4px 3px; } th { white-space: normal; vertical-align: bottom; }' : ''}
       </style>
     </head><body>${pdfBody(title, cols, rows, options)}</body></html>`);
   report.document.close();

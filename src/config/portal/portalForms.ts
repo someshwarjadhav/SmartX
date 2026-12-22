@@ -410,11 +410,22 @@ export const NAV_MODULES: NavModule[] = [
         "farmer-bill-cattlefeed",
         "/billing/cattlefeed-farmer-bill",
       ),
-      form("Payment Summary", "/billing/payment-summary", "payment-summary"),
       form(
-        "Bank Payment Summary",
+        "Payment Summary",
+        "/billing/payment-summary",
+        "payment-summary",
+        "/billing/payment-summary",
+      ),
+      form(
+        "Payment Summary",
         "/billing/payment-summary-single-code",
         "payment-summary-single-code",
+        "/billing/payment-summary",
+      ),
+      form(
+        "Bank Payment Summary",
+        "/billing/bank-payment-summary-trial",
+        "bank-payment-summary-trial",
         "/billing/bank-payment-summary",
       ),
       form(
