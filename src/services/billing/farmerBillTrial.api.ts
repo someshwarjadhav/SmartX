@@ -513,7 +513,16 @@ function cutHeads(bill: FarmerBillData, heads: BillHead[]): BillHead[] {
     r2n(milk + add),
   );
   const cut = new Map(deductions.map((h, i) => [h, shares[i]!]));
-  return heads.map((h) => (cut.has(h) ? { ...h, amount: cut.get(h)! } : h));
+  return heads.map((h) =>
+    cut.has(h)
+      ? {
+          ...h,
+          amount: cut.get(h)!,
+          // only Fix (loan) goes to the next bill
+          ...(h.fix ? { pending: r2n(h.amount - cut.get(h)!) } : {}),
+        }
+      : h,
+  );
 }
 
 function trialSummary(
@@ -561,6 +570,14 @@ function trialSummary(
   ];
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   rows.push([p("Net Payment", net)]);
+  const pending = heads.filter((h) => (h.pending ?? 0) > 0);
+  if (pending.length) {
+    const carry = [
+      ...pending.map((h) => p(`C/F ${h.name}`, h.pending!)),
+      p("Total Carry Forward", pending.reduce((a, h) => a + h.pending!, 0)),
+    ];
+    for (let i = 0; i < carry.length; i += 4) rows.push(carry.slice(i, i + 4));
+  }
   return { summary: rows, net };
 }
 
@@ -650,6 +667,7 @@ export async function buildTrialBills(
     const push = (h: BillHead) => {
       picked.push({
         ...h,
+        fix: find(h.code, h.name)?.type === "Fix",
         amount: r2n(h.amount),
         rank: rankOf(h.code, h.name),
       });
