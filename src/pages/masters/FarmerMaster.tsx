@@ -61,6 +61,7 @@ import { useToast } from "../../hooks/useToast";
 import {
   downloadFarmerSample,
   parseFarmerSheet,
+  resolveCentreId,
 } from "../../assets/excel/farmerImport";
 import { exportFarmerAccountExcel } from "../../assets/excel/farmerAccountExcel";
 import { nf, toISO } from "../../lib/format";
@@ -487,10 +488,9 @@ const FarmerForm: React.FC<FormProps> = ({
 
 interface ImportProps {
   onImport: (records: FarmerRecord[], invalid: number) => void | Promise<void>;
-  validCentreIds: string[];
 }
 
-const FarmerImport: React.FC<ImportProps> = ({ onImport, validCentreIds }) => {
+const FarmerImport: React.FC<ImportProps> = ({ onImport }) => {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -504,7 +504,7 @@ const FarmerImport: React.FC<ImportProps> = ({ onImport, validCentreIds }) => {
     if (!file) return;
     setBusy(true);
     try {
-      const { records, invalid, reasons } = await parseFarmerSheet(file, validCentreIds);
+      const { records, invalid, reasons } = await parseFarmerSheet(file);
       if (records.length === 0) {
         setError(
           `No valid farmer rows found. ${reasons.join(" | ")} Download the sample file and follow its columns.`.replace(/\s+/g, " "),
@@ -1068,13 +1068,18 @@ const FarmerMaster: React.FC = () => {
   };
 
   const importRecords = async (records: FarmerRecord[], invalid: number) => {
-    records = records.map((r) => ({
-      ...r,
-      vlcId: codeToId[r.vlcId] ?? r.vlcId,
-    }));
-    // TEMP (debug): centre check removed so every row is sent to FarmerExcelSave
-    const valid = records;
-    const invalidCentres = records.length - valid.length;
+   
+    const unknown = new Set<string>();
+    const valid: FarmerRecord[] = [];
+    for (const r of records) {
+      const vlcId = resolveCentreId(r.vlcId, centers);
+      if (vlcId) valid.push({ ...r, vlcId });
+      else unknown.add(r.vlcId);
+    }
+    if (unknown.size)
+      throw new Error(
+        `Village id not found in your centres: ${[...unknown].slice(0, 5).join(", ")}. Nothing was imported.`,
+      );
     const inputs: FarmerInput[] = valid.map((r) => ({
       vlccid: r.vlcId,
       farmerId: String(r.farmerId),
@@ -1093,7 +1098,7 @@ const FarmerMaster: React.FC = () => {
       if (inputs.length) await postExcel(inputs);
       await refreshRecords(true);
       toast.show(
-        `Imported ${inputs.length} farmers${invalid + invalidCentres ? `, skipped ${invalid + invalidCentres}` : ""}`,
+        `Imported ${inputs.length} farmers${invalid ? `, skipped ${invalid}` : ""}`,
       );
     } catch (e) {
       throw new Error(
@@ -1214,10 +1219,7 @@ const FarmerMaster: React.FC = () => {
         />
         <div className="space-y-4 sm:space-y-5 xl:sticky xl:top-20">
           <FarmerSummary rows={centreRows} />
-          <FarmerImport
-            onImport={importRecords}
-            validCentreIds={[...ids, ...Object.keys(codeToId)]}
-          />
+          <FarmerImport onImport={importRecords} />
         </div>
       </div>
 

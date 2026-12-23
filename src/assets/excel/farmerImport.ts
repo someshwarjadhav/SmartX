@@ -1,6 +1,5 @@
 import type { FarmerRecord } from '../../data/farmerMaster';
 import { excelFileName } from './fileName';
-import { findCentre } from '../../data/masters';
 
 export const SAMPLE_HEADERS = [
   'Vlccid',
@@ -58,7 +57,33 @@ function pick(row: Record<string, unknown>, field: string): string {
 
 const isActive = (v: string): boolean => !['inactive', 'no', 'n', '0', 'false'].includes(v.toLowerCase());
 
-export async function parseFarmerSheet(file: File, validCentreIds?: string[]): Promise<ParseResult> {
+export interface ImportCentre {
+  id: string;
+  name: string;
+  code?: string;
+}
+
+const centreKey = (v: string): string => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const noZeros = (v: string): string => v.replace(/^0+(?=\d)/, '');
+
+
+export function resolveCentreId(value: string, centres: ImportCentre[]): string | null {
+  const wanted = centreKey(value);
+  if (!wanted) return null;
+  const tests: Array<(c: ImportCentre) => boolean> = [
+    (c) => centreKey(c.id) === wanted,
+    (c) => /^\d+$/.test(wanted) && noZeros(centreKey(c.id)) === noZeros(wanted),
+    (c) => centreKey(c.code ?? '') === wanted,
+    (c) => centreKey(c.name.split(/\s+-\s+|\|/)[0]) === wanted,
+  ];
+  for (const test of tests) {
+    const found = centres.filter(test);
+    if (found.length) return found.length === 1 ? found[0].id : null;
+  }
+  return null;
+}
+
+export async function parseFarmerSheet(file: File): Promise<ParseResult> {
   const XLSX = await import('xlsx');
   const book = XLSX.read(await file.arrayBuffer(), { type: 'array' });
   // first sheet that really has rows (an exported file can start with an empty sheet)
@@ -66,7 +91,6 @@ export async function parseFarmerSheet(file: File, validCentreIds?: string[]): P
   if (!sheet) return { records: [], invalid: 0, reasons: ['The file has no rows.'] };
 
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '', raw: true });
-  void findCentre; void validCentreIds; 
   const records: FarmerRecord[] = [];
   const reasons: string[] = [];
   const seen = new Set<string>();
@@ -79,10 +103,12 @@ export async function parseFarmerSheet(file: File, validCentreIds?: string[]): P
   rows.forEach((row, i) => {
     const line = i + 2;
     if (!Object.values(row).some((v) => cellText(v) !== '')) { invalid += 0; return; }
-    const vlcId = digitsOnly(pick(row, 'vlcId')).padStart(7, '0');
+  
+    const vlcId = pick(row, 'vlcId').replace(/\s+/g, '').toUpperCase();
     const farmerId = Number(pick(row, 'farmerId'));
     const name = pick(row, 'name').replace(/\s+/g, ' ').toUpperCase();
-   
+
+    if (!vlcId) return skip(line, 'village id is missing');
     if (!Number.isInteger(farmerId) || farmerId < 1) return skip(line, 'farmer id is missing or not a number');
     if (!name) return skip(line, 'farmer name is missing');
     const key = `${vlcId}:${farmerId}`;
@@ -112,10 +138,7 @@ export async function parseFarmerSheet(file: File, validCentreIds?: string[]): P
   return { records, invalid, reasons };
 }
 
-/**
- * Sample file = the FarmerAccount.xlsx layout: the same 12 columns and the same dummy rows
- * (farmerid ... farmeraadhaar, farmercow), so the sheet can be filled in and imported back as it is.
- */
+
 export const SAMPLE_COLUMNS = [
   'farmerid', 'farmername', 'nameinbank', 'farmeraddress', 'farmercontact', 'farmerbank',
   'bankifsccode', 'farmerbankac', 'farmerstatus', 'villageid', 'farmeraadhaar', 'farmercow',
