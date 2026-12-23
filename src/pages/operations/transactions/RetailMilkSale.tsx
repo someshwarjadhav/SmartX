@@ -327,7 +327,7 @@ const RetailMilkSale: React.FC = () => {
         />
         <SelectField
           wrapperClassName="xl:col-span-4"
-          label="Customer (Code / Name)"
+          label="Customer Name"
           value={partyId}
           onChange={setPartyId}
           options={partyOptions}
@@ -341,19 +341,19 @@ const RetailMilkSale: React.FC = () => {
           options={KIND_OPTIONS}
         />
         <TextField
-          wrapperClassName="xl:col-span-4"
-          label="Milk Weight (Liter)"
+          wrapperClassName="xl:col-span-2"
+          label="Weight (Liter)"
           type="number"
           inputMode="decimal"
           min="0"
           step="any"
-          placeholder="Milk Weight"
+          placeholder="Liter"
           value={liter}
           onChange={(e) => setLiter(e.target.value)}
         />
 
         <TextField
-          wrapperClassName="xl:col-span-4"
+          wrapperClassName="xl:col-span-2"
           label="Fat"
           type="number"
           inputMode="decimal"
@@ -364,7 +364,7 @@ const RetailMilkSale: React.FC = () => {
           onChange={(e) => setFat(e.target.value)}
         />
         <TextField
-          wrapperClassName="xl:col-span-4"
+          wrapperClassName="xl:col-span-2"
           label="SNF"
           type="number"
           inputMode="decimal"
@@ -375,31 +375,31 @@ const RetailMilkSale: React.FC = () => {
           onChange={(e) => setSnf(e.target.value)}
         />
         <TextField
-          wrapperClassName="xl:col-span-4"
-          label="CLR (Calculated)"
+          wrapperClassName="xl:col-span-2"
+          label="CLR"
           readOnly
           tabIndex={-1}
-          placeholder="CLR (Calculated)"
+          placeholder="Auto"
           value={clr > 0 ? clr.toFixed(2) : ""}
           className="bg-soft/60"
         />
         <TextField
-          wrapperClassName="xl:col-span-4"
+          wrapperClassName="xl:col-span-2"
           label="Rate"
           type="number"
           inputMode="decimal"
           min="0"
           step="any"
-          placeholder="Rate per liter"
+          placeholder="Per liter"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
         />
         <TextField
-          wrapperClassName="xl:col-span-4"
-          label="Total Amount (Calculated)"
+          wrapperClassName="xl:col-span-2"
+          label="Total Amount"
           readOnly
           tabIndex={-1}
-          placeholder="Total Amount"
+          placeholder="Auto"
           value={amount > 0 ? amount.toFixed(2) : ""}
           className="bg-soft/60"
         />
@@ -416,7 +416,7 @@ const RetailMilkSale: React.FC = () => {
         >
           <div className="grid items-end gap-4 px-4 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-12">
             <SelectField
-              wrapperClassName="xl:col-span-4"
+              wrapperClassName="xl:col-span-6"
               label="Customer"
               value={fParty}
               onChange={setFParty}
@@ -426,7 +426,7 @@ const RetailMilkSale: React.FC = () => {
               ]}
             />
             <SegmentedField<FilterMilk>
-              className="xl:col-span-4"
+              className="xl:col-span-6"
               label="Milk Type"
               value={fMilk}
               onChange={setFMilk}
@@ -452,7 +452,7 @@ const RetailMilkSale: React.FC = () => {
               type="button"
               onClick={show}
               disabled={loading}
-              className="h-11 rounded-xl bg-brand px-5 font-semibold text-brand-ink shadow-card disabled:opacity-60 sm:col-span-2 xl:col-span-8"
+              className="h-11 rounded-xl bg-brand px-5 font-semibold text-brand-ink shadow-card disabled:opacity-60 sm:col-span-2 xl:col-span-4"
             >
               {loading ? "Loading…" : "Show"}
             </button>
