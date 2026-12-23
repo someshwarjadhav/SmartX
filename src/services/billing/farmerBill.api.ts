@@ -684,8 +684,9 @@ export interface BillHead {
   name: string;
   nature: "Addition" | "Deduction";
   amount: number;
-  /** 1 = first; from the bill reply or the Deduction Master */
+  pending?: number;
   priority?: number;
+  fix?: boolean;
 }
 /** A head the bill API sent as a rate row (array named after the head, e.g. "commission": [{ cow, buff, mix }]). */
 export interface RateHead {

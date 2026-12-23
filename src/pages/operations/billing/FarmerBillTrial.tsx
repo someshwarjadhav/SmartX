@@ -87,7 +87,22 @@ const BILL_GROUPS = [
 const HEAD = "border border-line bg-soft px-2 py-1.5 text-center font-bold";
 const CELL = "border border-line px-2 py-1.5 text-center";
 
-const SummaryValue: React.FC<{ cell?: SummaryCell }> = ({ cell }) => (
+type Sign = "+" | "-";
+
+
+const signOf = (group: number, cell?: SummaryCell): Sign | undefined =>
+  !cell || cell.label === "Total Balance"
+    ? undefined
+    : group === 2
+      ? "+"
+      : group === 3
+        ? "-"
+        : undefined;
+
+const SummaryValue: React.FC<{ cell?: SummaryCell; sign?: Sign }> = ({
+  cell,
+  sign,
+}) => (
   <td
     className={cn(
       "w-1/4 border border-line px-3 py-1.5",
@@ -105,7 +120,14 @@ const SummaryValue: React.FC<{ cell?: SummaryCell }> = ({ cell }) => (
         >
           {cell.label}:
         </span>
-        <b className={cn(cell.kind === "net" && "text-base")}>
+        <b
+          className={cn(
+            cell.kind === "net" && "text-base",
+            sign === "+" && "text-ok",
+            sign === "-" && "text-danger",
+          )}
+        >
+          {sign && `${sign} `}
           {cell.value}
         </b>
       </span>
@@ -130,7 +152,11 @@ const SummaryTable: React.FC<{ bill: FarmerBillData }> = ({ bill }) => {
               }
             >
               {row.cells.map((cell, j) => (
-                <SummaryValue key={j} cell={cell} />
+                <SummaryValue
+                  key={j}
+                  cell={cell}
+                  sign={signOf(row.group, cell)}
+                />
               ))}
             </tr>
           ))}

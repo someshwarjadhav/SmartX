@@ -187,6 +187,20 @@ export function summaryRows(b: FarmerBillData): SummaryRow[] {
   );
 
   push(4, [undefined, undefined, undefined, cell("Net Amt", net, "net")]);
+
+ 
+  const pending = heads.filter((h) => (h.pending ?? 0) > 0);
+  if (pending.length) {
+    const cells = pending.map((h) => cell(`C/F ${h.name}`, h.pending!));
+    for (let i = 0; i < cells.length; i += ROW_CELLS - 1)
+      push(5, cells.slice(i, i + ROW_CELLS - 1));
+    push(5, [
+      undefined,
+      undefined,
+      undefined,
+      cell("Total Carry Forward", sum(pending.map((h) => h.pending!)), "total"),
+    ]);
+  }
   return out;
 }
 
