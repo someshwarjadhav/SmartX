@@ -73,6 +73,8 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/portal/tanker-dispatch/tankerdispatch": Truck,
   "/portal/tanker-dispatch/dispatch": Truck,
   "/transactions/dispatch": Truck,
+  "/transactions/retail-milk-sale": ShoppingCart,
+  "/portal/tanker-dispatch/retailmilksale": ShoppingCart,
   "/portal/tanker-dispatch/milkpurchaseparty": Handshake,
   "/master/purchase-party": Handshake,
   "/transactions/vlc-milk-entry": Milk,

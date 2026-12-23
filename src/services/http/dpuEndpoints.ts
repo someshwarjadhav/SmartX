@@ -30,7 +30,7 @@ export const DPU = {
   milkCollectionVlc: "/Login/MilkCollectionvlc",
   milkCollection: "/Login/MilkCollection",
   farmerCollection: "/Login/FarmerCollection",
-  getCDAReport: "/Login/getCDAReport", 
+  getCDAReport: "/Login/getCDAReport",
 
   updateMilkEntry: "/Login/updateMilkEntry",
   farmerCollectionDelete: "/Login/FarmerCollectionDelete",
@@ -77,6 +77,8 @@ export const DPU = {
   addMilkPurchaseParty: "/Login/AddMilkPurchaseParty",
   addTankerDispatch: "/Login/AddTankerDispatch",
   milkPurchaseParties: "/Login/MilkPurchaseParties",
+  addRetailMilkSales: "/Login/AddRetailMilkSales",
+  getRetailMilkSales: "/Login/GetRetailMilkSales",
 
   milkReconciliation:
     import.meta.env.VITE_MILK_RECONCILIATION_PATH || "/Login/GetTankerDispatch",

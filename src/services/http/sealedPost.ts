@@ -86,7 +86,8 @@ const post = async (
         1,
       );
       checkSaved(reply, "Save");
-      winner = l.name;
+      // a layout forced for one API must not change what the other forms try first
+      if (!only) winner = l.name;
       return reply;
     } catch (e) {
       const refused =

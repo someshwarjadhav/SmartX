@@ -16,9 +16,25 @@ export const DISPATCH_TYPES: Array<{ value: DispatchType; label: string }> = [
 
 export const TANKER_CAPACITY = 10000;
 
+/**
+ * Who the party is: T = Tanker party (plant / union, used by Tanker Dispatch), C = Customer (ice-cream parlour, hotel,
+ * retail buyer, used by Retail Milk Sale). A party without a type is treated as a Tanker party (the old parties).
+ */
+export type PartyType = "T" | "C";
+export const PARTY_TYPES: Array<{ value: PartyType; label: string }> = [
+  { value: "T", label: "Tanker" },
+  { value: "C", label: "Customer" },
+];
+export const PARTY_TYPE_LABEL: Record<PartyType, string> = {
+  T: "Tanker",
+  C: "Customer",
+};
+
 export interface Party {
   id: string;
   name: string;
+  /** missing = Tanker */
+  type?: PartyType;
   mobile: string;
   email: string;
   address: string;

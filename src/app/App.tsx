@@ -66,6 +66,7 @@ const UserAccess = lazy(() => import('../pages/operations/administrator/UserAcce
 const EncryptionDecryption = lazy(() => import('../pages/operations/administrator/EncryptionDecryption'));
 const PurchaseParty = lazy(() => import('../pages/operations/masters/PurchaseParty'));
 const Dispatch = lazy(() => import('../pages/operations/transactions/Dispatch'));
+const RetailMilkSale = lazy(() => import('../pages/operations/transactions/RetailMilkSale'));
 const PortalForm = lazy(() => import('../pages/operations/FormPlaceholder'));
 const ApiTester = lazy(() => import('../pages/tools/ApiTester'));
 const ApiTesting: React.FC = () => <ApiTester embedded />;
@@ -78,6 +79,8 @@ const PORTAL_PAGE_ALIASES: Record<string, string> = {
   tankerdispatch: '/transactions/dispatch',
   dispatch: '/transactions/dispatch',
   dispatchdetails: '/transactions/dispatch',
+  retailmilksale: '/transactions/retail-milk-sale',
+  retailmilksales: '/transactions/retail-milk-sale',
   adjustmaster: '/billing/adjust-master',
   adjustmentmaster: '/billing/adjust-master',
   apitesting: '/portal/administrator/apitesting',
@@ -117,6 +120,8 @@ const PAGES: Record<string, React.ComponentType> = {
   '/transactions/manage-collection': ManageCollection,
   '/transactions/sale-entry': SaleEntry,
   '/transactions/dispatch': Dispatch,
+  '/transactions/retail-milk-sale': RetailMilkSale,
+  '/portal/tanker-dispatch/retailmilksale': RetailMilkSale,
   '/master/purchase-party': PurchaseParty,
   '/transactions/deduction-entry': DeductionEntry,
   '/farmers': Farmers,

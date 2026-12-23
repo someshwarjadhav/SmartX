@@ -13,12 +13,23 @@ import { Button } from "../../../components/ui/Button";
 import { DataTable, type Column } from "../../../components/ui/DataTable";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { TextField } from "../../../components/ui/Fields";
-import { FormCard, FormSubmit } from "../../../components/ui/FormCard";
+import {
+  FormCard,
+  FormSubmit,
+  SegmentedField,
+} from "../../../components/ui/FormCard";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { Panel } from "../../../components/ui/Panel";
 import { StatCard } from "../../../components/ui/StatCard";
 import { Toast } from "../../../components/ui/Toast";
-import { EMAIL_RE, MOBILE_RE, type Party } from "../../../data/dispatch";
+import {
+  EMAIL_RE,
+  MOBILE_RE,
+  PARTY_TYPES,
+  PARTY_TYPE_LABEL,
+  type Party,
+  type PartyType,
+} from "../../../data/dispatch";
 import { addMilkPurchaseParty } from "../../../services/master/milkPurchaseParty.api";
 import { loadMilkPurchaseParties } from "../../../services/transaction/tankerDispatch.api";
 import { useToast } from "../../../hooks/useToast";
@@ -57,6 +68,7 @@ const PurchaseParty: React.FC = () => {
     void reload();
   }, [reload]);
 
+  const [type, setType] = useState<PartyType>("T");
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
@@ -95,6 +107,7 @@ const PurchaseParty: React.FC = () => {
     setSaving(true);
     try {
       const { message: msg, party } = await addMilkPurchaseParty({
+        type,
         name,
         mobile,
         email,
@@ -147,6 +160,11 @@ const PurchaseParty: React.FC = () => {
       cell: (p) => <span className="font-semibold">{p.name}</span>,
     },
     {
+      key: "type",
+      header: "Party Type",
+      cell: (p) => PARTY_TYPE_LABEL[p.type ?? "T"],
+    },
+    {
       key: "mobile",
       header: "Mobile No",
       cell: (p) => <span className="tnum">{p.mobile || "—"}</span>,
@@ -159,7 +177,7 @@ const PurchaseParty: React.FC = () => {
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="Milk Purchase Party"
-        subtitle="Plants and unions the milk is sold to, with their contact details."
+        subtitle="Tanker parties (plants and unions) and customers (parlours, hotels, retail buyers) the milk is sold to."
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -194,9 +212,16 @@ const PurchaseParty: React.FC = () => {
 
       <FormCard
         title="Party Info"
-        subtitle="Enter the party name, mobile number, email and address, then press Submit."
+        subtitle="Pick Tanker or Customer, enter the party name, mobile number, email and address, then press Submit."
         onSubmit={submit}
       >
+        <SegmentedField<PartyType>
+          className="sm:col-span-2 xl:col-span-6"
+          label="Party Type"
+          value={type}
+          onChange={setType}
+          options={PARTY_TYPES}
+        />
         <TextField
           wrapperClassName="sm:col-span-2 xl:col-span-6"
           label="Party Name"

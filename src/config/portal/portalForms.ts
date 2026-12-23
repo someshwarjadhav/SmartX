@@ -310,6 +310,12 @@ export const NAV_MODULES: NavModule[] = [
         "/transactions/dispatch",
       ),
       form(
+        "Retail Milk Sales",
+        "/Transactions/retail-milk-sales",
+        "retail-milk-sales",
+        "/transactions/retail-milk-sale",
+      ),
+      form(
         "New Excel Rate Upload",
         "/Transactions/new-excel-rate-upload",
         "new-excel-rate-upload",
