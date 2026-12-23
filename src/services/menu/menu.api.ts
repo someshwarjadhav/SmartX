@@ -258,6 +258,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     aliases: ["dispatch", "dispatchdetails", "tankerdispatch", "milkdispatch"],
   },
   {
+    to: "/transactions/retail-milk-sale",
+    aliases: ["retailmilksale", "retailmilksales", "retailsale", "retailmilk"],
+  },
+  {
     to: "/transactions/deduction-entry",
     aliases: ["deductionentrysinglecode"],
   },

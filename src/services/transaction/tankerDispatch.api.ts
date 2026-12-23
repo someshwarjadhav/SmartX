@@ -1,16 +1,28 @@
+import { titleCase } from "../../lib/titleCase";
 import { ApiError, EmptyReplyError } from "../http/errors";
 import { dpuWrite } from "../http/dpu";
 import { DPU } from "../http/dpuEndpoints";
 import { authHeaders, plantId, send, userId } from "../http/sealedPost";
 import { encryptPayload, encryptXorPayload } from "../../lib/portal/crypto";
 import { pick, rowsFrom } from "../utils/loose";
-import type { DispatchType, EntryType, Party } from "../../data/dispatch";
+import type {
+  DispatchType,
+  EntryType,
+  Party,
+  PartyType,
+} from "../../data/dispatch";
 
 /* Tanker Dispatch page: MilkPurchaseParties (party list for the combo) and AddTankerDispatch (save). */
 
+/** C / Customer -> C, anything else (T, Tanker, empty) -> T */
+const typeOf = (raw: string): PartyType =>
+  /^c/i.test(raw.trim()) ? "C" : "T";
+
 const partyOf = (r: Record<string, unknown>): Party => ({
   id: pick(r, ["partyid", "id", "party_id"]),
-  name: pick(r, ["partyname", "name", "party"]),
+  // old names saved in small letters are shown in capitals too
+  name: titleCase(pick(r, ["partyname", "name", "party"])),
+  type: typeOf(pick(r, ["partytype", "type"])),
   mobile: pick(r, ["mobileno", "mobile", "phone"]),
   email: pick(r, ["email", "emailid"]),
   address: pick(r, ["address", "city"]),
@@ -81,6 +93,13 @@ export async function loadMilkPurchaseParties(): Promise<Party[]> {
     .map(partyOf)
     .filter((p) => p.name)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Parties of one type: Tanker for Tanker Dispatch, Customer for Retail Milk Sale. */
+export async function loadPartiesOfType(type: PartyType): Promise<Party[]> {
+  return (await loadMilkPurchaseParties()).filter(
+    (p) => (p.type ?? "T") === type,
+  );
 }
 
 export interface DispatchInput {

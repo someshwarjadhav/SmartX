@@ -34,7 +34,7 @@ import { KIND_OPTIONS, SHIFT_OPTIONS, type Shift } from "../../../data/masters";
 import type { MilkKind } from "../../../types";
 import {
   addTankerDispatch,
-  loadMilkPurchaseParties,
+  loadPartiesOfType,
 } from "../../../services/transaction/tankerDispatch.api";
 import { useToast } from "../../../hooks/useToast";
 import { nf, toISO } from "../../../lib/format";
@@ -312,7 +312,7 @@ const Dispatch: React.FC = () => {
   const [parties, setParties] = useState<Party[]>([]);
   useEffect(() => {
     let live = true;
-    loadMilkPurchaseParties()
+    loadPartiesOfType("T") // Customer parties go to Retail Milk Sale
       .then((list) => live && setParties(list))
       .catch((e) => live && toast.show(e instanceof Error ? e.message : "The party list could not be loaded.","error"));
     return () => {
