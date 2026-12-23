@@ -78,7 +78,7 @@ export function extraColumns(rows: DeductionRow[]): ExtraColumn[] {
       if (seen.has(k)) continue;
       seen.add(k);
       const known = SHOWN_FIRST.find(([n]) => n === norm(k));
-      found.push({ key: k, label: known ? known[1] : prettyKey(k) });
+      found.push({ key: k, label: known ? known[1] : prettyKey(k.replace(/^[SOPFV]_/i, "")) });
     }
   const rank = (c: ExtraColumn) => {
     const i = SHOWN_FIRST.findIndex(([n]) => n === norm(c.key));
