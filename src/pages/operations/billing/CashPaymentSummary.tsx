@@ -23,7 +23,7 @@ import { PlantSelectField } from "../../../components/operations/ReportFilters";
 import {
   exportCSV,
   exportExcel,
-  exportPDF,
+  exportPDF, downloadTablePDF,
   type ExportCol,
 } from "../../../assets/excel/portalExport";
 import { DEFAULT_PAGE_SIZE } from "../../../lib/portal/global";
@@ -509,7 +509,7 @@ const CashPaymentSummary: React.FC = () => {
     if (kind === "csv") return exportCSV(name, exportCols, visible);
 
     const lead = cols.findIndex((c) => c.sum);
-    exportPDF("Cash Payment Summary", exportCols, visible, {
+    const pdf: Parameters<typeof exportPDF>[3] = {
       subtitle: `${SUMMARY_TYPES.find((t) => t.id === applied.type)?.label} · ${dmy(applied.from)} to ${dmy(applied.to)}`,
       meta: [
         ["VLC", applied.ids.map(labelOf).join(", ")],
@@ -522,7 +522,12 @@ const CashPaymentSummary: React.FC = () => {
           text: c.sum ? money(colTotals[c.key] ?? 0) : "",
         })),
       ],
-    });
+    };
+    if (kind === "pdf") {
+      void downloadTablePDF(name, exportCols, visible, { ...pdf, subtitle: `Cash Payment Summary · ${pdf.subtitle}` });
+      return;
+    }
+    exportPDF("Cash Payment Summary", exportCols, visible, pdf);
   };
 
   return (

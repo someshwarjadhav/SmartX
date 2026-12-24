@@ -82,6 +82,7 @@ export const DPU = {
   milkPurchaseParties: "/Login/MilkPurchaseParties",
   addRetailMilkSales: "/Login/AddRetailMilkSales",
   getRetailMilkSales: "/Login/GetRetailMilkSales",
+  getRetailMilkSalesBill: "/Login/GetRetailMilkSalesBill",
 
   milkReconciliation:
     import.meta.env.VITE_MILK_RECONCILIATION_PATH || "/Login/GetTankerDispatch",

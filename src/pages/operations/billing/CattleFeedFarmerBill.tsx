@@ -9,7 +9,7 @@ import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { EmptyState } from "../../../components/operations/EmptyState";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
-import { CardTitle, ReportBar, ReportPage, Reveal, type ExportKind } from "../../../components/operations/ReportKit";
+import { CardTitle, ReportBar, ReportPage, Reveal, type ExportKind, } from "../../../components/operations/ReportKit";
 import { CentreField } from "../../../components/operations/ReportFilters";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { useToast } from "../../../context/ToastContext";
@@ -18,7 +18,7 @@ import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
 import { todayISO } from "../../../lib/portal/format";
 import { cn } from "../../../lib/portal/cn";
 import { filterRows } from "../../../lib/tableSearch";
-import { exportCSV, exportExcel, exportPDF, type ExportCol } from "../../../assets/excel/portalExport";
+import { exportCSV, exportExcel, exportPDF, downloadTablePDF, type ExportCol } from "../../../assets/excel/portalExport";
 import { getFarmerBills, type CfBill } from "../../../services/billing/cattleFeed.api.ts";
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -127,7 +127,7 @@ const CattleFeedFarmerBill: React.FC = () => {
     } else {
       const sale = bills.reduce((a, b) => a + b.totalSale, 0);
       const receipt = bills.reduce((a, b) => a + b.totalReceipt, 0);
-      exportPDF(name, COLS, rows, {
+      const pdf: Parameters<typeof exportPDF>[3] = {
         subtitle: `CattleFeed Farmer Bill · ${range}`,
         meta: [["VLC", centres.find((c) => c.id === applied.vlc)?.label ?? applied.vlc]],
         summary: [
@@ -137,8 +137,15 @@ const CattleFeedFarmerBill: React.FC = () => {
           { label: "Balance", value: amt(bills.reduce((a, b) => a + b.closing, 0)), tone: "ok" },
         ],
         landscape: true,
-      });
-      toast(kind === "print" ? "Print dialog opened" : "Print dialog opened — choose Save as PDF to download");
+      };
+      if (kind === "pdf") {
+        downloadTablePDF(name, COLS, rows, pdf)
+          .then(() => toast("PDF downloaded"))
+          .catch(() => toast("The PDF could not be created", "error"));
+        return;
+      }
+      exportPDF(name, COLS, rows, pdf);
+      toast("Print dialog opened");
     }
   };
 
