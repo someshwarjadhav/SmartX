@@ -14,6 +14,7 @@ import {
   type FarmerBillData,
 } from "./farmerBill.api";
 import { plantIdOf } from "./cattleFeed.api";
+import { noteOf } from "../transaction/deductionEntry.api";
 import { headAmount, typeFromSubType, type HeadRates } from "./deductionCalc";
 import { getFarmers as getStandardRates } from "./standardDeduction.api";
 

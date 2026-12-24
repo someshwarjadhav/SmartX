@@ -336,9 +336,32 @@ export interface ListQuery {
   to: string;
 }
 
+/** The server's "Message" text, e.g. "Milk Bill Process Already Done." */
+export function noteOf(reply: unknown): string {
+  let v = reply;
+  for (let i = 0; i < 5; i++) {
+    if (typeof v === "string") {
+      try {
+        const t = v.trim();
+        const opened = /^[[{]/.test(t) ? t : decryptXorPayload(t);
+        v = typeof opened === "string" ? JSON.parse(opened.replace(CONTROL, "")) : opened;
+      } catch {
+        return "";
+      }
+    }
+    if (!isObj(v)) return "";
+    const m = text(field(v, ["message"]));
+    // a sentence has spaces; a wrapped (encrypted / JSON) payload is opened below
+    if (/\s/.test(m) && !/^[[{]/.test(m)) return m;
+    v = field(v, ["data"]) ?? field(v, ["result"]) ?? field(v, ["response"]) ?? field(v, ["message"]);
+  }
+  return "";
+}
+
 export async function getDeductions(
   q: ListQuery,
   path: string = LIST_PATH,
+  onMessage?: (message: string) => void,
 ): Promise<DeductionRow[]> {
   const base =
     `reftype=${encodeURIComponent(q.reftype)}` +
@@ -348,6 +371,7 @@ export async function getDeductions(
   const reply = await readWith(path, [base, `id=0&${base}`]);
   const bad = failure(reply);
   if (bad) throw new ApiError(bad, "server");
+  onMessage?.(noteOf(reply));
 
   const rows: DeductionRow[] = [];
   for (const r of listOf(reply)) {
