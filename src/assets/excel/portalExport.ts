@@ -1,6 +1,6 @@
 import { toCsv } from '../../lib/csv';
 import { excelFileName } from './fileName';
-import { loadXlsx, oneExcelAtATime } from './exporters';
+import { exportPDF as downloadThemedPDF, loadXlsx, oneExcelAtATime } from './exporters';
 import { brandImgHtml, getBrandLogo, isCenteredBrand, printWhenImagesReady } from '../../lib/brandLogo';
 
 export interface ExportCol<T = unknown> {
@@ -275,4 +275,22 @@ export function exportPDF<T>(title: string, cols: ExportCol<T>[], rows: T[], opt
   report.document.close();
   report.focus();
   printWhenImagesReady(report);
+}
+
+/** A real PDF file in the same theme as the Reports (Farmer Collection), from the same columns as exportPDF. */
+export function downloadTablePDF<T>(name: string, cols: ExportCol<T>[], rows: T[], options: PdfOptions = {}): Promise<void> {
+  const data = rows.map((r) => cols.map((c) => c.value(r)));
+  const extra = [...(options.meta ?? []), ...(options.summary ?? []).map((s): [string, string] => [s.label, s.value])];
+  return downloadThemedPDF({
+    filename: name,
+    title: options.subtitle?.split(' · ')[0] || name,
+    subtitle: [options.subtitle?.split(' · ').slice(1).join(' · '), ...extra.filter(([, v]) => v && v.length < 40).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('  |  '),
+    columns: cols.map((c, i) => ({
+      header: c.header,
+      ...(data.length > 0 && data.every((r) => String(r[i]).trim() === '' || isNumberText(r[i]!)) ? { type: 'general' as const } : {}),
+    })),
+    rows: data,
+    ...(options.totals ? { totals: options.totals.flatMap((t) => [t.text, ...Array<string>((t.span ?? 1) - 1).fill('')]) } : {}),
+    ...(options.groups?.some((g) => g.label) ? { headerGroups: options.groups } : {}),
+  });
 }

@@ -42,6 +42,7 @@ const StandardDeduction = lazy(() => import('../pages/operations/billing/Standar
 const VlcStandardDeduction = lazy(() => import('../pages/operations/billing/VlcStandardDeduction'));
 const CattleFeedFarmerBill = lazy(() => import('../pages/operations/billing/CattleFeedFarmerBill'));
 const VlcMilkBill = lazy(() => import('../pages/operations/billing/VlcMilkBill'));
+const RetailMilkSalesBill = lazy(() => import('../pages/operations/billing/RetailMilkSalesBill'));
 const BillUnfreeze = lazy(() => import('../pages/operations/administrator/BillUnfreeze'));
 const DpuSyncAsync = lazy(() => import('../pages/operations/administrator/DpuSyncAsync'));
 const ReceiptVoucher = lazy(() => import('../pages/account/ReceiptVoucher'));
@@ -85,6 +86,7 @@ const PORTAL_PAGE_ALIASES: Record<string, string> = {
   dispatchdetails: '/transactions/dispatch',
   retailmilksale: '/transactions/retail-milk-sale',
   retailmilksales: '/transactions/retail-milk-sale',
+  retailmilksalesbill: '/billing/retail-milk-sales-bill',
   adjustmaster: '/billing/adjust-master',
   adjustmentmaster: '/billing/adjust-master',
   apitesting: '/portal/administrator/apitesting',
@@ -150,6 +152,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/billing/vlc-standard-deduction': VlcStandardDeduction,
   '/billing/cattlefeed-farmer-bill': CattleFeedFarmerBill,
   '/billing/vlc-milk-bill': VlcMilkBill,
+  '/billing/retail-milk-sales-bill': RetailMilkSalesBill,
   '/portal/account/receipt-voucher': ReceiptVoucher,
   '/portal/account/payment-voucher': PaymentVoucher,
   '/settings/dpu-settings': DpuSettings,

@@ -100,6 +100,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/billing/deduction-entry": Banknote,
   "/billing/cattlefeed-farmer-bill": Receipt,
   "/billing/vlc-milk-bill": Receipt,
+  "/billing/retail-milk-sales-bill": Receipt,
   "/settings/mobile-app": Settings,
   "/settings/dpu-settings": SlidersHorizontal,
   "/settings/eko-milk-settings": SlidersHorizontal,

@@ -146,7 +146,7 @@ const VlcMilkBill: React.FC = () => {
       from: dmy(applied.from),
       to: dmy(applied.to),
     };
-    if (kind === "download") {
+    if (kind === "pdf") {
       downloadVlcBills(list, info, name)
         .then(() => toast("VLC milk bill PDF downloaded"))
         .catch(() => toast("The bill PDF could not be created", "warn"));
@@ -214,10 +214,10 @@ const VlcMilkBill: React.FC = () => {
             count={hasData ? visible.length : 0}
             hideCount={loading}
             disabled={!hasData}
-            kinds={["print", "download", "xls"]}
+            kinds={["print", "pdf", "xls"]}
             labels={{
               print: "Print Bill",
-              download: "Download PDF",
+              pdf: "PDF Export",
               xls: "Excel Export",
             }}
             onExport={run}

@@ -399,6 +399,12 @@ export const NAV_MODULES: NavModule[] = [
       ),
 
       form(
+        "Retail Milk Sales Bill",
+        "/billing/retail-milk-sales-bill",
+        "retail-milk-sales-bill",
+        "/billing/retail-milk-sales-bill",
+      ),
+      form(
         "Farmer Bill",
         "/billing/farmer-bill",
         "farmer-bill",

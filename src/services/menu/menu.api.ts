@@ -326,6 +326,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     to: "/billing/vlc-milk-bill",
     aliases: ["vlcmilkbill", "vlccmilkbill"],
   },
+  {
+    to: "/billing/retail-milk-sales-bill",
+    aliases: ["retailmilksalesbill", "retailmilksalebill", "retailmilkbill"],
+  },
   { to: "/quality", aliases: ["quality", "qualitywatch"] },
   { to: "/pipeline", aliases: ["pipeline", "datapipeline"] },
   {

@@ -4,6 +4,7 @@ import {
   loadLogoPixels,
   type BrandLogo,
 } from "../brandLogo";
+import { reportPalette } from "../../assets/excel/exporters";
 import {
   totalOf,
   type BillSection,
@@ -360,8 +361,9 @@ export async function downloadVlcBills(
   const TOP = 30;
   const BOTTOM = H - 30;
   const GAP = 16;
+  const theme = reportPalette();
   const line = {
-    lineColor: [0, 0, 0] as [number, number, number],
+    lineColor: theme.line,
     lineWidth: 0.5,
   };
 
@@ -485,12 +487,12 @@ export async function downloadVlcBills(
           fontSize: TABLE_FONT * k,
           cellPadding: TABLE_PAD * k,
           halign: "center",
-          textColor: 0,
+          textColor: theme.text,
           ...line,
         },
         headStyles: {
-          fillColor: [242, 242, 242],
-          textColor: 0,
+          fillColor: theme.brand,
+          textColor: theme.onBrand,
           fontStyle: "bold",
           halign: "center",
           ...line,
@@ -499,7 +501,7 @@ export async function downloadVlcBills(
         didParseCell: (d) => {
           if (d.section === "body" && d.row.index === sec.days.length) {
             d.cell.styles.fontStyle = "bold";
-            d.cell.styles.fillColor = [242, 242, 242];
+            d.cell.styles.fillColor = theme.totalBg;
           }
         },
       });
@@ -531,12 +533,12 @@ export async function downloadVlcBills(
         fontSize: SUM_FONT * k,
         cellPadding: SUM_PAD * k,
         halign: "center",
-        textColor: 0,
+        textColor: theme.text,
         ...line,
       },
       headStyles: {
-        fillColor: [242, 242, 242],
-        textColor: 0,
+          fillColor: theme.brand,
+          textColor: theme.onBrand,
         fontStyle: "bold",
         halign: "center",
         ...line,
@@ -544,7 +546,7 @@ export async function downloadVlcBills(
       didParseCell: (d) => {
         if (d.section === "body" && summaryOf(b)[d.row.index]?.total) {
           d.cell.styles.fontStyle = "bold";
-          d.cell.styles.fillColor = [242, 242, 242];
+          d.cell.styles.fillColor = theme.totalBg;
         }
       },
     });
@@ -610,6 +612,13 @@ export async function downloadVlcBills(
       drawBill(pg[1], end1 + gap);
     }
   });
+
+  // the blue bar on top of every page, as in the Report PDFs
+  for (let n = 1; n <= doc.getNumberOfPages(); n++) {
+    doc.setPage(n);
+    doc.setFillColor(...theme.brand);
+    doc.rect(0, 0, doc.internal.pageSize.getWidth(), 8, "F");
+  }
 
   doc.save(`${filename}.pdf`);
 }

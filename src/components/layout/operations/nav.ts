@@ -49,6 +49,7 @@ const TANKER_PAGES: Record<string, string> = {
   tankerdispatch: "/portal/tanker-dispatch/tankerdispatch",
   retailmilksale: "/transactions/retail-milk-sale",
   retailmilksales: "/transactions/retail-milk-sale",
+  retailmilksalesbill: "/billing/retail-milk-sales-bill",
   milkreconciliationreport: "/reports/milk-reconciliation",
 };
 

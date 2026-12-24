@@ -30,7 +30,7 @@ import { cn } from "../../../lib/portal/cn";
 import {
   exportCSV,
   exportExcel,
-  exportPDF,
+  exportPDF, downloadTablePDF,
   type ExportCol,
 } from "../../../assets/excel/portalExport";
 import { exportBansiPaymentExcel } from "../../../assets/excel/bansiPaymentExcel";
@@ -271,7 +271,7 @@ const PaymentSummary: React.FC = () => {
       toast("XLS file downloaded");
     } else {
       const lead = cols.length - 8;
-      exportPDF(name, cols, rows, {
+      const pdf: Parameters<typeof exportPDF>[3] = {
         subtitle: `Payment Summary · ${dmy(applied.from)} To ${dmy(applied.to)}`,
         meta: [
           ["Type", PAY_TYPES.find((t) => t.id === applied.type)?.label ?? ""],
@@ -295,8 +295,15 @@ const PaymentSummary: React.FC = () => {
           { text: f2(totals.payable) },
         ],
         landscape: true,
-      });
-      toast(kind === "print" ? "Print dialog opened" : "Print dialog opened — choose Save as PDF to download");
+      };
+      if (kind === "pdf") {
+        downloadTablePDF(name, cols, rows, pdf)
+          .then(() => toast("PDF downloaded"))
+          .catch(() => toast("The PDF could not be created", "error"));
+        return;
+      }
+      exportPDF(name, cols, rows, pdf);
+      toast("Print dialog opened");
     }
   };
 
