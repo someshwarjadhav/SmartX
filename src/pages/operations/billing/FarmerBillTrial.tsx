@@ -40,6 +40,7 @@ import {
   getTrialNote,
   getTrialBillData,
   missingTrialRanges,
+  trialFarmers,
 } from "../../../services/billing/farmerBillTrial.api.ts";
 import {
   exportCSV,
@@ -297,7 +298,7 @@ const FarmerBillTrial: React.FC = () => {
     options.find((o) => o.id === id)?.label ?? id;
   const missing = missingTrialRanges(rawReply);
   const unreadable =
-    status === "ready" && allBills.length === 0 && hasBillData(rawReply);
+    status === "ready" && allBills.length === 0 && hasBillData(trialFarmers(rawReply));
   const bills = useMemo(
     () =>
       filterRows(allBills, needle, (b) => [
@@ -550,7 +551,7 @@ const FarmerBillTrial: React.FC = () => {
             {note && (
               <p
                 role="status"
-                className="text-left text-lg font-bold text-red-600 sm:col-span-2 lg:col-span-5"
+                className="text-left text-sm font-semibold text-red-600 sm:col-span-2 lg:col-span-5"
               >
                 {note}
               </p>
