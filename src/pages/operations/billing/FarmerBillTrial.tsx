@@ -91,9 +91,8 @@ const CELL = "border border-line px-2 py-1.5 text-center";
 
 type Sign = "+" | "-";
 
-
 const signOf = (group: number, cell?: SummaryCell): Sign | undefined =>
-  !cell || cell.label === "Total Balance"
+  !cell || cell.label === "Total Balance" || cell.label.startsWith("C/F ")
     ? undefined
     : group === 2
       ? "+"
@@ -107,7 +106,8 @@ const SummaryValue: React.FC<{ cell?: SummaryCell; sign?: Sign }> = ({
 }) => (
   <td
     className={cn(
-      "w-1/4 border border-line px-3 py-1.5",
+      "border border-line px-3 py-1.5 sm:w-1/4",
+      !cell && "hidden sm:table-cell",
       cell?.kind === "net" && "bg-soft",
     )}
   >
@@ -137,21 +137,19 @@ const SummaryValue: React.FC<{ cell?: SummaryCell; sign?: Sign }> = ({
   </td>
 );
 
-
 const SummaryTable: React.FC<{ bill: FarmerBillData }> = ({ bill }) => {
   const rows = summaryRows(bill);
   return (
     <div className="mx-auto w-full max-w-[880px] overflow-x-auto px-3 pb-3">
-      <table className="w-full min-w-[680px] border-collapse text-[13px] tnum">
-        <tbody>
+      <table className="block w-full border-collapse text-[13px] tnum sm:table sm:min-w-[680px]">
+        <tbody className="block sm:table-row-group">
           {rows.map((row, i) => (
             <tr
               key={i}
-              className={
-                i > 0 && rows[i - 1].group !== row.group
-                  ? "[&>td]:border-t-2"
-                  : ""
-              }
+              className={cn(
+                "grid grid-cols-1 sm:table-row",
+                i > 0 && rows[i - 1].group !== row.group && "[&>td]:border-t-2",
+              )}
             >
               {row.cells.map((cell, j) => (
                 <SummaryValue
@@ -298,7 +296,9 @@ const FarmerBillTrial: React.FC = () => {
     options.find((o) => o.id === id)?.label ?? id;
   const missing = missingTrialRanges(rawReply);
   const unreadable =
-    status === "ready" && allBills.length === 0 && hasBillData(trialFarmers(rawReply));
+    status === "ready" &&
+    allBills.length === 0 &&
+    hasBillData(trialFarmers(rawReply));
   const bills = useMemo(
     () =>
       filterRows(allBills, needle, (b) => [

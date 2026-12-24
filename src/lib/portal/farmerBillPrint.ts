@@ -19,7 +19,7 @@ export interface BillPrintInfo {
   phone?: string;
   gst?: string;
   columns?: boolean;
- 
+
   layout?: "columns" | "rows";
 }
 
@@ -48,7 +48,6 @@ export interface SummaryCell {
 
   kind?: "total" | "net";
 }
-
 
 export interface SummaryRow {
   group: number;
@@ -96,12 +95,13 @@ export function summaryColumns(b: FarmerBillData) {
     cell("Total Deduction", total("Deduction")),
     {
       label: "Payable Amount",
-      value: b.net ?? (billAmount + total("Addition") - total("Deduction")).toFixed(2),
+      value:
+        b.net ??
+        (billAmount + total("Addition") - total("Deduction")).toFixed(2),
     },
   ];
   return { titles: ["Liter", "Amount", "Addition", "Deduction"], rows, totals };
 }
-
 
 export function summaryRows(b: FarmerBillData): SummaryRow[] {
   const { liters, amounts } = b.totals;
@@ -147,16 +147,17 @@ export function summaryRows(b: FarmerBillData): SummaryRow[] {
     cell("Total Amt", billAmount, "total"),
   ]);
 
- 
   const headBlock = (
     group: number,
     nature: "Addition" | "Deduction",
     totalLabel: string,
     total: number,
-    // shown in the total column on the first line, above this block's total
     above?: SummaryCell,
   ) => {
-    const cells = side(nature).map((h) => cell(h.name, h.amount));
+    const cells = side(nature).flatMap((h) => [
+      cell(h.name, h.amount),
+      ...((h.pending ?? 0) > 0 ? [cell(`C/F ${h.name}`, h.pending!)] : []),
+    ]);
     const lineCount = Math.max(
       above ? 2 : 1,
       Math.ceil(cells.length / (ROW_CELLS - 1)),
@@ -187,20 +188,6 @@ export function summaryRows(b: FarmerBillData): SummaryRow[] {
   );
 
   push(4, [undefined, undefined, undefined, cell("Net Amt", net, "net")]);
-
- 
-  const pending = heads.filter((h) => (h.pending ?? 0) > 0);
-  if (pending.length) {
-    const cells = pending.map((h) => cell(`C/F ${h.name}`, h.pending!));
-    for (let i = 0; i < cells.length; i += ROW_CELLS - 1)
-      push(5, cells.slice(i, i + ROW_CELLS - 1));
-    push(5, [
-      undefined,
-      undefined,
-      undefined,
-      cell("Total Carry Forward", sum(pending.map((h) => h.pending!)), "total"),
-    ]);
-  }
   return out;
 }
 
