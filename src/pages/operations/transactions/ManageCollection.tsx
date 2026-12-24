@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { friendlyError } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useMemo, useState } from "react";
@@ -186,25 +187,25 @@ const ManageCollection: React.FC = () => {
   const sessionIds = getSession()?.vlccIds ?? [];
   const ids = centers.length ? centers.map((c) => c.id) : sessionIds;
 
-  const [vlc, setVlc] = useState(ALL);
-  const [milk, setMilk] = useState("C");
-  const [shift, setShift] = useState("M");
-  const [from, setFrom] = useState(todayISO());
-  const [to, setTo] = useState(todayISO());
+  const [vlc, setVlc] = useDraft("vlc", ALL);
+  const [milk, setMilk] = useDraft("milk", "C");
+  const [shift, setShift] = useDraft("shift", "M");
+  const [from, setFrom] = useDraft("from", todayISO());
+  const [to, setTo] = useDraft("to", todayISO());
 
-  const [applied, setApplied] = useState<{
+  const [applied, setApplied] = useDraft<{
     vlc: string;
     milk: string;
     shift: string;
     from: string;
     to: string;
-  } | null>(null);
+  } | null>("applied", null);
 
   const [rows, setRows] = useState<CollectionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
 
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);

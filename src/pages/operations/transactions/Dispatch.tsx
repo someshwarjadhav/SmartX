@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -82,15 +83,15 @@ const EntryForm: React.FC<EntryFormProps> = ({
   toast,
   onSaved,
 }) => {
-  const [milk, setMilk] = useState<MilkKind>("cow");
-  const [shift, setShift] = useState<Shift>("Morning");
-  const [type, setType] = useState<DispatchType>(1);
-  const [partyId, setPartyId] = useState("");
-  const [cans, setCans] = useState("");
-  const [liter, setLiter] = useState("");
-  const [fat, setFat] = useState("");
-  const [snf, setSnf] = useState("");
-  const [rate, setRate] = useState("");
+  const [milk, setMilk] = useDraft<MilkKind>(`${entry}.milk`, "cow");
+  const [shift, setShift] = useDraft<Shift>(`${entry}.shift`, "Morning");
+  const [type, setType] = useDraft<DispatchType>(`${entry}.type`, 1);
+  const [partyId, setPartyId] = useDraft(`${entry}.partyId`, "");
+  const [cans, setCans] = useDraft(`${entry}.cans`, "");
+  const [liter, setLiter] = useDraft(`${entry}.liter`, "");
+  const [fat, setFat] = useDraft(`${entry}.fat`, "");
+  const [snf, setSnf] = useDraft(`${entry}.snf`, "");
+  const [rate, setRate] = useDraft(`${entry}.rate`, "");
   const [saving, setSaving] = useState(false);
 
   const partyOptions = useMemo(
@@ -306,8 +307,8 @@ const EntryForm: React.FC<EntryFormProps> = ({
 const Dispatch: React.FC = () => {
   const toast = useToast();
 
-  const [date, setDate] = useState(toISO(new Date()));
-  const [ackDate, setAckDate] = useState(toISO(new Date()));
+  const [date, setDate] = useDraft("date", toISO(new Date()));
+  const [ackDate, setAckDate] = useDraft("ackDate", toISO(new Date()));
 
   const [parties, setParties] = useState<Party[]>([]);
   useEffect(() => {

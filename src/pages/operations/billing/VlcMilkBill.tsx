@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { BACKEND_WARNING } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -45,8 +46,8 @@ const VlcMilkBill: React.FC = () => {
   const options = useCentreOptions();
   const today = todayISO();
 
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [from, setFrom] = useDraft("from", today);
+  const [to, setTo] = useDraft("to", today);
   const [applied, setApplied] = useState<{ from: string; to: string } | null>(
     null,
   );
@@ -55,7 +56,7 @@ const VlcMilkBill: React.FC = () => {
   const [failed, setFailed] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const [pageSize, setPageSize] = useState(100);
   const [page, setPage] = useState(1);
 

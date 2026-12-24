@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { draftClearAll } from '../lib/portal/vault';
 import { useLoginData } from '../hooks/useSessionData';
 import { isRouteAllowed, useNav } from '../components/layout/operations/nav';
 import { applySession, ensureMenu, getCenters, isSessionDataLoaded, loadSessionData, refreshSessionCenters } from '../services/bootstrap';
@@ -239,6 +240,14 @@ const Protected: React.FC = () => {
 
 const App: React.FC = () => {
   const { user } = useAuth();
+  // Filters / submitted data belong to the open page only: moving to another page clears them.
+  // A browser refresh is not a page change, so they stay. Done during render, before the next page reads them.
+  const { pathname } = useLocation();
+  const openPath = useRef(pathname);
+  if (openPath.current !== pathname) {
+    openPath.current = pathname;
+    draftClearAll();
+  }
   return (
     <ErrorBoundary>
       <ScrollToTop />

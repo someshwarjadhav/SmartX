@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { friendlyError } from "../../../lib/friendlyError";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -166,28 +167,28 @@ const VlcMilkEntry: React.FC = () => {
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const ids = allIds.filter((id) => belongs(id));
 
-  const [vlc, setVlc] = useState(ALL);
-  const [shift, setShift] = useState("M");
-  const [milk, setMilk] = useState("C");
-  const [date, setDate] = useState(todayISO());
-  const [qty, setQty] = useState("");
-  const [fat, setFat] = useState("");
-  const [snf, setSnf] = useState("");
-  const [clr, setClr] = useState("");
+  const [vlc, setVlc] = useDraft("vlc", ALL);
+  const [shift, setShift] = useDraft("shift", "M");
+  const [milk, setMilk] = useDraft("milk", "C");
+  const [date, setDate] = useDraft("date", todayISO());
+  const [qty, setQty] = useDraft("qty", "");
+  const [fat, setFat] = useDraft("fat", "");
+  const [snf, setSnf] = useDraft("snf", "");
+  const [clr, setClr] = useDraft("clr", "");
 
-  const [applied, setApplied] = useState<{
+  const [applied, setApplied] = useDraft<{
     vlc: string;
     shift: string;
     date: string;
     targets: string[];
-  } | null>(null);
+  } | null>("applied", null);
 
   const [byVlc, setByVlc] = useState<Record<string, VlcMilkRow[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const stamp = useRef(0);
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingRef = useRef<Pending[]>([]);

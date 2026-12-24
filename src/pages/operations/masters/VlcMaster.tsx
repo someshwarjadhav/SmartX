@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -204,7 +205,7 @@ const VlcMaster: React.FC = () => {
   const userId = GLOBALS.userid || "";
 
   const [routes, setRoutes] = useState<VlcRoute[]>([]);
-  const [routeId, setRouteId] = useState("");
+  const [routeId, setRouteId] = useDraft("routeId", "");
   const [slots, setSlots] = useState<VlcSlots | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(true);
 
@@ -217,8 +218,8 @@ const VlcMaster: React.FC = () => {
   const [tick, setTick] = useState(0);
   const [seqError, setSeqError] = useState("");
 
-  const [form, setForm] = useState<VlcInput>(emptyVlc());
-  const [editing, setEditing] = useState<VlcRecord | null>(null);
+  const [form, setForm] = useDraft<VlcInput>("form", emptyVlc());
+  const [editing, setEditing] = useDraft<VlcRecord | null>("editing", null);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
@@ -629,7 +630,7 @@ const VlcMaster: React.FC = () => {
     );
   };
 
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const visibleRows = useMemo(() => {
     const n = needle.trim().toLowerCase();
     if (!n) return rows;

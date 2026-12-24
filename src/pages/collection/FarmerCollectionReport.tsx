@@ -1,5 +1,6 @@
+import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useCallback, useMemo, useRef, useState } from "react";
 import {
   Droplets,
   FlaskConical,
@@ -216,13 +217,13 @@ const FarmerCollectionReport: React.FC = () => {
   const toast = useToast();
   const centres = useMilkCenterOptions();
 
-  const [draft, setDraft] = useState<ReportFilters>(defaults);
-  const [applied, setApplied] = useState<ReportFilters>(defaults);
-  const [submitted, setSubmitted] = useState(false);
+  const [draft, setDraft] = useDraft<ReportFilters>("draft", defaults);
+  const [applied, setApplied] = useDraft<ReportFilters>("applied", defaults);
+  const [submitted, setSubmitted] = useDraft("submitted", false);
   const [error, setError] = useState<string | undefined>();
 
   const [allRows, setRows] = useState<CollectionReportRow[]>([]);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -295,6 +296,11 @@ const FarmerCollectionReport: React.FC = () => {
     },
     [queryOf],
   );
+
+  // after a page reload, bring back the report that was on screen
+  useEffect(() => {
+    if (submitted) void load(applied);
+  }, []);
 
   const submit = () => {
     const rangeError =

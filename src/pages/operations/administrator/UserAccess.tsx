@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, ShieldCheck } from 'lucide-react';
@@ -41,7 +42,7 @@ const UserAccess: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [menuTick, setMenuTick] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [needle, setNeedle] = useState('');
+  const [needle, setNeedle] = useDraft("needle", "");
 
   useEffect(() => {
     let alive = true;

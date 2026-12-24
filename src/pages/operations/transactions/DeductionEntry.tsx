@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { validateDateRange } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -44,21 +45,21 @@ const DeductionEntry: React.FC = () => {
   const toast = useToast();
   const centres = useCentreOptions();
 
-  const [vlc, setVlc] = useState("");
+  const [vlc, setVlc] = useDraft("vlc", "");
   const [types, setTypes] = useState<DeductionType[]>([]);
-  const [typeCode, setTypeCode] = useState("");
+  const [typeCode, setTypeCode] = useDraft("typeCode", "");
   const [typesLoading, setTypesLoading] = useState(false);
   const [typesError, setTypesError] = useState<string | null>(null);
   const [typesTick, setTypesTick] = useState(0);
-  const [from, setFrom] = useState(todayISO());
-  const [to, setTo] = useState(todayISO());
+  const [from, setFrom] = useDraft("from", todayISO());
+  const [to, setTo] = useDraft("to", todayISO());
 
-  const [isZero, setIsZero] = useState(false);
+  const [isZero, setIsZero] = useDraft("isZero", false);
 
-  const [rows, setRows] = useState<DeductionRow[]>([]);
+  const [rows, setRows] = useDraft<DeductionRow[]>("rows", []);
 
-  const [typed, setTyped] = useState<Record<string, string>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [typed, setTyped] = useDraft<Record<string, string>>("typed", {});
+  const [loaded, setLoaded] = useDraft("loaded", false);
   const [loading, setLoading] = useState(false);
   const showLoader = useSmoothLoading(loading);
   const [saving, setSaving] = useState(false);
@@ -66,7 +67,7 @@ const DeductionEntry: React.FC = () => {
   const ticket = useRef(0);
   
   type Applied = { vlcId: string; typeCode: string; from: string; to: string };
-  const [applied, setApplied] = useState<Applied | null>(null);
+  const [applied, setApplied] = useDraft<Applied | null>("applied", null);
 
   const vlcId = vlc || centres[0]?.id || "";
 

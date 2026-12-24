@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Save, Search } from "lucide-react";
@@ -32,7 +33,7 @@ const DpuSyncAsync: React.FC = () => {
   const options = useCentreOptions();
   const toast = useToast();
 
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useDraft("picked", "");
   const vlc = picked || options[0]?.id || "";
 
   const [applied, setApplied] = useState<string | null>(null);
@@ -40,7 +41,7 @@ const DpuSyncAsync: React.FC = () => {
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
 
   const reqId = useRef(0);
 

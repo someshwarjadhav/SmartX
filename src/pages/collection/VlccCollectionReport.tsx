@@ -1,3 +1,4 @@
+import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -291,11 +292,11 @@ const COLUMNS: GroupColumn<VlccRow>[] = [
 const VlccCollectionReport: React.FC = () => {
   const resultsRef = useRef<HTMLDivElement>(null);
   const centres = useMilkCenterOptions();
-  const [draft, setDraft] = useState<Filters>(defaults);
-  const [applied, setApplied] = useState<Filters>(defaults);
-  const [submitted, setSubmitted] = useState(false);
+  const [draft, setDraft] = useDraft<Filters>("draft", defaults);
+  const [applied, setApplied] = useDraft<Filters>("applied", defaults);
+  const [submitted, setSubmitted] = useDraft("submitted", false);
   const [error, setError] = useState<string | undefined>();
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
   const allVlc = applied.vlcId === "all";
   const askIds = useMemo(

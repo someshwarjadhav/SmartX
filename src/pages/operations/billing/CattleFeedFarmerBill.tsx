@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { validateDateRange } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
@@ -59,13 +60,13 @@ const flatten = (bills: CfBill[]): FlatRow[] =>
 const CattleFeedFarmerBill: React.FC = () => {
   const toast = useToast();
   const today = todayISO();
-  const [vlc, setVlc] = useState("");
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [vlc, setVlc] = useDraft("vlc", "");
+  const [from, setFrom] = useDraft("from", today);
+  const [to, setTo] = useDraft("to", today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [allBills, setBills] = useState<CfBill[]>([]);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const [range, setRange] = useState("");
   const [applied, setApplied] = useState({ vlc: "", from: "", to: "" });
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
