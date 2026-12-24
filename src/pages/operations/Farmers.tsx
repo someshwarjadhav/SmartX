@@ -1,3 +1,4 @@
+import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -96,14 +97,14 @@ const Farmers: React.FC = () => {
   const today = todayISO();
   const firstCentre = useFirstCentre();
 
-  const [vlcc, setVlcc] = useState(firstCentre);
-  const [milk, setMilk] = useState<MilkCode>(DEFAULT_MILK);
-  const [shift, setShift] = useState<ShiftCode>(DEFAULT_SHIFT);
-  const [from, setFrom] = useState(addDays(today, -6));
-  const [to, setTo] = useState(today);
-  const [applied, setApplied] = useState<Applied | null>(null);
+  const [vlcc, setVlcc] = useDraft("vlcc", firstCentre);
+  const [milk, setMilk] = useDraft<MilkCode>("milk", DEFAULT_MILK);
+  const [shift, setShift] = useDraft<ShiftCode>("shift", DEFAULT_SHIFT);
+  const [from, setFrom] = useDraft("from", addDays(today, -6));
+  const [to, setTo] = useDraft("to", today);
+  const [applied, setApplied] = useDraft<Applied | null>("applied", null);
 
-  const [q, setQ] = useState("");
+  const [q, setQ] = useDraft("q", "");
   const [show, setShow] = useState<Show>("poured");
   const [openKey, setOpenKey] = useState<string | null>(null);
 

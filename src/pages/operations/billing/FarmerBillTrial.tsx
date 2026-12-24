@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { BACKEND_WARNING } from "../../../lib/friendlyError";
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
@@ -267,13 +268,13 @@ const FarmerBillTrial: React.FC = () => {
   const extended = hasRoute(useNav(), EXTENDED_BILL_MARKER);
   const options = useCentreOptions();
 
-  const [vlc, setVlc] = useState("");
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [vlc, setVlc] = useDraft("vlc", "");
+  const [from, setFrom] = useDraft("from", today);
+  const [to, setTo] = useDraft("to", today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [allBills, setBills] = useState<FarmerBillData[]>([]);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const [rawReply, setRawReply] = useState<unknown>(null);
   const [progress, setProgress] = useState<{
     done: number;

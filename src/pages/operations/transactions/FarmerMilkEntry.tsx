@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -253,14 +254,14 @@ const FarmerMilkEntry: React.FC = () => {
   const allIds = centers.length ? centers.map((c) => c.id) : sessionIds;
   const ids = allIds;
 
-  const [vlc, setVlc] = useState(ALL);
-  const [shift, setShift] = useState("M");
-  const [milk, setMilk] = useState("C");
-  const [date, setDate] = useState(todayISO());
-  const [farmerText, setFarmerText] = useState("");
-  const [qty, setQty] = useState("");
-  const [fat, setFat] = useState("");
-  const [snf, setSnf] = useState("");
+  const [vlc, setVlc] = useDraft("vlc", ALL);
+  const [shift, setShift] = useDraft("shift", "M");
+  const [milk, setMilk] = useDraft("milk", "C");
+  const [date, setDate] = useDraft("date", todayISO());
+  const [farmerText, setFarmerText] = useDraft("farmerText", "");
+  const [qty, setQty] = useDraft("qty", "");
+  const [fat, setFat] = useDraft("fat", "");
+  const [snf, setSnf] = useDraft("snf", "");
   const [saving, setSaving] = useState(false);
 
   const [farmers, setFarmers] = useState<MasterFarmer[]>([]);
@@ -272,12 +273,12 @@ const FarmerMilkEntry: React.FC = () => {
   const [rateRows, setRateRows] = useState<RateRow[] | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
 
-  const [applied, setApplied] = useState<Applied | null>(null);
+  const [applied, setApplied] = useDraft<Applied | null>("applied", null);
   const [rows, setRows] = useState<CollectionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -286,7 +287,7 @@ const FarmerMilkEntry: React.FC = () => {
   /** entries already saved for this farmer + date (+ shift): drives the "Collection already done" popup */
   const [existing, setExisting] = useState<Existing[] | null>(null);
   /** the entry that is being edited through the form (null = normal new entry) */
-  const [editing, setEditing] = useState<Existing | null>(null);
+  const [editing, setEditing] = useDraft<Existing | null>("editing", null);
   const editingRef = useRef<Existing | null>(null);
   editingRef.current = editing;
   const [existingBusy, setExistingBusy] = useState<string | null>(null);
@@ -299,8 +300,12 @@ const FarmerMilkEntry: React.FC = () => {
   const isAll = vlc === ALL;
   const entryVlc = isAll ? "" : vlc;
 
+  // clear the farmer only when the centre really changes, not when the page comes back after a reload
+  const farmerCentre = useRef(entryVlc);
   useEffect(() => {
-    setFarmerText("");
+    if (farmerCentre.current && entryVlc && farmerCentre.current !== entryVlc)
+      setFarmerText("");
+    if (entryVlc) farmerCentre.current = entryVlc;
     setFarmers([]);
     if (!entryVlc) {
       setFarmerState("ready");

@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import { friendlyError } from "../../../lib/friendlyError";
 import { excelFileName } from "../../../assets/excel/fileName.ts";
 import { validateDateRange } from "../../../lib/dateRange";
@@ -100,16 +101,16 @@ const UploadCard: React.FC<{
   const [file, setFile] = useState<RateFile | null>(null);
   const [fileName, setFileName] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [search, setSearch] = useState("");
-  const [date, setDate] = useState(todayISO());
-  const [currentRate, setCurrentRate] = useState("0");
-  const [milk, setMilk] = useState<Record<string, boolean>>({
+  const [search, setSearch] = useDraft("search", "");
+  const [date, setDate] = useDraft("date", todayISO());
+  const [currentRate, setCurrentRate] = useDraft("currentRate", "0");
+  const [milk, setMilk] = useDraft<Record<string, boolean>>("milk", {
     C: false,
     B: false,
     M: false,
   });
-  const [shiftWise, setShiftWise] = useState(false);
-  const [shiftPick, setShiftPick] = useState<ShiftPick>("morning");
+  const [shiftWise, setShiftWise] = useDraft("shiftWise", false);
+  const [shiftPick, setShiftPick] = useDraft<ShiftPick>("shiftPick", "morning");
   const [saving, setSaving] = useState(false);
 
   const shown = useMemo(() => {

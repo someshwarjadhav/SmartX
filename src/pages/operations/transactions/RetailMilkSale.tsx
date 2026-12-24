@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Droplets, Milk, ShoppingBag, Wallet } from "lucide-react";
@@ -84,24 +85,24 @@ const num = (s: string): number => {
 const RetailMilkSale: React.FC = () => {
   const toast = useToast();
 
-  const [date, setDate] = useState(toISO(new Date()));
+  const [date, setDate] = useDraft("date", toISO(new Date()));
   const [parties, setParties] = useState<Party[]>([]);
   const [rows, setRows] = useState<RetailSaleRow[]>([]);
 
-  const [partyId, setPartyId] = useState("");
-  const [milk, setMilk] = useState<MilkKind>("cow");
-  const [liter, setLiter] = useState("");
-  const [fat, setFat] = useState("");
-  const [snf, setSnf] = useState("");
-  const [rate, setRate] = useState("");
+  const [partyId, setPartyId] = useDraft("partyId", "");
+  const [milk, setMilk] = useDraft<MilkKind>("milk", "cow");
+  const [liter, setLiter] = useDraft("liter", "");
+  const [fat, setFat] = useDraft("fat", "");
+  const [snf, setSnf] = useDraft("snf", "");
+  const [rate, setRate] = useDraft("rate", "");
 
   const [saving, setSaving] = useState(false);
 
   // Filter of the grid
-  const [fParty, setFParty] = useState(ALL_CUSTOMERS);
-  const [fMilk, setFMilk] = useState<FilterMilk>("all");
-  const [fromDate, setFromDate] = useState(monthStart(toISO(new Date())));
-  const [toDate, setToDate] = useState(toISO(new Date()));
+  const [fParty, setFParty] = useDraft("fParty", ALL_CUSTOMERS);
+  const [fMilk, setFMilk] = useDraft<FilterMilk>("fMilk", "all");
+  const [fromDate, setFromDate] = useDraft("fromDate", monthStart(toISO(new Date())));
+  const [toDate, setToDate] = useDraft("toDate", toISO(new Date()));
   const [loading, setLoading] = useState(false);
   /** set after a Show that found nothing */
   const [emptyText, setEmptyText] = useState("");

@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Scale, Search, SearchX, SlidersHorizontal } from "lucide-react";
@@ -387,14 +388,14 @@ const MilkReconciliation: React.FC = () => {
     [parties],
   );
 
-  const [draft, setDraft] = useState<Filters>(defaults);
+  const [draft, setDraft] = useDraft<Filters>("draft", defaults);
   const [applied, setApplied] = useState<Filters>(defaults);
   const [error, setError] = useState<string | undefined>();
   const [submitted, setSubmitted] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [failure, setFailure] = useState("");
   const [records, setRecords] = useState<ReconRecord[]>([]);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
 
   // Milk type and shift narrow the loaded records (the party and dates go to the API).
   const allRows = useMemo(

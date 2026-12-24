@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { Banknote, Search } from "lucide-react";
@@ -130,9 +131,9 @@ const CashPaymentSummary: React.FC = () => {
   const today = todayISO();
 
   const [type] = useState<SummaryType>("farmer"); //setType
-  const [picked, setPicked] = useState<string[]>([]);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [picked, setPicked] = useDraft<string[]>("picked", []);
+  const [from, setFrom] = useDraft("from", today);
+  const [to, setTo] = useDraft("to", today);
 
   const [applied, setApplied] = useState<{
     type: SummaryType;
@@ -143,7 +144,7 @@ const CashPaymentSummary: React.FC = () => {
 
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useDraft("needle", "");
 
   const allChecked = options.length > 0 && picked.length === options.length;
   const toast = useToast();

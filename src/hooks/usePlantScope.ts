@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useDraft } from "./useDraft";
+import { useCallback, useMemo } from 'react';
 import { ALL, useMilkCenterOptions, useReportScope } from './useMilkReportData';
 
 /**
@@ -10,7 +11,7 @@ import { ALL, useMilkCenterOptions, useReportScope } from './useMilkReportData';
  */
 export function usePlantScope() {
   const centres = useMilkCenterOptions();
-  const [picked, setPicked] = useState<string>(ALL);
+  const [picked, setPicked] = useDraft<string>("usePlantScope.picked", ALL);
   const { plantOptions, plant } = useReportScope(centres, picked, '', true);
   const plantOf = useMemo(() => new Map(centres.map((c) => [c.id, c.mccId])), [centres]);
 

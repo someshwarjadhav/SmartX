@@ -1,3 +1,4 @@
+import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -1168,9 +1169,9 @@ const TopSuppliers: React.FC<{ rows: SupplierRow[]; period: string }> = ({
 };
 
 const Dashboard: React.FC = () => {
-  const [date, setDate] = useState<string>(() => todayISO());
-  const [shift, setShift] = useState<ShiftName>(() => currentShift());
-  const [centre, setCentre] = useState<string>(ALL_CENTRES);
+  const [date, setDate] = useDraft<string>("date", () => todayISO());
+  const [shift, setShift] = useDraft<ShiftName>("shift", () => currentShift());
+  const [centre, setCentre] = useDraft<string>("centre", ALL_CENTRES);
   const data = useDashboardData(date, shift, centre);
   const period = periodText(date, shift);
 

@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -74,10 +75,10 @@ const DeductionMaster: React.FC = () => {
   const [rows, setRows] = useState<DeductionHead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useDraft("q", "");
 
-  const [editing, setEditing] = useState<DeductionHead | null>(null);
-  const [form, setForm] = useState<HeadInput>(emptyHead());
+  const [editing, setEditing] = useDraft<DeductionHead | null>("editing", null);
+  const [form, setForm] = useDraft<HeadInput>("form", emptyHead());
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);

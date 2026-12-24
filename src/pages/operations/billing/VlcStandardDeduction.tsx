@@ -1,3 +1,4 @@
+import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Percent, Save, Users } from "lucide-react";
@@ -46,23 +47,23 @@ const VlcStandardDeduction: React.FC = () => {
     error: catsError,
     retry: retryCats,
   } = useAutoCategories();
-  const [cat, setCat] = useState("");
-  const [from, setFrom] = useState(todayISO());
-  const [left, setLeft] = useState<CnFarmer[]>([]);
-  const [right, setRight] = useState<CnRow[]>([]);
+  const [cat, setCat] = useDraft("cat", "");
+  const [from, setFrom] = useDraft("from", todayISO());
+  const [left, setLeft] = useDraft<CnFarmer[]>("left", []);
+  const [right, setRight] = useDraft<CnRow[]>("right", []);
   const [loading, setLoading] = useState(false);
   const showLoader = useSmoothLoading(loading);
   const ticket = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useDraft("loaded", false);
   const [gen, setGen] = useState(0);
   
-  const [applied, setApplied] = useState<{
+  const [applied, setApplied] = useDraft<{
     flag: string;
     from: string;
     categoryId: string;
-  } | null>(null);
+  } | null>("applied", null);
 
   // only the Auto deductions of the Deduction Master are listed here
   const category = useMemo(

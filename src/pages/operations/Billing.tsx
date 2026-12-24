@@ -1,3 +1,4 @@
+import { useDraft } from "../../hooks/useDraft";
 import type * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCheck, Download, Printer, ReceiptIndianRupee, Search } from 'lucide-react';
@@ -72,7 +73,7 @@ const Billing: React.FC = () => {
     return [...by.values()].sort((a, b) => b.gross - a.gross);
   }, [rows, cycle]);
 
-  const [needle, setNeedle] = useState('');
+  const [needle, setNeedle] = useDraft("needle", "");
   const shownBills = useMemo(() => filterRows(bills, needle, (b) => [b.farmerId, b.name, b.vlccid, vlccOption(b.vlccid), b.village, b.total, b.gross, paid.has(`${cycle.start}-${b.key}`) ? 'paid' : 'due']), [bills, needle, paid, cycle]);
 
   const pk = (b: Bill) => `${cycle.start}-${b.key}`;
