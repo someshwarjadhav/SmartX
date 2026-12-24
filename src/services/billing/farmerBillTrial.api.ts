@@ -25,7 +25,6 @@ export interface TrialProgress {
   raw: unknown;
 }
 
-
 interface RateRow {
   code: string;
   name: string;
@@ -37,13 +36,12 @@ interface RateRow {
   eff?: string;
 }
 
-
-
 const NO_RECORD = /no\s*(record|data)|not\s*found/i;
 const SERVER_FILE_ERROR = /access to the path|is denied|permission/i;
 const TIMEOUT = /time\s*out|timed out|timeout/i;
 
-const normKey = (k: string): string => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+const normKey = (k: string): string =>
+  k.toLowerCase().replace(/[^a-z0-9]/g, "");
 const keyIn = (o: Obj, names: string[]): string | undefined =>
   Object.keys(o).find((k) => names.includes(normKey(k)));
 const r2n = (n: number): number => Math.round(n * 100) / 100;
@@ -68,13 +66,11 @@ const asObj = (v: unknown): Obj | null => {
   return isObj(x) ? x : null;
 };
 
-
 const noteOf = (reply: unknown): string => {
   const o = asObj(reply);
   const m = String(o?.Message ?? o?.message ?? "").trim();
   return /\s/.test(m) ? m : "";
 };
-
 
 export const trialFarmers = (raw: unknown): Obj | null => {
   const o = asObj(raw);
@@ -118,10 +114,29 @@ const HEAD_AMT_KEYS = [
   "totalamount",
   "value",
 ];
-const HEAD_PRI_KEYS = ["priority", "priorityno", "prior", "sequence", "seqno", "orderno"];
-const EFFECTIVE_KEYS = ["effectivedate", "effdate", "fromdate", "applicablefrom"];
+const HEAD_PRI_KEYS = [
+  "priority",
+  "priorityno",
+  "prior",
+  "sequence",
+  "seqno",
+  "orderno",
+];
+const EFFECTIVE_KEYS = [
+  "effectivedate",
+  "effdate",
+  "fromdate",
+  "applicablefrom",
+];
 const HEAD_SUBTYPE_KEYS = ["subtype", "headsubtype", "deductiontype"];
-const HEAD_CODE_KEYS = ["refcode", "reftype", "headid", "billheadid", "headcode", "code"];
+const HEAD_CODE_KEYS = [
+  "refcode",
+  "reftype",
+  "headid",
+  "billheadid",
+  "headcode",
+  "code",
+];
 const RATE_COW = ["cow", "cowrate"];
 const RATE_BUFF = ["buff", "buffrate", "buffalo"];
 const RATE_MIX = ["mix", "mixrate"];
@@ -130,7 +145,8 @@ const guessNature = (name: string): "Addition" | "Deduction" =>
   /commission|incentive|transport|bonus|gift/i.test(name)
     ? "Addition"
     : "Deduction";
-const normHead = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const normHead = (s: string): string =>
+  s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function looksLikeMilkRows(v: unknown): boolean {
   if (!Array.isArray(v)) return false;
@@ -153,10 +169,10 @@ function keyParts(key: string): { id: string; name: string } {
     .split(",")
     .map((s) => s.trim());
   const id = pieces[0] || (parts[0] ?? "").replace(/^farmerid:/i, "").trim();
-  const second = pieces.length >= 2 ? pieces.slice(1).filter(Boolean).join(", ") : "";
+  const second =
+    pieces.length >= 2 ? pieces.slice(1).filter(Boolean).join(", ") : "";
   return { id, name: /^[\d\s.,-]*$/.test(second) ? "" : second };
 }
-
 
 function checkReply(reply: unknown): unknown {
   if (typeof reply === "string") {
@@ -177,10 +193,8 @@ function checkReply(reply: unknown): unknown {
   return reply;
 }
 
-
 const trialQuery = (from: string, to: string, stationId: string): string =>
   `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}&plantid=${encodeURIComponent(plantIdOf())}`;
-
 
 let trialNote = "";
 export const getTrialNote = (): string => trialNote;
@@ -222,12 +236,16 @@ const CACHE_MS = 10 * 60_000;
 const winCache = new Map<string, { at: number; got: Obj[] }>();
 const cacheKey = (stationId: string, start: string, end: string): string =>
   `${getSession()?.scope ?? ""}|trial|${stationId}|${start}|${end}`;
-function fromCache(stationId: string, start: string, end: string): Obj[] | null {
+function fromCache(
+  stationId: string,
+  start: string,
+  end: string,
+): Obj[] | null {
   const hit = winCache.get(cacheKey(stationId, start, end));
   return hit && Date.now() - hit.at < CACHE_MS ? hit.got : null;
 }
 function toCache(stationId: string, start: string, end: string, got: Obj[]) {
-  if (end >= addDays(localToday(), -1)) return; 
+  if (end >= addDays(localToday(), -1)) return;
   if (winCache.size > 200) winCache.clear();
   winCache.set(cacheKey(stationId, start, end), { at: Date.now(), got });
 }
@@ -253,7 +271,9 @@ async function fetchSpanLive(
   missing: string[],
 ): Promise<Obj[]> {
   try {
-    const got = asObj(await trialOnce(start, end, stationId, WINDOW_TIMEOUT_MS));
+    const got = asObj(
+      await trialOnce(start, end, stationId, WINDOW_TIMEOUT_MS),
+    );
     return got && Object.keys(got).length ? [got] : [];
   } catch (e) {
     if (e instanceof ApiError && (e.kind === "auth" || e.kind === "cancelled"))
@@ -269,14 +289,13 @@ async function fetchSpanLive(
         return [];
       }
     }
-    
+
     const mid = addDays(start, Math.floor((dayCount(start, end) - 1) / 2));
     const left = await fetchSpan(start, mid, stationId, missing);
     const right = await fetchSpan(addDays(mid, 1), end, stationId, missing);
     return [...left, ...right];
   }
 }
-
 
 function dayRanges(days: string[]): string[] {
   const sorted = [...new Set(days)].sort();
@@ -302,10 +321,8 @@ function dayRanges(days: string[]): string[] {
 
 const partial = new WeakMap<object, string[]>();
 
-
 export const missingTrialRanges = (raw: unknown): string[] =>
   typeof raw === "object" && raw !== null ? (partial.get(raw) ?? []) : [];
-
 
 function mergeTrial(parts: Obj[], from: string, to: string): Obj {
   const out: Obj = {};
@@ -423,7 +440,10 @@ export async function getTrialBillData(
       const o = trialFarmers(one);
       if (o && Object.values(o).some((v) => isObj(v))) return one;
     } catch (e) {
-      if (e instanceof ApiError && (e.kind === "auth" || e.kind === "cancelled"))
+      if (
+        e instanceof ApiError &&
+        (e.kind === "auth" || e.kind === "cancelled")
+      )
         throw e;
     }
     return trialInWindows(from, to, stationId, onProgress, cancelled);
@@ -431,13 +451,15 @@ export async function getTrialBillData(
   try {
     return await trialOnce(from, to, stationId);
   } catch (e) {
-    if (!(e instanceof ApiError) || !(e.kind === "timeout" || TIMEOUT.test(e.message)))
+    if (
+      !(e instanceof ApiError) ||
+      !(e.kind === "timeout" || TIMEOUT.test(e.message))
+    )
       throw e;
     if (from >= to) throw e;
     return trialInWindows(from, to, stationId, onProgress, cancelled);
   }
 }
-
 
 function isoOf(v: unknown): string {
   const t = String(v ?? "").trim();
@@ -455,7 +477,10 @@ const endOfKey = (key: string): string => {
 };
 
 function scanRateRows(value: Obj, endIso = ""): RateRow[] {
-  const groups = new Map<string, Array<{ row: RateRow; eff: string; at: number }>>();
+  const groups = new Map<
+    string,
+    Array<{ row: RateRow; eff: string; at: number }>
+  >();
   let at = 0;
   for (const [k, v] of Object.entries(value)) {
     if (!Array.isArray(v) || isMilkList(k, v)) continue;
@@ -501,7 +526,6 @@ function scanRateRows(value: Obj, endIso = ""): RateRow[] {
   return out;
 }
 
-
 function scanAmountRows(value: Obj): BillHead[] {
   const out: BillHead[] = [];
   for (const [k, v] of Object.entries(value)) {
@@ -528,6 +552,22 @@ function scanAmountRows(value: Obj): BillHead[] {
   return out;
 }
 
+export function fixAllOrNothing(
+  deductions: BillHead[],
+  available: number,
+): number[] {
+  const amounts = deductions.map((h) => (h.fix ? 0 : h.amount));
+  deductions.forEach((h, i) => {
+    if (!h.fix) return;
+    amounts[i] = h.amount;
+    const trial = shareByPriority(amounts, available);
+    const allFull = deductions.every(
+      (d, j) => !d.fix || !amounts[j] || trial[j] === amounts[j],
+    );
+    if (!allFull) amounts[i] = 0;
+  });
+  return shareByPriority(amounts, available);
+}
 
 function cutHeads(bill: FarmerBillData, heads: BillHead[]): BillHead[] {
   const milk = Object.values(bill.totals.amounts).reduce((a, b) => a + b, 0);
@@ -535,10 +575,7 @@ function cutHeads(bill: FarmerBillData, heads: BillHead[]): BillHead[] {
     .filter((h) => h.nature === "Addition")
     .reduce((a, h) => a + h.amount, 0);
   const deductions = heads.filter((h) => h.nature === "Deduction");
-  const shares = shareByPriority(
-    deductions.map((h) => h.amount),
-    r2n(milk + add),
-  );
+  const shares = fixAllOrNothing(deductions, r2n(milk + add));
   const cut = new Map(deductions.map((h, i) => [h, shares[i]!]));
   return heads.map((h) =>
     cut.has(h)
@@ -601,13 +638,15 @@ function trialSummary(
   if (pending.length) {
     const carry = [
       ...pending.map((h) => p(`C/F ${h.name}`, h.pending!)),
-      p("Total Carry Forward", pending.reduce((a, h) => a + h.pending!, 0)),
+      p(
+        "Total Carry Forward",
+        pending.reduce((a, h) => a + h.pending!, 0),
+      ),
     ];
     for (let i = 0; i < carry.length; i += 4) rows.push(carry.slice(i, i + 4));
   }
   return { summary: rows, net };
 }
-
 
 export type RateLoader = (code: string) => Promise<Map<string, HeadRates>>;
 export interface TrialRateSource {
@@ -634,8 +673,7 @@ function standardScreenRates(src: TrialRateSource): RateLoader | undefined {
               { cow: num0(r.cow), buff: num0(r.buff), mix: num0(r.mix) },
             ]),
           );
-      } catch {
-      }
+      } catch {}
     }
     return new Map();
   };
@@ -669,7 +707,8 @@ export async function buildTrialBills(
   const needed = new Set<string>();
   for (const { value, key } of entries)
     for (const r of scanRateRows(value, endOfKey(key)))
-      if (noRate(r) && find(r.code, r.name)?.type !== "Variable") needed.add(r.code);
+      if (noRate(r) && find(r.code, r.name)?.type !== "Variable")
+        needed.add(r.code);
   const fallback = new Map<string, Map<string, HeadRates>>();
   const loader = needed.size ? standardScreenRates(source) : undefined;
   if (loader)
@@ -677,8 +716,7 @@ export async function buildTrialBills(
       [...needed].map(async (code) => {
         try {
           fallback.set(code, await loader(code));
-        } catch {
-        }
+        } catch {}
       }),
     );
 
@@ -724,7 +762,8 @@ export async function buildTrialBills(
         debugRows.push({
           head: r.name,
           code: r.code,
-          type: m?.type ?? typeFromSubType(r.subType) ?? "(not found: Standard)",
+          type:
+            m?.type ?? typeFromSubType(r.subType) ?? "(not found: Standard)",
           cow: r.cow,
           buff: r.buff,
           mix: r.mix,
@@ -741,7 +780,12 @@ export async function buildTrialBills(
       });
     }
     if (import.meta.env.DEV && debugRows.length) {
-      console.log(`[Farmer Bill Trial] ${bill.id} ${bill.name} · liters`, bill.totals.liters, "· amounts", bill.totals.amounts);
+      console.log(
+        `[Farmer Bill Trial] ${bill.id} ${bill.name} · liters`,
+        bill.totals.liters,
+        "· amounts",
+        bill.totals.amounts,
+      );
       console.table(debugRows);
     }
     const heads = cutHeads(
