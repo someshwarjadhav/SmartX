@@ -68,6 +68,21 @@ const asObj = (v: unknown): Obj | null => {
   return isObj(x) ? x : null;
 };
 
+
+const noteOf = (reply: unknown): string => {
+  const o = asObj(reply);
+  const m = String(o?.Message ?? o?.message ?? "").trim();
+  return /\s/.test(m) ? m : "";
+};
+
+
+export const trialFarmers = (raw: unknown): Obj | null => {
+  const o = asObj(raw);
+  if (!o) return null;
+  const k = keyIn(o, ["data", "result", "response"]);
+  return k ? (asObj(o[k]) ?? {}) : o;
+};
+
 const addDays = (iso: string, n: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -166,6 +181,10 @@ function checkReply(reply: unknown): unknown {
 const trialQuery = (from: string, to: string, stationId: string): string =>
   `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}&plantid=${encodeURIComponent(plantIdOf())}`;
 
+
+let trialNote = "";
+export const getTrialNote = (): string => trialNote;
+
 async function trialOnce(
   from: string,
   to: string,
@@ -175,9 +194,11 @@ async function trialOnce(
   const qs = trialQuery(from, to, stationId);
   clearRequestMemo();
   try {
-    return checkReply(
+    const reply = checkReply(
       await dpuGet(`${FARMER_BILL_TRIAL_PATH}?${qs}`, 0, timeoutMs, true),
     );
+    trialNote = noteOf(reply) || trialNote;
+    return reply;
   } catch (e) {
     if (e instanceof EmptyReplyError) return {};
     if (
@@ -291,7 +312,7 @@ function mergeTrial(parts: Obj[], from: string, to: string): Obj {
   const idx = new Map<string, string>();
   const dmy = (d: string) => d.split("-").reverse().join("-");
   for (const part of parts) {
-    for (const [key, val] of Object.entries(part)) {
+    for (const [key, val] of Object.entries(trialFarmers(part) ?? {})) {
       if (!isObj(val)) continue;
       const id = keyParts(key).id || key;
       const have = idx.get(id);
@@ -373,7 +394,12 @@ async function trialInWindows(
       );
     return {};
   }
-  const all = mergeTrial(parts, from, to);
+  // same shape as a single-call reply, so Freeze sends the same format
+  const all: Obj = {
+    success: true,
+    message: trialNote,
+    data: mergeTrial(parts, from, to),
+  };
   if (missing.length) partial.set(all, dayRanges(missing));
   return all;
 }
@@ -386,6 +412,7 @@ export async function getTrialBillData(
   cancelled?: () => boolean,
 ): Promise<unknown> {
   winCache.clear();
+  trialNote = "";
   const days = dayCount(from, to);
   if (days > SINGLE_CALL_DAYS)
     return trialInWindows(from, to, stationId, onProgress, cancelled);
@@ -393,7 +420,7 @@ export async function getTrialBillData(
   if (days > WINDOW_DAYS) {
     try {
       const one = await trialOnce(from, to, stationId, SINGLE_PROBE_MS);
-      const o = asObj(one);
+      const o = trialFarmers(one);
       if (o && Object.values(o).some((v) => isObj(v))) return one;
     } catch (e) {
       if (e instanceof ApiError && (e.kind === "auth" || e.kind === "cancelled"))
@@ -622,7 +649,7 @@ export async function buildTrialBills(
   extended = false,
   source: TrialRateSource = {},
 ): Promise<FarmerBillData[]> {
-  const json = asObj(raw);
+  const json = trialFarmers(raw);
   if (!json) return [];
   const entries: Array<{ bill: FarmerBillData; value: Obj; key: string }> = [];
   for (const [key, v] of Object.entries(json)) {
