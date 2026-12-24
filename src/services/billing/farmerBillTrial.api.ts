@@ -14,6 +14,7 @@ import {
   type FarmerBillData,
 } from "./farmerBill.api";
 import { plantIdOf } from "./cattleFeed.api";
+import { noteOf } from "../transaction/deductionEntry.api";
 import { headAmount, typeFromSubType, type HeadRates } from "./deductionCalc";
 import { getFarmers as getStandardRates } from "./standardDeduction.api";
 
@@ -166,6 +167,10 @@ function checkReply(reply: unknown): unknown {
 const trialQuery = (from: string, to: string, stationId: string): string =>
   `id=0&fromdate=${encodeURIComponent(apiDate(from))}&todate=${encodeURIComponent(apiDate(to))}&stationid=${encodeURIComponent(stationId)}&plantid=${encodeURIComponent(plantIdOf())}`;
 
+// "Message" of the last Show, e.g. "Milk Bill Process Already Done."; empty when not frozen
+let trialNote = "";
+export const getTrialNote = (): string => trialNote;
+
 async function trialOnce(
   from: string,
   to: string,
@@ -175,9 +180,11 @@ async function trialOnce(
   const qs = trialQuery(from, to, stationId);
   clearRequestMemo();
   try {
-    return checkReply(
+    const reply = checkReply(
       await dpuGet(`${FARMER_BILL_TRIAL_PATH}?${qs}`, 0, timeoutMs, true),
     );
+    trialNote = noteOf(reply) || trialNote;
+    return reply;
   } catch (e) {
     if (e instanceof EmptyReplyError) return {};
     if (
@@ -386,6 +393,7 @@ export async function getTrialBillData(
   cancelled?: () => boolean,
 ): Promise<unknown> {
   winCache.clear();
+  trialNote = "";
   const days = dayCount(from, to);
   if (days > SINGLE_CALL_DAYS)
     return trialInWindows(from, to, stationId, onProgress, cancelled);
