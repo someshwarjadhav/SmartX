@@ -76,6 +76,7 @@ const DeductionEntryTrial: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ticket = useRef(0);
+  const [note, setNote] = useState("");
   
   type Applied = { vlcId: string; typeCode: string; from: string; to: string };
   const [applied, setApplied] = useState<Applied | null>(null);
@@ -88,6 +89,7 @@ const DeductionEntryTrial: React.FC = () => {
     setTyped({});
     setLoaded(false);
     setApplied(null);
+    setNote("");
     setError(null);
     setLoading(false);
   };
@@ -128,17 +130,22 @@ const DeductionEntryTrial: React.FC = () => {
     reset();
     setLoading(true);
     const mine = ticket.current;
+    let message = "";
     try {
       const [found, heads] = await Promise.all([
         getDeductions(
           { vlcid: f.vlcId, reftype: f.typeCode, from: f.from, to: f.to },
           TRIAL_LIST_PATH,
+          (m) => {
+            message = m;
+          },
         ),
         getPriorityList(),
       ]);
       const list = found.map((r) => cutByPriority(r, heads, f.typeCode));
       if (mine !== ticket.current) return;
       setRows(list);
+      setNote(message);
       setTyped(
         Object.fromEntries(list.map((r) => [r.farmerId, two(r.deduction)])),
       );
@@ -307,6 +314,14 @@ const DeductionEntryTrial: React.FC = () => {
                 Submit
               </Button>
             </div>
+            {note && (
+              <p
+                role="status"
+                className="text-left text-lg font-bold text-red-600 sm:col-span-2 lg:col-span-4"
+              >
+                {note}
+              </p>
+            )}
           </div>
         </Card>
       </Reveal>

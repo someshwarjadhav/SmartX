@@ -37,6 +37,7 @@ import {
 } from "../../../services/billing/farmerBill.api.ts";
 import {
   buildTrialBills,
+  getTrialNote,
   getTrialBillData,
   missingTrialRanges,
 } from "../../../services/billing/farmerBillTrial.api.ts";
@@ -285,6 +286,7 @@ const FarmerBillTrial: React.FC = () => {
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [freezing, setFreezing] = useState(false);
   const [freezeNote, setFreezeNote] = useState("");
+  const [note, setNote] = useState("");
   const ticket = useRef(0);
 
   useEffect(() => {
@@ -332,6 +334,7 @@ const FarmerBillTrial: React.FC = () => {
     setPage(1);
     setBills([]);
     setRawReply(null);
+    setNote("");
     setProgress(null);
     let names: Map<string, string> | undefined = nameCache.get(vlc);
     const namesReady = names
@@ -372,6 +375,7 @@ const FarmerBillTrial: React.FC = () => {
       if (mine !== ticket.current) return;
       setBills(list);
       setRawReply(raw);
+      setNote(getTrialNote());
       setApplied({ vlc, from, to });
       setProgress(null);
       setStatus("ready");
@@ -543,6 +547,14 @@ const FarmerBillTrial: React.FC = () => {
                 Freeze Bill
               </Button>
             </div>
+            {note && (
+              <p
+                role="status"
+                className="text-left text-lg font-bold text-red-600 sm:col-span-2 lg:col-span-5"
+              >
+                {note}
+              </p>
+            )}
           </div>
         </Card>
       </Reveal>
