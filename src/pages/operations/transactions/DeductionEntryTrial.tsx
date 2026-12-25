@@ -25,6 +25,7 @@ import {
   extraColumns,
   getDeductionTypes,
   getDeductions,
+  money,
   saveDeductions,
   toNum,
   two,
@@ -45,6 +46,9 @@ const rsText = (v: string | undefined): string =>
 
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
+
+
+const FROZEN_NOTE = /already\s*(done|froz|freez)|bill\s*(is\s*)?frozen/i;
 
 const th =
   "whitespace-nowrap border-b border-line bg-soft/70 px-4 py-3 text-left text-xs font-semibold text-mute first:rounded-tl-xl last:rounded-tr-xl";
@@ -82,6 +86,7 @@ const DeductionEntryTrial: React.FC = () => {
   const [applied, setApplied] = useState<Applied | null>(null);
 
   const vlcId = vlc || centres[0]?.id || "";
+  const frozen = FROZEN_NOTE.test(note);
 
   const reset = () => {
     ticket.current++;
@@ -164,12 +169,25 @@ const DeductionEntryTrial: React.FC = () => {
   const view = useMemo(
     () =>
       rows.map((row) => {
+       
+        if (frozen) {
+          const bill = row.finalBillAmount ?? row.billAmount;
+          return {
+            row,
+            text: two(row.deduction),
+            calc: {
+              payable: Math.max(0, money(bill - row.deduction)),
+              remaining: row.remaining,
+              error: null,
+            },
+          };
+        }
         const raw = typed[row.farmerId] ?? two(row.deduction);
         const amount = limitDeduction(row, toNum(raw), isZero);
         const text = toNum(raw) === amount ? raw : two(amount);
         return { row, text, calc: calcRow(row, amount, isZero) };
       }),
-    [rows, typed, isZero],
+    [rows, typed, isZero, frozen],
   );
 
   const totals = useMemo(
@@ -199,7 +217,7 @@ const DeductionEntryTrial: React.FC = () => {
   };
 
   const submit = async () => {
-    if (saving || !loaded || !applied || view.length === 0) return;
+    if (saving || frozen || !loaded || !applied || view.length === 0) return;
     setSaving(true);
     try {
       const reply = await saveDeductions({
@@ -267,6 +285,7 @@ const DeductionEntryTrial: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={isZero}
+                  disabled={frozen}
                   onChange={(e) => setIsZero(e.target.checked)}
                   className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-line accent-brand"
                 />
@@ -308,7 +327,7 @@ const DeductionEntryTrial: React.FC = () => {
                 className="h-11 w-full min-w-0 bg-ok px-3 text-white hover:bg-ok/90 sm:px-4"
                 icon={<Save size={16} />}
                 loading={saving}
-                disabled={!loaded || view.length === 0}
+                disabled={frozen || !loaded || view.length === 0}
                 onClick={() => void submit()}
               >
                 Submit
@@ -317,7 +336,7 @@ const DeductionEntryTrial: React.FC = () => {
             {note && (
               <p
                 role="status"
-                className="text-left text-lg font-bold text-red-600 sm:col-span-2 lg:col-span-4"
+                className="text-left text-sm font-bold text-red-600 sm:col-span-2 lg:col-span-4"
               >
                 {note}
               </p>
@@ -405,6 +424,7 @@ const DeductionEntryTrial: React.FC = () => {
                                 step="any"
                                 aria-label={`Deduction for farmer ${row.farmerId}`}
                                 value={text}
+                                disabled={frozen}
                                 onChange={(e) =>
                                   setText(row.farmerId, e.target.value)
                                 }

@@ -551,7 +551,7 @@ const FarmerBillTrial: React.FC = () => {
             {note && (
               <p
                 role="status"
-                className="text-left text-sm font-semibold text-red-600 sm:col-span-2 lg:col-span-5"
+                className="text-left text-sm font-bold text-red-600 sm:col-span-2 lg:col-span-5"
               >
                 {note}
               </p>

@@ -18,36 +18,79 @@ export function shareByPriority(amounts: number[], available: number): number[] 
   });
 }
 
+export function fixAllOrNothing(
+  deductions: Array<{ fix?: boolean; amount: number }>,
+  available: number,
+): number[] {
+  const amounts = deductions.map((h) => (h.fix ? 0 : h.amount));
+  deductions.forEach((h, i) => {
+    if (!h.fix) return;
+    amounts[i] = h.amount;
+    const trial = shareByPriority(amounts, available);
+    const allFull = deductions.every(
+      (d, j) => !d.fix || !amounts[j] || trial[j] === amounts[j],
+    );
+    if (!allFull) amounts[i] = 0;
+  });
+  return shareByPriority(amounts, available);
+}
+
 export function cutByPriority(
   row: DeductionRow,
   heads: DeductionHead[],
   selectedCode: string,
 ): DeductionRow {
   const extras = { ...row.extras };
-  const cuts: Array<{ key: string; rank: number; amount: number }> = [];
+  const cuts: Array<{ key: string; rank: number; amount: number; fix: boolean }> = [];
+  let selected = 0;
   for (const key of Object.keys(extras)) {
-    const name = norm(key);
+    // server keys carry the head type as a prefix (S_, F_ ...): "F_Loan" is "Loan"
+    const name = norm(key.replace(/^[SOPFV]_/i, ""));
     const at = heads.findIndex((h) => norm(h.name) === name);
     const head = heads[at];
-    if (head ? head.nature !== "Deduction" || head.code === selectedCode : !KNOWN_DEDUCTIONS.includes(name))
+    if (head?.code === selectedCode) {
+      selected = toNum(extras[key]);
+      continue;
+    }
+    if (head ? head.nature !== "Deduction" : !KNOWN_DEDUCTIONS.includes(name))
       continue;
     const amount = toNum(extras[key]);
-    if (amount > 0) cuts.push({ key, rank: head ? at : heads.length, amount });
+    if (amount > 0)
+      cuts.push({
+        key,
+        rank: head ? at : heads.length,
+        amount,
+        fix: head ? head.type === "Fix" : /^F_/i.test(key),
+      });
   }
 
   const final = row.finalBillAmount ?? row.billAmount;
   const wanted = money(cuts.reduce((s, c) => s + c.amount, 0));
-  const available = Math.max(0, money(final + wanted));
-  const short = wanted > available;
+  const find = (wantedKey: string) =>
+    Object.keys(extras).find((k) => norm(k) === wantedKey);
+  const totalKey = find(TOTAL_DEDUCTIONS);
+  const addKey = find("totaladditions");
+
+
+  let available = Math.max(0, money(final + wanted));
+  if (final === 0 && totalKey && addKey) {
+    const others = Math.max(0, money(toNum(extras[totalKey]) - wanted - selected));
+    available = Math.max(
+      0,
+      money(row.billAmount + toNum(extras[addKey]) - others),
+    );
+  }
+
   cuts.sort((a, b) => a.rank - b.rank);
-  const shares = shareByPriority(cuts.map((c) => c.amount), available);
+  const shares = fixAllOrNothing(cuts, available);
+  // short = a normal (non Fix) head could not be taken in full
+  const short = cuts.some((c, i) => !c.fix && shares[i]! < c.amount);
   let total = 0;
   cuts.forEach((c, i) => {
     total = money(total + shares[i]!);
     extras[c.key] = two(shares[i]!);
   });
 
-  const totalKey = Object.keys(extras).find((k) => norm(k) === TOTAL_DEDUCTIONS);
   if (totalKey) {
     const uncut = money(wanted - total);
     extras[totalKey] = two(Math.max(0, toNum(extras[totalKey]) - uncut));

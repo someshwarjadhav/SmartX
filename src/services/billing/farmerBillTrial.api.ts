@@ -5,7 +5,7 @@ import { ApiError, EmptyReplyError } from "../http/errors";
 import { apiDate } from "../utils/date";
 import { isObj, type Obj } from "../utils/loose";
 import { getPriorityList } from "./deductionPriority.api";
-import { shareByPriority } from "./priorityCut";
+import { fixAllOrNothing } from "./priorityCut";
 import {
   idKey,
   parseFarmerBills,
@@ -550,23 +550,6 @@ function scanAmountRows(value: Obj): BillHead[] {
     }
   }
   return out;
-}
-
-export function fixAllOrNothing(
-  deductions: BillHead[],
-  available: number,
-): number[] {
-  const amounts = deductions.map((h) => (h.fix ? 0 : h.amount));
-  deductions.forEach((h, i) => {
-    if (!h.fix) return;
-    amounts[i] = h.amount;
-    const trial = shareByPriority(amounts, available);
-    const allFull = deductions.every(
-      (d, j) => !d.fix || !amounts[j] || trial[j] === amounts[j],
-    );
-    if (!allFull) amounts[i] = 0;
-  });
-  return shareByPriority(amounts, available);
 }
 
 function cutHeads(bill: FarmerBillData, heads: BillHead[]): BillHead[] {
