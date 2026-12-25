@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from 'react';
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -64,10 +63,10 @@ const Faq: React.FC = () => {
 
 const Contact: React.FC = () => {
   const { user } = useAuth();
-  const [name, setName] = useDraft("name", user?.name ?? '');
-  const [email, setEmail] = useDraft("email", user?.email ?? '');
-  const [topic, setTopic] = useDraft("topic", 'support');
-  const [message, setMessage] = useDraft("message", '');
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [topic, setTopic] = useState('support');
+  const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);

@@ -1,4 +1,3 @@
-import { clearDraft, hasDraft, useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -217,17 +216,15 @@ const FarmerForm: React.FC<FormProps> = ({
   centreOptions,
   centres,
 }) => {
-  // a saved copy means the form was being filled before a reload: do not overwrite its code
-  const restored = useRef(hasDraft("values"));
-  const [values, setValues] = useDraft<Values>("values", () =>
+  const [values, setValues] = useState<Values>(() =>
     editing
       ? fromRecord(editing)
       : blank(farmers, centreOptions[0]?.value ?? ""),
   );
   const [errors, setErrors] = useState<Errors>({});
-  const codeTouched = useRef(restored.current);
+  const codeTouched = useRef(false);
 
-  const [plantPick, setPlantPick] = useDraft<string>("plantPick", ALL);
+  const [plantPick, setPlantPick] = useState<string>(ALL);
   const editingPlant = editing
     ? centres.find((c) => c.id === editing.vlcId)?.mccId
     : undefined;
@@ -616,7 +613,7 @@ const FarmerList: React.FC<ListProps> = ({
   onVerify,
   codeOf,
 }) => {
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const shown = useMemo(
     () =>
       filterRows(rows, needle, (r) => [
@@ -910,9 +907,9 @@ const FarmerMaster: React.FC = () => {
     return m;
   }, [centers]);
   const [farmers, setFarmers] = useState<FarmerRecord[]>([]);
-  const [editing, setEditing] = useDraft<FarmerRecord | null>("editing", null);
+  const [editing, setEditing] = useState<FarmerRecord | null>(null);
   const [formKey, setFormKey] = useState(0);
-  const [centre, setCentre] = useDraft("centre", "all");
+  const [centre, setCentre] = useState("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<VerifyTab>("all");
@@ -985,7 +982,6 @@ const FarmerMaster: React.FC = () => {
   );
 
   const resetForm = () => {
-    clearDraft("values");
     setEditing(null);
     setFormKey((k) => k + 1);
   };
@@ -1066,7 +1062,6 @@ const FarmerMaster: React.FC = () => {
   };
 
   const edit = (record: FarmerRecord) => {
-    clearDraft("values");
     setEditing(record);
     setFormKey((k) => k + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });

@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock, Eye, FileSpreadsheet, ListChecks, Building2, Search } from "lucide-react";
@@ -57,7 +56,7 @@ const RateStatus: React.FC = () => {
   const [tick, setTick] = useState(0);
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const showLoader = useSmoothLoading(loading);
   const [chart, setChart] = useState<RateChartTarget | null>(null);
 

@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -49,7 +48,7 @@ const PurchaseParty: React.FC = () => {
 
   const [parties, setParties] = useState<Party[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useDraft("search", "");
+  const [search, setSearch] = useState("");
 
   /** Saved parties of the logged in plant (same MilkPurchaseParties API as the Party combo of Tanker Dispatch). */
   const reload = useCallback(async (quiet = false) => {
@@ -69,11 +68,11 @@ const PurchaseParty: React.FC = () => {
     void reload();
   }, [reload]);
 
-  const [type, setType] = useDraft<PartyType>("type", "T");
-  const [name, setName] = useDraft("name", "");
-  const [mobile, setMobile] = useDraft("mobile", "");
-  const [email, setEmail] = useDraft("email", "");
-  const [address, setAddress] = useDraft("address", "");
+  const [type, setType] = useState<PartyType>("T");
+  const [name, setName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
 

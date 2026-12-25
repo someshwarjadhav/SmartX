@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Percent, Save, Users } from "lucide-react";
@@ -39,7 +38,7 @@ const StandardDeduction: React.FC = () => {
   const toast = useToast();
   const centres = useCentreOptions();
 
-  const [vlc, setVlc] = useDraft("vlc", "");
+  const [vlc, setVlc] = useState("");
   const {
     heads,
     loading: catsLoading,
@@ -47,30 +46,30 @@ const StandardDeduction: React.FC = () => {
     retry: retryCats,
   } = useHeadCategories();
 
-  const [dedType, setDedType] = useDraft<string>("dedType", STANDARD_FORM_TYPES[0] ?? "");
-  const [cat, setCat] = useDraft("cat", "");
+  const [dedType, setDedType] = useState<string>(STANDARD_FORM_TYPES[0] ?? "");
+  const [cat, setCat] = useState("");
   // the Deduction list follows the picked Deduction Type
   const categories = useMemo(
     () => (dedType ? heads.filter((h) => h.type === dedType) : []),
     [heads, dedType],
   );
-  const [from, setFrom] = useDraft("from", todayISO());
+  const [from, setFrom] = useState(todayISO());
 
-  const [left, setLeft] = useDraft<CnFarmer[]>("left", []);
-  const [right, setRight] = useDraft<CnRow[]>("right", []);
+  const [left, setLeft] = useState<CnFarmer[]>([]);
+  const [right, setRight] = useState<CnRow[]>([]);
   const [loading, setLoading] = useState(false);
   const showLoader = useSmoothLoading(loading);
   const ticket = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useDraft("loaded", false);
+  const [loaded, setLoaded] = useState(false);
   const [gen, setGen] = useState(0);
 
-  const [applied, setApplied] = useDraft<{
+  const [applied, setApplied] = useState<{
     vlcId: string;
     from: string;
     categoryId: string;
-  } | null>("applied", null);
+  } | null>(null);
 
   const vlcId = vlc || centres[0]?.id || "";
 

@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -47,7 +46,7 @@ const LiveCollection: React.FC = () => {
   const today = todayISO();
   const [running, setRunning] = useState(true);
   const [entryPage, setEntryPage] = useState(1);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const [entrySize, setEntrySize] = useState(DEFAULT_PAGE_SIZE);
   const [centrePage, setCentrePage] = useState(1);
   const [centreSize, setCentreSize] = useState(DEFAULT_PAGE_SIZE);

@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Search, SearchX, SlidersHorizontal } from "lucide-react";
@@ -173,11 +172,11 @@ const COLUMNS: Column<UnionRow>[] = [
 
 const UnionwiseCollection: React.FC = () => {
   const resultsRef = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useDraft<Filters>("draft", defaults);
-  const [applied, setApplied] = useDraft<Filters>("applied", defaults);
-  const [submitted, setSubmitted] = useDraft("submitted", false);
+  const [draft, setDraft] = useState<Filters>(defaults);
+  const [applied, setApplied] = useState<Filters>(defaults);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const toast = useToast();
   const centres = useMilkCenterOptions();
   const live = useMilkFarmerEntries(
