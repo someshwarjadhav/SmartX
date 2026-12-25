@@ -54,6 +54,16 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      // Dev only: after a server restart or laptop sleep, Vite's client must not reload the open tabs
+      name: 'no-auto-reload',
+      apply: 'serve',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!id.includes('vite/dist/client/client.mjs')) return null;
+        return code.replace(/location\.reload\(\)/g, 'void 0');
+      },
+    },
+    {
       name: 'emit-version-json',
       apply: 'build',
       generateBundle() {
@@ -66,6 +76,9 @@ export default defineConfig({
   base: '/prodigy/',
 
   server: {
+    // The dev server must never reload open tabs by itself; refresh by hand to see code changes
+    hmr: false,
+    watch: null,
     proxy: {
       '/api': {
         target: 'https://smartx.shivinfotech.co.in',
