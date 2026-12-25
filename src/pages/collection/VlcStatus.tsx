@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Search, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
@@ -182,11 +181,11 @@ const Tile: React.FC<{ tile: VlcTile }> = ({ tile }) => (
 const VlcStatus: React.FC = () => {
   const resultsRef = useRef<HTMLDivElement>(null);
   const centres = useMilkCenterOptions();
-  const [draft, setDraft] = useDraft<Filters>("draft", defaults);
-  const [applied, setApplied] = useDraft<Filters>("applied", defaults);
+  const [draft, setDraft] = useState<Filters>(defaults);
+  const [applied, setApplied] = useState<Filters>(defaults);
   const scope = useReportScope(centres, draft.plant, "", true);
   const plantOptions = scope.plantOptions;
-  const [submitted, setSubmitted] = useDraft("submitted", false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const toast = useToast();
 

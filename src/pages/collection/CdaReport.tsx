@@ -1,6 +1,5 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Search, SearchX, SlidersHorizontal } from "lucide-react";
 import {
   centreIdsFor,
@@ -515,14 +514,14 @@ const CdaReport: React.FC = () => {
   const centres = useMilkCenterOptions();
   const toast = useToast();
 
-  const [draft, setDraft] = useDraft<Filters>("draft", defaults);
-  const [applied, setApplied] = useDraft<Filters>("applied", defaults);
-  const [submitted, setSubmitted] = useDraft("submitted", false);
+  const [draft, setDraft] = useState<Filters>(defaults);
+  const [applied, setApplied] = useState<Filters>(defaults);
+  const [submitted, setSubmitted] = useState(false);
   const [raw, setRaw] = useState<CdaRaw[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState({ failed: 0, total: 0 });
   const [error, setError] = useState<string | undefined>();
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
 
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true);
   const idsOf = (f: Filters): string[] =>
@@ -690,11 +689,6 @@ const CdaReport: React.FC = () => {
   }, [rows]);
 
   const pager = usePagination(rows);
-
-  // after a page reload, bring back the report that was on screen
-  useEffect(() => {
-    if (submitted) void load(applied);
-  }, []);
 
   const submit = () => {
     const rangeError =

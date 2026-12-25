@@ -1,6 +1,5 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Building2, ListChecks, RotateCcw, Search } from 'lucide-react';
 import { Card, CardHeader } from '../../../components/operations/ui/Card';
@@ -66,12 +65,12 @@ const PortalReportPage: React.FC<Props> = ({ title, subtitle, endpoint, slug, no
   const allIds = centers.length ? centers.map((c) => c.id) : sessionIds;
 
   const weekAgo = addDays(today, -6);
-  const [scope, setScope] = useDraft("scope", allCentres ? ALL : '');
-  const [shift, setShift] = useDraft<ShiftCode>("shift", 'Z');
-  const [from, setFrom] = useDraft("from", weekAgo);
-  const [to, setTo] = useDraft("to", today);
-  const [needle, setNeedle] = useDraft("needle", "");
-  const [applied, setApplied] = useDraft<{ from: string; to: string; shift: ShiftCode; scope: string } | null>("applied", null);
+  const [scope, setScope] = useState(allCentres ? ALL : '');
+  const [shift, setShift] = useState<ShiftCode>('Z');
+  const [from, setFrom] = useState(weekAgo);
+  const [to, setTo] = useState(today);
+  const [needle, setNeedle] = useState('');
+  const [applied, setApplied] = useState<{ from: string; to: string; shift: ShiftCode; scope: string } | null>(null);
 
   const ids = applied ? (applied.scope === ALL ? allIds : [applied.scope]) : [];
   const key = applied ? `${slug}:${applied.from}:${applied.to}:${applied.shift}:${applied.scope}` : null;

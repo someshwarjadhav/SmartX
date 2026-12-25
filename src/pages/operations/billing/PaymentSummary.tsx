@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
@@ -65,9 +64,9 @@ const PaymentSummary: React.FC = () => {
   const plantCentres = centres.filter((c) => belongs(c.id));
 
   const [type, ] = useState<PayType>("farmer");
-  const [picked, setPicked] = useDraft<string[]>("picked", []);
-  const [from, setFrom] = useDraft("from", today);
-  const [to, setTo] = useDraft("to", today);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [result, setResult] = useState<PayResult | null>(null);
@@ -79,7 +78,7 @@ const PaymentSummary: React.FC = () => {
   });
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const ticket = useRef(0);
 
   const idLabel = "Id";

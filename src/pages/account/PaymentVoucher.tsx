@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import { BACKEND_WARNING } from "../../lib/friendlyError";
 import type * as React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -70,19 +69,19 @@ const PaymentVoucher: React.FC = () => {
     [centres],
   );
 
-  const [date, setDate] = useDraft("date", () => toISO(new Date()));
-  const [vlc, setVlc] = useDraft("vlc", "");
-  const [deduction, setDeduction] = useDraft("deduction", "");
-  const [farmer, setFarmer] = useDraft("farmer", "");
-  const [mode, setMode] = useDraft("mode", PAYMENT_MODES[0]?.value ?? "Bank");
-  const [ledger, setLedger] = useDraft("ledger", "");
-  const [amount, setAmount] = useDraft("amount", "");
-  const [narration, setNarration] = useDraft("narration", "");
+  const [date, setDate] = useState(() => toISO(new Date()));
+  const [vlc, setVlc] = useState("");
+  const [deduction, setDeduction] = useState("");
+  const [farmer, setFarmer] = useState("");
+  const [mode, setMode] = useState(PAYMENT_MODES[0]?.value ?? "Bank");
+  const [ledger, setLedger] = useState("");
+  const [amount, setAmount] = useState("");
+  const [narration, setNarration] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
   const [rows, setRows] = useState<VoucherRow[]>([]);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const [loading, setLoading] = useState(false);
   const [toDelete, setToDelete] = useState<VoucherRow | null>(null);
   const [deleting, setDeleting] = useState(false);

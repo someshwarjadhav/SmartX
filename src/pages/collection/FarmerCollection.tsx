@@ -1,4 +1,3 @@
-import { useDraft } from "../../hooks/useDraft";
 import type * as React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -663,9 +662,9 @@ function sheetTable(
 const FarmerCollection: React.FC = () => {
   const resultsRef = useRef<HTMLDivElement>(null);
   const centres = useMilkCenterOptions();
-  const [draft, setDraft] = useDraft<CollectionFilters>("draft", defaults);
-  const [applied, setApplied] = useDraft<CollectionFilters>("applied", defaults);
-  const [submitted, setSubmitted] = useDraft("submitted", false);
+  const [draft, setDraft] = useState<CollectionFilters>(defaults);
+  const [applied, setApplied] = useState<CollectionFilters>(defaults);
+  const [submitted, setSubmitted] = useState(false);
 
   const bansiUser = isBansiUser();
   const pagedMode = !bansiUser;
@@ -728,7 +727,7 @@ const FarmerCollection: React.FC = () => {
     milk: apiMilk(applied.kind),
   });
   const [error, setError] = useState<string | undefined>();
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
 
   const toast = useToast();
   const fetching = pagedMode ? paged.fetching : live.fetching;

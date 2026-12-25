@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, PackageCheck, Save, ShoppingCart, Trash2 } from "lucide-react";
@@ -76,22 +75,22 @@ const SaleEntry: React.FC = () => {
   const centres = useCentreOptions();
   const plantId = plantIdOf();
 
-  const [category, setCategory] = useDraft<SaleCategory>("category", "S");
-  const [type, setType] = useDraft("type", typesFor("S")[0]!.value);
-  const [vlc, setVlc] = useDraft("vlc", "");
-  const [party, setParty] = useDraft("party", "");
-  const [date, setDate] = useDraft("date", todayISO());
-  const [itemId, setItemId] = useDraft("itemId", "");
-  const [qty, setQty] = useDraft("qty", "");
-  const [rate, setRate] = useDraft("rate", "");
-  const [paid, setPaid] = useDraft("paid", "0");
+  const [category, setCategory] = useState<SaleCategory>("S");
+  const [type, setType] = useState(typesFor("S")[0]!.value);
+  const [vlc, setVlc] = useState("");
+  const [party, setParty] = useState("");
+  const [date, setDate] = useState(todayISO());
+  const [itemId, setItemId] = useState("");
+  const [qty, setQty] = useState("");
+  const [rate, setRate] = useState("");
+  const [paid, setPaid] = useState("0");
 
   const [items, setItems] = useState<ItemOption[]>([]);
   const [parties, setParties] = useState<Option[]>([]);
   const [stock, setStock] = useState("");
   // same combo box as Deduction Entry: the id picked here is sent as BranchId
   const [branches, setBranches] = useState<DeductionType[]>([]);
-  const [branchId, setBranchId] = useDraft("branchId", "");
+  const [branchId, setBranchId] = useState("");
   const [branchLoading, setBranchLoading] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
 
@@ -100,7 +99,7 @@ const SaleEntry: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const showLoader = useSmoothLoading(loading);
   const [listError, setListError] = useState<string | null>(null);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
   const listTicket = useRef(0);
 
   const [saving, setSaving] = useState(false);
@@ -139,15 +138,11 @@ const SaleEntry: React.FC = () => {
     };
   }, [plantId]);
 
-  const partyListKey = useRef("");
   useEffect(() => {
     if (!vlcId) return;
     let alive = true;
     setParties([]);
-    const listKey = `${vlcId}|${useFarmers}`;
-    const sameList = !partyListKey.current || partyListKey.current === listKey;
-    partyListKey.current = listKey;
-    if (!sameList) setParty("");
+    setParty("");
     const load: Promise<Option[]> = useFarmers
       ? getFarmers(vlcId).then((list) =>
           list.map((f) => ({
@@ -160,9 +155,7 @@ const SaleEntry: React.FC = () => {
       .then((list) => {
         if (!alive) return;
         setParties(list);
-        setParty((cur) =>
-          list.some((x) => x.id === cur) ? cur : (list[0]?.id ?? ""),
-        );
+        setParty(list[0]?.id ?? "");
         setSetupError(null);
       })
       .catch((e) => {

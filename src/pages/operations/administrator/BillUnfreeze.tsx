@@ -1,4 +1,3 @@
-import { useDraft } from "../../../hooks/useDraft";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { LockOpen, Search, Snowflake } from "lucide-react";
@@ -69,14 +68,14 @@ const BillUnfreeze: React.FC = () => {
   const options = useCentreOptions();
   const toast = useToast();
 
-  const [picked, setPicked] = useDraft("picked", "");
+  const [picked, setPicked] = useState("");
   const vlc = picked || options[0]?.id || "";
 
   const [applied, setApplied] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needle, setNeedle] = useDraft("needle", "");
+  const [needle, setNeedle] = useState("");
 
   const [toUnfreeze, setToUnfreeze] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
