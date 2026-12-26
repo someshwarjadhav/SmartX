@@ -8,6 +8,7 @@ import { isObj, norm, pickLike, type Obj } from "../utils/loose";
 import { getSession } from "../session";
 import { listActiveHeads } from "../master/deductionMaster.api";
 import { GLOBALS } from "../../lib/portal/global";
+import { plantIdOf } from "../billing/cattleFeed.api";
 
 export const HEAD_PATH = DPU.getBillHead;
 export const LIST_PATH = DPU.billDeductionDetailsMA;
@@ -384,7 +385,12 @@ export async function getDeductions(
     `&fromdate=${encodeURIComponent(q.from)}` +
     `&todate=${encodeURIComponent(q.to)}` +
     `&stationid=${encodeURIComponent(q.vlcid)}`;
-  const reply = await readWith(path, [base, `id=0&${base}`]);
+
+  const query =
+    path === TRIAL_LIST_PATH
+      ? `${base}&plantid=${encodeURIComponent(plantIdOf())}`
+      : base;
+  const reply = await readWith(path, [query, `id=0&${query}`]);
   const bad = failure(reply);
   if (bad) throw new ApiError(bad, "server");
   onMessage?.(noteOf(reply));
