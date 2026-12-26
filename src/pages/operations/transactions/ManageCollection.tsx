@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 import { Check, Eye, ListChecks, Pencil, Trash2, X } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
+import {
+  Field,
+  Input,
+  Segmented,
+  Select,
+} from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { Modal } from "../../../components/operations/ui/Modal";
 import {
@@ -136,8 +141,12 @@ const TEXT_COLS: Array<{
   { key: "snf", header: "Snf", align: "right", get: (r) => val(r, "snf") },
   { key: "clr", header: "Clr", align: "right", get: (r) => val(r, "clr") },
   { key: "milk", header: "Milk Type", get: (r) => val(r, "milktype") },
-  
-  { key: "station", header: "Station Id", get: (r) => vlccCode(val(r, "vlccid")) },
+
+  {
+    key: "station",
+    header: "Station Id",
+    get: (r) => vlccCode(val(r, "vlccid")),
+  },
   {
     key: "rate",
     header: "Rate",
@@ -157,7 +166,7 @@ interface Draft {
   fat: string;
   snf: string;
   clr: string;
-  milk: string; 
+  milk: string;
 }
 
 const CellInput: React.FC<{
@@ -229,8 +238,8 @@ const ManageCollection: React.FC = () => {
     setNeedle("");
     forgetCachedLists();
     try {
-    
-      const shifts = shift === BOTH ? SHIFTS.map((x) => x.Id as string) : [shift];
+      const shifts =
+        shift === BOTH ? SHIFTS.map((x) => x.Id as string) : [shift];
       const milks = milk === BOTH ? MILKS.map((x) => x.Id) : [milk];
       const results = await Promise.allSettled(
         targets.flatMap((id) =>
@@ -534,10 +543,7 @@ const ManageCollection: React.FC = () => {
             title={<CardTitle icon={ListChecks}>Collection Info</CardTitle>}
           />
           <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-12">
-            <Field
-              label="VLC Name"
-              className="sm:col-span-2 xl:col-span-4"
-            >
+            <Field label="VLC Name" className="sm:col-span-2 xl:col-span-4">
               <Select value={vlc} onChange={(e) => setVlc(e.target.value)}>
                 <option value={ALL}>All</option>
                 {ids.map((id) => (
@@ -547,13 +553,20 @@ const ManageCollection: React.FC = () => {
                 ))}
               </Select>
             </Field>
-            <Field label="Milk Type" group className="sm:col-span-2 xl:col-span-4">
+            <Field
+              label="Milk Type"
+              group
+              className="sm:col-span-2 xl:col-span-4"
+            >
               <Segmented
                 fill
                 label="Milk Type"
                 value={milk}
                 onChange={setMilk}
-                options={MILK_FILTER.map((m) => ({ value: m.Id, label: m.Name }))}
+                options={MILK_FILTER.map((m) => ({
+                  value: m.Id,
+                  label: m.Name,
+                }))}
               />
             </Field>
             <Field label="Shift" group className="sm:col-span-2 xl:col-span-4">
@@ -562,7 +575,10 @@ const ManageCollection: React.FC = () => {
                 label="Shift"
                 value={shift}
                 onChange={setShift}
-                options={SHIFT_FILTER.map((s) => ({ value: s.Id as string, label: s.Name }))}
+                options={SHIFT_FILTER.map((s) => ({
+                  value: s.Id as string,
+                  label: s.Name,
+                }))}
               />
             </Field>
             <Field label="From Date" className="xl:col-span-3">
@@ -579,7 +595,7 @@ const ManageCollection: React.FC = () => {
               hint={
                 from && to && from > to
                   ? "To Date must not be before From Date."
-                  : undefined
+                  : "\u00a0"
               }
             >
               <PastDateInput
@@ -590,7 +606,7 @@ const ManageCollection: React.FC = () => {
               />
             </Field>
 
-            <div className="flex items-end sm:col-span-2 xl:col-span-6">
+            <div className="flex items-end sm:col-span-2 xl:col-span-6 xl:items-start xl:pt-[26px]">
               <Button
                 className="w-full sm:w-auto sm:min-w-48"
                 icon={<Eye size={16} />}

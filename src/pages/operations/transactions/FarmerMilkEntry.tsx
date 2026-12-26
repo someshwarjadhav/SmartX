@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
-import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
+import {
+  Field,
+  Input,
+  Segmented,
+  Select,
+} from "../../../components/operations/ui/Fields";
 import {
   DataTable,
   type Column,
@@ -283,15 +288,12 @@ const FarmerMilkEntry: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<CollectionRow | null>(null);
   const stamp = useRef(0);
-  /** entries already saved for this farmer + date (+ shift): drives the "Collection already done" popup */
+
   const [existing, setExisting] = useState<Existing[] | null>(null);
-  /** the entry that is being edited through the form (null = normal new entry) */
+
   const [editing, setEditing] = useState<Existing | null>(null);
   const editingRef = useRef<Existing | null>(null);
   editingRef.current = editing;
-  const [existingBusy, setExistingBusy] = useState<string | null>(null);
-  /** the entry the person pressed Delete on in the popup: waits for the confirmation */
-  const [confirmDel, setConfirmDel] = useState<Existing | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingRef = useRef<Pending[]>([]);
   pendingRef.current = pending;
@@ -421,7 +423,8 @@ const FarmerMilkEntry: React.FC = () => {
           if (trimId(val(row, "farmerid")) !== trimId(farmerId)) continue;
           // the shift / milk of the row itself decides (the portal may send other shifts too)
           const rowShift = val(row, "shift").charAt(0).toUpperCase();
-          const sh = rowShift === "M" || rowShift === "E" ? rowShift : jobs[i].sh;
+          const sh =
+            rowShift === "M" || rowShift === "E" ? rowShift : jobs[i].sh;
           if (!shiftsOf(shiftPick).includes(sh)) continue;
           const rowMilk = val(row, "milktype");
           const milkOf = rowMilk ? milkCode(rowMilk) : jobs[i].milk;
@@ -549,9 +552,7 @@ const FarmerMilkEntry: React.FC = () => {
       applied.milk === milk &&
       applied.date === date;
     const tag =
-      shift === BOTH
-        ? `${SHIFTS.find((x) => x.Id === sh)?.Name ?? sh}: `
-        : "";
+      shift === BOTH ? `${SHIFTS.find((x) => x.Id === sh)?.Name ?? sh}: ` : "";
     try {
       const message = await postFarmerMilk({
         vlccid: vlc,
@@ -633,14 +634,15 @@ const FarmerMilkEntry: React.FC = () => {
     if (!valid || saving || !farmer) return;
     setSaving(true);
     try {
-      // Submit clicked: if this farmer already has a collection for this date / shift, show the popup (Edit / Delete) instead of saving
       let dup: Existing[] = [];
       try {
-        dup = await findExisting(vlc, farmer.farmerId, date, shift);
+        dup = (await findExisting(vlc, farmer.farmerId, date, shift)).filter(
+          (d) => d.milk === milk,
+        );
       } catch {
         /* the check failed: go on and save */
       }
-      // shift-wise: a shift that already has this farmer's entry is not saved again (popup), the other shift is saved
+
       const done = new Set(dup.map((d) => d.shift));
       const list = shiftsOf(shift).filter((sh) => !done.has(sh));
       for (let i = 0; i < list.length; i++) {
@@ -652,7 +654,6 @@ const FarmerMilkEntry: React.FC = () => {
     }
   };
 
-  /** Edit in the popup: the whole entry is filled into the form, Submit becomes Update */
   const editExisting = (x: Existing) => {
     editingRef.current = x;
     setEditing(x);
@@ -670,33 +671,9 @@ const FarmerMilkEntry: React.FC = () => {
     clearForm();
   };
 
-  /** Delete in the popup */
-  const deleteExisting = async (x: Existing) => {
-    const id = idOf(x.row);
-    if (!id || existingBusy) return;
-    setExistingBusy(id);
-    try {
-      await deleteEntry({
-        recordId: id,
-        vlccid: val(x.row, "vlccid") || vlc,
-        date: toIsoDate(val(x.row, "trdate", "date")) || date,
-      });
-      toast("Entry deleted");
-      setRows((all) => all.filter((r) => idOf(r) !== id));
-      setExisting((list) => {
-        const left = (list ?? []).filter((y) => idOf(y.row) !== id);
-        return left.length ? left : null;
-      });
-      forgetCachedLists();
-      if (applied) await load(true);
-    } catch (e) {
-      toast(
-        e instanceof ApiError ? e.message : "The entry could not be deleted",
-        "warn",
-      );
-    } finally {
-      setExistingBusy(null);
-    }
+  const discardNew = () => {
+    clearForm();
+    setExisting(null);
   };
 
   /** Update button of the form (edit mode) */
@@ -1102,7 +1079,10 @@ const FarmerMilkEntry: React.FC = () => {
                   value={shift}
                   disabled={!!editing}
                   onChange={setShift}
-                  options={SHIFT_PICK.map((s) => ({ value: s.Id as string, label: s.Name }))}
+                  options={SHIFT_PICK.map((s) => ({
+                    value: s.Id as string,
+                    label: s.Name,
+                  }))}
                 />
               </Field>
               <Field label="Milk Type" group className="xl:col-span-4">
@@ -1309,18 +1289,12 @@ const FarmerMilkEntry: React.FC = () => {
       </Modal>
       <Modal
         open={!!existing}
-        onClose={() =>
-          existingBusy || confirmDel ? undefined : setExisting(null)
-        }
+        onClose={() => setExisting(null)}
         title="Collection already done"
-        subtitle="Collection for this farmer is already saved for this date. Do you want to edit or delete the entry?"
+        subtitle="Collection for this farmer is already saved for this date, shift and milk type. Edit the saved record, or delete the new entry you just typed."
         width="max-w-xl"
         footer={
-          <Button
-            variant="ghost"
-            disabled={!!existingBusy}
-            onClick={() => setExisting(null)}
-          >
+          <Button variant="ghost" onClick={() => setExisting(null)}>
             Close
           </Button>
         }
@@ -1330,10 +1304,7 @@ const FarmerMilkEntry: React.FC = () => {
             const id = idOf(x.row);
             const items: Array<[string, string]> = [
               ["Date", val(x.row, "trdate", "date") || fmtDate(date)],
-              [
-                "Shift",
-                SHIFTS.find((s) => s.Id === x.shift)?.Name ?? x.shift,
-              ],
+              ["Shift", SHIFTS.find((s) => s.Id === x.shift)?.Name ?? x.shift],
               [
                 "Farmer",
                 [val(x.row, "farmerid"), val(x.row, "farmername", "name")]
@@ -1365,15 +1336,13 @@ const FarmerMilkEntry: React.FC = () => {
                   <Button
                     variant="danger"
                     icon={<Trash2 size={16} />}
-                    loading={existingBusy === id}
-                    disabled={!id || !!existingBusy}
-                    onClick={() => setConfirmDel(x)}
+                    onClick={discardNew}
                   >
                     Delete
                   </Button>
                   <Button
                     icon={<Pencil size={16} />}
-                    disabled={!id || !!existingBusy}
+                    disabled={!id}
                     onClick={() => editExisting(x)}
                   >
                     Edit
@@ -1383,71 +1352,6 @@ const FarmerMilkEntry: React.FC = () => {
             );
           })}
         </div>
-      </Modal>
-      <Modal
-        open={!!confirmDel}
-        onClose={() => (existingBusy ? undefined : setConfirmDel(null))}
-        title="Delete this entry?"
-        subtitle="This cannot be undone."
-        width="max-w-md"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              disabled={!!existingBusy}
-              onClick={() => setConfirmDel(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              icon={<Trash2 size={16} />}
-              loading={!!existingBusy}
-              onClick={async () => {
-                const x = confirmDel;
-                if (!x) return;
-                await deleteExisting(x);
-                setConfirmDel(null);
-              }}
-            >
-              Yes, Delete
-            </Button>
-          </>
-        }
-      >
-        {confirmDel && (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <dt className="text-mute">Date</dt>
-            <dd className="font-semibold">
-              {val(confirmDel.row, "trdate", "date") || fmtDate(date)}
-            </dd>
-            <dt className="text-mute">Shift</dt>
-            <dd className="font-semibold">
-              {SHIFTS.find((x) => x.Id === confirmDel.shift)?.Name ??
-                confirmDel.shift}
-            </dd>
-            <dt className="text-mute">Farmer</dt>
-            <dd className="font-semibold">
-              {[
-                val(confirmDel.row, "farmerid"),
-                val(confirmDel.row, "farmername", "name"),
-              ]
-                .filter(Boolean)
-                .join(" - ") || "—"}
-            </dd>
-            <dt className="text-mute">Liter</dt>
-            <dd className="font-semibold">{val(confirmDel.row, "qty") || "—"}</dd>
-            <dt className="text-mute">Fat / Snf</dt>
-            <dd className="font-semibold">
-              {val(confirmDel.row, "fat") || "—"} /{" "}
-              {val(confirmDel.row, "snf") || "—"}
-            </dd>
-            <dt className="text-mute">Amount</dt>
-            <dd className="font-semibold">
-              {val(confirmDel.row, "amount") || "—"}
-            </dd>
-          </dl>
-        )}
       </Modal>
       <span className="sr-only">{nf(shown.length)} entries</span>
     </ReportPage>
