@@ -47,7 +47,6 @@ const rsText = (v: string | undefined): string =>
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
 
-
 const FROZEN_NOTE = /already\s*(done|froz|freez)|bill\s*(is\s*)?frozen/i;
 
 const th =
@@ -81,7 +80,7 @@ const DeductionEntryTrial: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const ticket = useRef(0);
   const [note, setNote] = useState("");
-  
+
   type Applied = { vlcId: string; typeCode: string; from: string; to: string };
   const [applied, setApplied] = useState<Applied | null>(null);
 
@@ -126,9 +125,7 @@ const DeductionEntryTrial: React.FC = () => {
     };
   }, [vlcId, typesTick]);
 
-  const show = async (
-    f: Applied = { vlcId, typeCode, from, to },
-  ) => {
+  const show = async (f: Applied = { vlcId, typeCode, from, to }) => {
     if (!f.vlcId || !f.typeCode || loading) return;
     if (validateDateRange(f.from, f.to)) return;
     clearRequestMemo();
@@ -169,7 +166,6 @@ const DeductionEntryTrial: React.FC = () => {
   const view = useMemo(
     () =>
       rows.map((row) => {
-       
         if (frozen) {
           const bill = row.finalBillAmount ?? row.billAmount;
           return {
@@ -370,7 +366,7 @@ const DeductionEntryTrial: React.FC = () => {
             ) : view.length === 0 ? (
               <p className="flex items-center justify-center gap-2 px-6 py-10 text-center text-sm text-mute">
                 <PackageCheck size={16} />
-                No farmer has a bill amount for these dates.
+                No record found for this VLC and these dates.
               </p>
             ) : (
               <>

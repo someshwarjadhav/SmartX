@@ -15,9 +15,8 @@ export const TRIAL_LIST_PATH = DPU.billDeductionDetailsMATrial;
 export const SAVE_PATH = DPU.addBillDeduction;
 
 export interface DeductionType {
-
   code: string;
- 
+
   name: string;
 }
 
@@ -28,7 +27,7 @@ export interface DeductionRow {
   billAmount: number;
   finalBillAmount?: number;
   short?: boolean;
- 
+
   deduction: number;
 
   remaining: number;
@@ -40,9 +39,18 @@ export interface DeductionRow {
 
 const KNOWN_KEYS = new Set(
   [
-    "farmerid", "farmercode", "codeno", "farmername", "name",
-    "billamount", "finalbillamount", "finalpayablebill",
-    "deduction", "deductionamount", "remaining", "remainingamount",
+    "farmerid",
+    "farmercode",
+    "codeno",
+    "farmername",
+    "name",
+    "billamount",
+    "finalbillamount",
+    "finalpayablebill",
+    "deduction",
+    "deductionamount",
+    "remaining",
+    "remainingamount",
   ].map(norm),
 );
 
@@ -78,7 +86,10 @@ export function extraColumns(rows: DeductionRow[]): ExtraColumn[] {
       if (seen.has(k)) continue;
       seen.add(k);
       const known = SHOWN_FIRST.find(([n]) => n === norm(k));
-      found.push({ key: k, label: known ? known[1] : prettyKey(k.replace(/^[SOPFV]_/i, "")) });
+      found.push({
+        key: k,
+        label: known ? known[1] : prettyKey(k.replace(/^[SOPFV]_/i, "")),
+      });
     }
   const rank = (c: ExtraColumn) => {
     const i = SHOWN_FIRST.findIndex(([n]) => n === norm(c.key));
@@ -208,9 +219,8 @@ function failure(reply: unknown): string | null {
   const ok = reply.Success ?? reply.success ?? reply.status ?? reply.Status;
   if (ok !== false) return null;
   const m = replyMessage(reply);
-  return /no\s*(record|data)/i.test(m)
-    ? null
-    : m || "The server did not return any data.";
+
+  return !m || /no\s*(record|data)/i.test(m) ? null : m;
 }
 
 const text = (v: unknown): string =>
@@ -277,7 +287,6 @@ let headStationThatWorked = { scope: "", id: "" };
 export async function getDeductionTypes(
   vlcid: string,
 ): Promise<DeductionType[]> {
-  
   const master = await listActiveHeads().catch(() => null);
   if (!master) return getBillHeads(vlcid);
   const seen = new Set<string>();
@@ -325,7 +334,7 @@ async function getBillHeads(vlcid: string): Promise<DeductionType[]> {
       last = e;
     }
   }
-  if (!answered && last) throw last; 
+  if (!answered && last) throw last;
   return [];
 }
 
@@ -344,7 +353,10 @@ export function noteOf(reply: unknown): string {
       try {
         const t = v.trim();
         const opened = /^[[{]/.test(t) ? t : decryptXorPayload(t);
-        v = typeof opened === "string" ? JSON.parse(opened.replace(CONTROL, "")) : opened;
+        v =
+          typeof opened === "string"
+            ? JSON.parse(opened.replace(CONTROL, ""))
+            : opened;
       } catch {
         return "";
       }
@@ -353,7 +365,11 @@ export function noteOf(reply: unknown): string {
     const m = text(field(v, ["message"]));
     // a sentence has spaces; a wrapped (encrypted / JSON) payload is opened below
     if (/\s/.test(m) && !/^[[{]/.test(m)) return m;
-    v = field(v, ["data"]) ?? field(v, ["result"]) ?? field(v, ["response"]) ?? field(v, ["message"]);
+    v =
+      field(v, ["data"]) ??
+      field(v, ["result"]) ??
+      field(v, ["response"]) ??
+      field(v, ["message"]);
   }
   return "";
 }
@@ -388,8 +404,11 @@ export async function getDeductions(
       farmerName: text(field(r, ["farmername", "name"])),
       billAmount,
       ...(path === TRIAL_LIST_PATH
-        ? 
-          { finalBillAmount: toNum(field(r, ["finalbillamount", "finalpayablebill"]) ?? billAmount) }
+        ? {
+            finalBillAmount: toNum(
+              field(r, ["finalbillamount", "finalpayablebill"]) ?? billAmount,
+            ),
+          }
         : {}),
       deduction,
       remaining,
@@ -431,14 +450,14 @@ export function saveLayouts(
         Farmerid: numeric ? toNum(row.farmerId) : row.farmerId,
         FarmerName: row.farmerName,
         deductionamount: numeric ? money(deduction) : String(money(deduction)),
-        
+
         remainingamount: numeric
           ? calc.remaining
           : s.allowOverRemaining
             ? "0"
             : two(calc.remaining),
         billamount: numeric ? money(row.billAmount) : two(row.billAmount),
-        
+
         iszero: numeric ? isZeroFlag : String(isZeroFlag),
       };
     });
@@ -500,8 +519,7 @@ export function saveLayouts(
 
 export async function saveDeductions(s: SaveInput): Promise<string> {
   const bad = s.rows.find(
-    ({ row, deduction }) =>
-      calcRow(row, deduction, s.allowOverRemaining).error,
+    ({ row, deduction }) => calcRow(row, deduction, s.allowOverRemaining).error,
   );
   if (bad)
     throw new ApiError(
