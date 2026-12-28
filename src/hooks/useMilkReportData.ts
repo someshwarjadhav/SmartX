@@ -19,6 +19,7 @@ import {
 } from "../services/farmer/farmerCollectionPaged.api";
 import { isCancelled } from "../services/http/errors";
 import { fetchVlccCollection } from "../services/vlcc/vlcc.api.ts";
+
 import { mapFarmers } from "../services/mappers/farmer.mapper.ts";
 import { mapVlcc } from "../services/mappers/vlcc.mapper.ts";
 import { useCenters } from "./useSessionData";
@@ -816,6 +817,7 @@ export interface CentreOpt {
   plantName: string;
   label: string;
   code?: string;
+  routeId?: string;
 }
 
 export function useMilkCenterOptions(): CentreOpt[] {
@@ -836,6 +838,7 @@ export function useMilkCenterOptions(): CentreOpt[] {
           id: c.id,
           name: c.name || c.label || "",
           mccId: plantKeyOf(c, mcc),
+          routeId: c.routeId,
           code:
             session?.stationByVlcc?.[c.id] ||
             (c.stationId !== c.id ? c.stationId : undefined) ||
