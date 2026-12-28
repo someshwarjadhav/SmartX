@@ -72,6 +72,12 @@ import {
 import { BansiCollectionTable } from "../../components/ui/BansiCollectionTable";
 import { titleCase } from "../../lib/titleCase";
 import { friendlyError } from "../../lib/friendlyError";
+import {
+  buildDairyCsv,
+  dairyCsvName,
+  downloadDairyCsv,
+  usesDairyCsv,
+} from "../../lib/dairyCsv";
 
 type KindFilter = MilkKind | "both";
 type ShiftFilter = Shift | "both";
@@ -997,7 +1003,29 @@ const FarmerCollection: React.FC = () => {
       }
     },
   }));
-  const shownActions = pagedMode ? pagedActions : actions;
+  const pageActions = pagedMode ? pagedActions : actions;
+
+  // Numax / NutryMist logins only: the CSV button downloads the dairy's own layout.
+  const exportDairyCsv = async () => {
+    try {
+      if (pagedMode) toast.show("Preparing all pages for export…", "ok");
+      const list = pagedMode
+        ? (await paged.loadAll()).map(withStationCode)
+        : rows;
+      downloadDairyCsv(
+        buildDairyCsv(list),
+        dairyCsvName(applied.from, applied.to, applied.shift),
+      );
+      toast.show(`Exported ${list.length} entries as CSV`, "ok");
+    } catch {
+      toast.show(MSG.exportFailed, "error");
+    }
+  };
+  const shownActions = usesDairyCsv()
+    ? pageActions.map((a) =>
+        a.id === "csv" ? { ...a, run: exportDairyCsv } : a,
+      )
+    : pageActions;
 
   return (
     <div className="space-y-4 sm:space-y-5">
