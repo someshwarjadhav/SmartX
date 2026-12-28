@@ -719,6 +719,7 @@ const VarianceReport: React.FC = () => {
         </div>
       )}
       <PartialNotice
+        message={vendor.failMessage || farmer.failMessage}
         failed={vendor.failed + farmer.failed}
         total={vendor.total + farmer.total}
         onRetry={retry}

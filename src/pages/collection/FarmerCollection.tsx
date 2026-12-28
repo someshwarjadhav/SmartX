@@ -1097,6 +1097,7 @@ const FarmerCollection: React.FC = () => {
         </div>
       )}
       <PartialNotice
+        message={live.failMessage}
         failed={pagedMode ? 0 : live.failed}
         total={pagedMode ? 0 : live.total}
         onRetry={retryLoad}

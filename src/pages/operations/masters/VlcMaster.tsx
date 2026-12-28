@@ -550,10 +550,11 @@ const VlcMaster: React.FC = () => {
         : "VLC saved successfully!";
       try {
         await syncStations(saved, !!editing, editing?.customId ?? "");
-      } catch {
+      } catch (e) {
         toast(
           "VLC saved, but the station list of the login could not be updated.",
           "error",
+          e instanceof Error ? e.message : undefined,
         );
       }
       hideBoth();

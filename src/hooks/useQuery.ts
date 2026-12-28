@@ -14,6 +14,7 @@ export interface QueryState<R> {
   /** old rows are being kept behind the scenes while a new answer is loading (not for display on form reports) */
   held: boolean;
   failed: number;
+  failMessage?: string;
   total: number;
   done: number;
   error: ApiError | null;
@@ -136,7 +137,7 @@ export function refreshQueriesLike(part: string) {
   });
 }
 
-const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError('Something went wrong while loading this data.', 'server'));
+const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError('The data could not be loaded.', 'server'));
 
 function notify(e: Entry<unknown>) {
   e.listeners.forEach((l) => l());
@@ -185,7 +186,7 @@ function run<R>(key: string, entry: Entry<R>, force = false) {
       if (ctl.signal.aborted) return dropped();
       entry.inflight = false;
       entry.abort = null;
-      entry.state = { status: 'ready', rows: data.rows, fetching: false, stale: false, held: false, failed: data.failed, total: data.total, done: data.done, error: null, updatedAt: Date.now(), note: data.note ?? null };
+      entry.state = { status: 'ready', rows: data.rows, fetching: false, stale: false, held: false, failed: data.failed, failMessage: data.failMessage, total: data.total, done: data.done, error: null, updatedAt: Date.now(), note: data.note ?? null };
       if (data.failed === 0) writeCache(key, data.rows, data.note);
       notify(entry as Entry<unknown>);
     },

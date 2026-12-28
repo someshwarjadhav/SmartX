@@ -14,6 +14,8 @@ export interface QueryData<T> {
   done: number;
  
   note?: string;
+  /** message of the first request that failed */
+  failMessage?: string;
 }
 export type Emit<T> = (partial: QueryData<T>) => void;
 export type Job<T> = () => Promise<T[]>;
@@ -99,7 +101,8 @@ export async function fanOut<T>(waveList: Array<Array<Job<T>>>, emit: Emit<T> | 
   }
   if (timer) clearTimeout(timer);
   if (failed === total && firstError) throw firstError;
-  return { rows, failed, total, done };
+  const failMessage = firstError instanceof Error ? firstError.message : undefined;
+  return { rows, failed, total, done, failMessage };
 }
 
 

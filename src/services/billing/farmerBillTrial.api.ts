@@ -250,6 +250,13 @@ function toCache(stationId: string, start: string, end: string, got: Obj[]) {
   winCache.set(cacheKey(stationId, start, end), { at: Date.now(), got });
 }
 
+/** backend message of the days that could not be loaded */
+const reasons = new WeakMap<string[], string>();
+const partialReason = new WeakMap<object, string>();
+
+export const missingTrialReason = (raw: unknown): string =>
+  typeof raw === "object" && raw !== null ? (partialReason.get(raw) ?? "") : "";
+
 async function fetchSpan(
   start: string,
   end: string,
@@ -284,7 +291,8 @@ async function fetchSpanLive(
           await trialOnce(start, end, stationId, WINDOW_TIMEOUT_MS),
         );
         return got && Object.keys(got).length ? [got] : [];
-      } catch {
+      } catch (err) {
+        if (err instanceof Error) reasons.set(missing, err.message);
         missing.push(start);
         return [];
       }
@@ -406,7 +414,8 @@ async function trialInWindows(
   if (!parts.length) {
     if (missing.length)
       throw new ApiError(
-        `The server did not answer for ${dayRanges(missing).join(", ")}. Please press Show Record again.`,
+        reasons.get(missing) ||
+          `The server did not answer for ${dayRanges(missing).join(", ")}. Please press Show Record again.`,
         "server",
       );
     return {};
@@ -417,7 +426,10 @@ async function trialInWindows(
     message: trialNote,
     data: mergeTrial(parts, from, to),
   };
-  if (missing.length) partial.set(all, dayRanges(missing));
+  if (missing.length) {
+    partial.set(all, dayRanges(missing));
+    partialReason.set(all, reasons.get(missing) ?? "");
+  }
   return all;
 }
 

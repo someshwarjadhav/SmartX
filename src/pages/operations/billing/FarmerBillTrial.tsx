@@ -40,6 +40,7 @@ import {
   getTrialNote,
   getTrialBillData,
   missingTrialRanges,
+  missingTrialReason,
   trialFarmers,
 } from "../../../services/billing/farmerBillTrial.api.ts";
 import {
@@ -424,8 +425,12 @@ const FarmerBillTrial: React.FC = () => {
           : "Bill freeze request sent",
       );
       setFreezeOpen(false);
-    } catch {
-      setFreezeNote("The bill could not be frozen. Please try again.");
+    } catch (e) {
+      setFreezeNote(
+        e instanceof Error && e.message
+          ? e.message
+          : "The bill could not be frozen. Please try again.",
+      );
     } finally {
       setFreezing(false);
     }
@@ -618,12 +623,12 @@ const FarmerBillTrial: React.FC = () => {
           )}
           {unreadable && (
             <p className="px-6 py-10 text-center text-sm text-danger">
-              {BACKEND_WARNING}
+              {friendlyError((rawReply as { message?: string } | null)?.message) || BACKEND_WARNING}
             </p>
           )}
           {ready && missing.length > 0 && (
             <p className="border-b border-line bg-warn/10 px-5 py-2.5 text-sm text-warn">
-              {BACKEND_WARNING}
+              {friendlyError(missingTrialReason(rawReply)) || BACKEND_WARNING}
             </p>
           )}
           {status === "ready" && shown.length > 0 && (
@@ -676,7 +681,7 @@ const FarmerBillTrial: React.FC = () => {
           The bill of {total} farmer{total === 1 ? "" : "s"} for this VLC and
           these dates will be frozen on the portal.
         </p>
-        {freezeNote && <p className="mt-3 text-sm text-danger">{freezeNote}</p>}
+        {freezeNote && <p className="mt-3 text-sm text-danger">{friendlyError(freezeNote)}</p>}
       </Modal>
     </div>
   );

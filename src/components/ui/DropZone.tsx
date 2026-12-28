@@ -1,3 +1,4 @@
+import { friendlyError } from "../../lib/friendlyError";
 import type * as React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileSpreadsheet, UploadCloud, X } from 'lucide-react';
@@ -68,7 +69,7 @@ export const DropZone: React.FC<Props> = ({ label, file, onChange, accept, error
       </div>
       {error && (
         <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">
-          {error}
+          {friendlyError(error)}
         </p>
       )}
     </div>

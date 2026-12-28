@@ -519,7 +519,7 @@ const CdaReport: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [raw, setRaw] = useState<CdaRaw[]>([]);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState({ failed: 0, total: 0 });
+  const [failed, setFailed] = useState<{ failed: number; total: number; message?: string }>({ failed: 0, total: 0 });
   const [error, setError] = useState<string | undefined>();
   const [needle, setNeedle] = useState("");
 
@@ -594,7 +594,7 @@ const CdaReport: React.FC = () => {
     });
     if (id !== runId.current) return;
     setRaw(got);
-    setFailed({ failed: bad, total: tasks.length });
+    setFailed({ failed: bad, total: tasks.length, message: firstError });
     setError(bad === todo.length && todo.length > 0 ? firstError : undefined);
     setLoading(false);
   };
@@ -860,6 +860,7 @@ const CdaReport: React.FC = () => {
         </div>
       )}
       <PartialNotice
+        message={failed.message}
         failed={error ? 0 : failed.failed}
         total={failed.total}
         onRetry={() => void load(applied, true)}

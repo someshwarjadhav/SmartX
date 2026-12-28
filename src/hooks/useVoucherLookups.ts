@@ -34,6 +34,9 @@ export function useVoucherLookups(
   const [deductions, setDeductions] = useState<VoucherOption[]>([]);
   const [deductionStatus, setDeductionStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
+  const [ledgerError, setLedgerError] = useState("");
+  const [farmerError, setFarmerError] = useState("");
+  const [deductionError, setDeductionError] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -44,8 +47,10 @@ export function useVoucherLookups(
         setLedgers(list);
         setLedgerStatus("ready");
       })
-      .catch(() => {
-        if (alive) setLedgerStatus("error");
+      .catch((e) => {
+        if (!alive) return;
+        setLedgerError(e instanceof Error ? e.message : "");
+        setLedgerStatus("error");
       });
     return () => {
       alive = false;
@@ -63,8 +68,10 @@ export function useVoucherLookups(
         setFarmers(list);
         setFarmerStatus("ready");
       })
-      .catch(() => {
-        if (alive) setFarmerStatus("error");
+      .catch((e) => {
+        if (!alive) return;
+        setFarmerError(e instanceof Error ? e.message : "");
+        setFarmerStatus("error");
       });
     return () => {
       alive = false;
@@ -82,8 +89,10 @@ export function useVoucherLookups(
         setDeductions(list);
         setDeductionStatus("ready");
       })
-      .catch(() => {
-        if (alive) setDeductionStatus("error");
+      .catch((e) => {
+        if (!alive) return;
+        setDeductionError(e instanceof Error ? e.message : "");
+        setDeductionStatus("error");
       });
     return () => {
       alive = false;
@@ -113,7 +122,14 @@ export function useVoucherLookups(
     farmerStatus === "error" ||
     (withDeduction && deductionStatus === "error");
 
+  const error =
+    (ledgerStatus === "error" && ledgerError) ||
+    (farmerStatus === "error" && farmerError) ||
+    (withDeduction && deductionStatus === "error" && deductionError) ||
+    "";
+
   return {
+    error,
     farmerOptions,
     farmerStatus,
     ledgers,

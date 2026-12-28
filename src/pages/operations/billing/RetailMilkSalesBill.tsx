@@ -139,7 +139,7 @@ const RetailMilkSalesBill: React.FC = () => {
     let live = true;
     loadPartiesOfType("C")
       .then((list) => live && setParties(list.filter((p) => p.id)))
-      .catch(() => live && setNote("The customer list could not be loaded. All customers can still be shown."));
+      .catch((e) => live && setNote((e instanceof Error && e.message) || "The customer list could not be loaded. All customers can still be shown."));
     return () => {
       live = false;
     };
@@ -297,7 +297,7 @@ const RetailMilkSalesBill: React.FC = () => {
               </div>
             }
           />
-          {note && <p className="px-6 pt-3 text-sm text-danger">{note}</p>}
+          {note && <p className="px-6 pt-3 text-sm text-danger">{friendlyError(note)}</p>}
           {status === "loading" && <div className="p-6"><MilkLoader label="Loading customer bills…" /></div>}
           {status === "error" && <p className="px-6 py-10 text-center text-sm text-danger">{friendlyError(error)}</p>}
           {status === "idle" && <p className="px-6 py-10 text-center text-sm text-mute">Select a customer and dates, then press Show Record.</p>}
