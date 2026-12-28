@@ -198,7 +198,13 @@ export function parseMenu(json: unknown): MenuNode[] {
     if (module && !node.children.length && norm(module) !== norm(node.title)) {
       let root = moduleRoots.get(norm(module));
       if (!root) {
-        root = { id: `mod:${norm(module)}`, title: module, url: "", enabled: true, children: [] };
+        root = {
+          id: `mod:${norm(module)}`,
+          title: module,
+          url: "",
+          enabled: true,
+          children: [],
+        };
         moduleRoots.set(norm(module), root);
         roots.push(root);
       }
@@ -271,22 +277,26 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
   },
   { to: "/master/vlc-master", aliases: ["vlcmaster"] },
   { to: "/master/farmer-master", aliases: ["farmermaster"] },
-  { to: "/master/excel-rate-upload", aliases: ["excelrateupload", "ratemaster"] },
+  {
+    to: "/master/excel-rate-upload",
+    aliases: ["excelrateupload", "ratemaster"],
+  },
   { to: "/master/rate-status", aliases: ["ratestatus"] },
-  { to: "/master/deduction-master", aliases: ["deductionmaster", "headmaster"] },
-  { to: "/billing/adjust-master", aliases: ["adjustmaster", "adjustmentmaster", "adjust"] },
+  {
+    to: "/master/deduction-master",
+    aliases: ["deductionmaster", "headmaster"],
+  },
+  {
+    to: "/billing/adjust-master",
+    aliases: ["adjustmaster", "adjustmentmaster", "adjust"],
+  },
   { to: "/billing/deduction-priority", aliases: ["deductionpriority"] },
   { to: "/settings/mobile-app", aliases: ["mobileappsettings"] },
   { to: "/settings/eko-milk-settings", aliases: ["ekomilksettings"] },
   { to: "/settings/dpu-settings", aliases: ["dpusettings"] },
   {
     to: "/farmers",
-    aliases: [
-      "farmers",
-      "farmer",
-      "farmerledger",
-      "farmerlist",
-    ],
+    aliases: ["farmers", "farmer", "farmerledger", "farmerlist"],
   },
   {
     to: "/centers",
@@ -308,12 +318,27 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     aliases: ["cashpaymentsummary", "cashpaymentsummarysinglecode"],
   },
   {
+    to: "/billing/vlc-payment-summary",
+    aliases: ["vlcpaymentsummary", "vlccpaymentsummary"],
+  },
+  {
     to: "/billing/bank-payment-summary",
     // the portal menu may still send the old "...Trial" form name for this page
-    aliases: ["bankpaymentsummary", "bankpaymentsummarytrial", "bankpaymentsummarytrail", "paymentsummarytrial"],
+    aliases: [
+      "bankpaymentsummary",
+      "bankpaymentsummarytrial",
+      "bankpaymentsummarytrail",
+      "paymentsummarytrial",
+    ],
   },
-  { to: "/billing/standard-deduction", aliases: ["commissionmaster", "standarddeduction"] },
-  { to: "/billing/vlc-standard-deduction", aliases: ["commissionmasterowner", "vlcstandarddeduction"] },
+  {
+    to: "/billing/standard-deduction",
+    aliases: ["commissionmaster", "standarddeduction"],
+  },
+  {
+    to: "/billing/vlc-standard-deduction",
+    aliases: ["commissionmasterowner", "vlcstandarddeduction"],
+  },
   {
     to: "/billing/payment-summary",
     aliases: ["paymentsummary", "paymentsummarysinglecode"],
