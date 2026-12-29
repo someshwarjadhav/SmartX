@@ -44,17 +44,13 @@ const DpuSyncAsync: React.FC = () => {
 
   const reqId = useRef(0);
 
-  const load = useCallback(async (centre: string, keepTicks?: string[]) => {
+  const load = useCallback(async (centre: string) => {
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
     try {
-      let list = await getSyncMembers(centre);
+      const list = await getSyncMembers(centre);
       if (id !== reqId.current) return;
-      if (keepTicks) {
-        const keep = new Set(keepTicks);
-        list = list.map((r) => ({ ...r, synced: keep.has(r.id) }));
-      }
       setApplied(centre);
       setRows(list);
       setDirty(false);
@@ -101,7 +97,8 @@ const DpuSyncAsync: React.FC = () => {
       return;
     }
     toast("Sync/Async updated successfully");
-    await load(applied, sent);
+    // read the list again, so the screen shows what the server really has now
+    await load(applied);
   };
 
   const tick = (ids: string[], on: boolean) => {
@@ -116,6 +113,9 @@ const DpuSyncAsync: React.FC = () => {
       filterRows(rows, needle, (r) => [r.id, r.name, r.synced ? "synced" : "unsynced"]),
     [rows, needle],
   );
+
+
+  const noColumn = rows.length > 0 && !rows.some((r) => r.flagKnown);
 
   const allOn = rows.length > 0 && rows.every((r) => r.synced);
   const someOn = rows.some((r) => r.synced);
@@ -206,7 +206,7 @@ const DpuSyncAsync: React.FC = () => {
                 className="w-full"
                 icon={<Save size={16} />}
                 loading={loading}
-                disabled={!vlc || !dirty}
+                disabled={!vlc || !dirty || noColumn}
                 onClick={() => void submit()}
               >
                 Submit
@@ -235,6 +235,11 @@ const DpuSyncAsync: React.FC = () => {
                     onChange={(e) => setNeedle(e.target.value)}
                   />
                 </div>
+                {noColumn && (
+                  <span className="text-sm font-semibold text-danger">
+                    Server list has no farmerbuff column, so Submit is off.
+                  </span>
+                )}
                 {dirty && (
                   <span className="text-sm font-semibold text-brand">
                     Ticks changed. Press Submit to save.

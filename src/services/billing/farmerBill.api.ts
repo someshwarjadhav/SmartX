@@ -696,7 +696,8 @@ export interface BillHead {
   name: string;
   nature: "Addition" | "Deduction";
   amount: number;
-  pending?: number;
+  // CF loan (carry forward) - abhi band hai
+  // pending?: number;
   priority?: number;
   fix?: boolean;
 }

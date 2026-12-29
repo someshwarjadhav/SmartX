@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useOutside } from "../../hooks/useOutside";
 import { cn } from "../../lib/cn";
 
+
 export const HoverTip: React.FC<{
   label: string;
   text: string;
@@ -21,9 +22,7 @@ export const HoverTip: React.FC<{
   const needsTip = () => {
     const el = wrap.current?.querySelector<HTMLElement>("[data-full]");
     if (!el) return true;
-    return (
-      el.getBoundingClientRect().width <= 1 || el.scrollWidth > el.clientWidth
-    );
+    return el.getBoundingClientRect().width <= 1 || el.scrollWidth > el.clientWidth;
   };
 
   // keep the popup inside the screen
@@ -63,28 +62,21 @@ export const HoverTip: React.FC<{
           role="tooltip"
           className="absolute left-1/2 top-full z-50 mt-2 w-max max-w-[min(16rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-line bg-panel px-3 py-2 text-left shadow-pop"
         >
-          <span className="block text-[11px] font-semibold text-mute">
-            {label}
-          </span>
-          <span className="block break-words text-sm font-bold text-ink">
-            {text}
-          </span>
+          <span className="block text-[11px] font-semibold text-mute">{label}</span>
+          <span className="block break-words text-sm font-bold text-ink">{text}</span>
         </span>
       )}
     </span>
   );
 };
 
+
 export const MccBadge: React.FC<{ className?: string }> = ({ className }) => {
   const { user } = useAuth();
   const name = user?.mccName?.trim();
   if (!name) return null;
   return (
-    <HoverTip
-      label="Logged in dairy"
-      text={name}
-      className={cn("min-w-0", className)}
-    >
+    <HoverTip label="Logged in dairy" text={name} className={cn("min-w-0", className)}>
       <span className="inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2 sm:h-9 xl:px-2.5 text-xs font-semibold text-brand">
         <Building2 size={14} className="shrink-0" aria-hidden />
         <span data-full className="hidden truncate xl:inline">
