@@ -39,7 +39,7 @@ import {
 } from "../../../services/billing/cashPaymentSummary.api.ts";
 import { ApiError } from "../../../services/http/errors";
 import { pick, type Obj } from "../../../services/utils/loose";
-import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
 import { useToast } from "../../../context/ToastContext";
 
 interface Row {
@@ -131,7 +131,7 @@ const CashPaymentSummary: React.FC = () => {
 
   const [type] = useState<SummaryType>("farmer"); //setType
   const [picked, setPicked] = useState<string[]>([]);
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
 
   const [applied, setApplied] = useState<{

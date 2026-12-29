@@ -1,4 +1,4 @@
-import { validateDateRange } from "../../../lib/dateRange";
+import { validateDateRange, defaultFromDate } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Search, UserRound } from "lucide-react";
@@ -60,7 +60,7 @@ const CattleFeedFarmerBill: React.FC = () => {
   const toast = useToast();
   const today = todayISO();
   const [vlc, setVlc] = useState("");
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");

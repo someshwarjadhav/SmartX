@@ -1,5 +1,5 @@
 import { BACKEND_WARNING } from "../../../lib/friendlyError";
-import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Snowflake, Wallet } from "lucide-react";
@@ -270,7 +270,7 @@ const FarmerBillTrial: React.FC = () => {
   const options = useCentreOptions();
 
   const [vlc, setVlc] = useState("");
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");

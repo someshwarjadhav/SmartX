@@ -18,6 +18,13 @@ export const HoverTip: React.FC<{
   const pointer = useRef("");
   useOutside(wrap, () => setOpen(false), open);
 
+  // full text already on screen -> no popup
+  const needsTip = () => {
+    const el = wrap.current?.querySelector<HTMLElement>("[data-full]");
+    if (!el) return true;
+    return el.getBoundingClientRect().width <= 1 || el.scrollWidth > el.clientWidth;
+  };
+
   // keep the popup inside the screen
   useLayoutEffect(() => {
     const el = tip.current;
@@ -35,10 +42,14 @@ export const HoverTip: React.FC<{
         type="button"
         aria-label={`${label}: ${text}`}
         onPointerDown={(e) => (pointer.current = e.pointerType)}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(needsTip())}
         onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
-        onClick={() => setOpen((o) => (pointer.current === "mouse" ? true : !o))}
-        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOpen(true)}
+        onClick={() =>
+          setOpen((o) => needsTip() && (pointer.current === "mouse" || !o))
+        }
+        onFocus={(e) =>
+          e.currentTarget.matches(":focus-visible") && setOpen(needsTip())
+        }
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
         className="inline-flex min-w-0 max-w-full rounded-lg"
@@ -59,7 +70,7 @@ export const HoverTip: React.FC<{
   );
 };
 
-/** Which dairy is logged in (mccname from the login reply). Shown on every page. */
+
 export const MccBadge: React.FC<{ className?: string }> = ({ className }) => {
   const { user } = useAuth();
   const name = user?.mccName?.trim();
@@ -68,7 +79,9 @@ export const MccBadge: React.FC<{ className?: string }> = ({ className }) => {
     <HoverTip label="Logged in dairy" text={name} className={cn("min-w-0", className)}>
       <span className="inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2 sm:h-9 xl:px-2.5 text-xs font-semibold text-brand">
         <Building2 size={14} className="shrink-0" aria-hidden />
-        <span className="hidden truncate xl:inline">{name}</span>
+        <span data-full className="hidden truncate xl:inline">
+          {name}
+        </span>
       </span>
     </HoverTip>
   );

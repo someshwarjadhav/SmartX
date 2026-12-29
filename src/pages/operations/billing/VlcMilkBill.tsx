@@ -34,7 +34,7 @@ import {
   type VlcBill,
 } from "../../../services/billing/vlcMilkBill.api";
 import { ApiError } from "../../../services/http/errors";
-import { validateDateRange } from "../../../lib/dateRange";
+import { validateDateRange, defaultFromDate } from "../../../lib/dateRange";
 import { useToast } from "../../../context/ToastContext";
 
 const dmy = (s: string) => s.split("-").reverse().join("-");
@@ -45,7 +45,7 @@ const VlcMilkBill: React.FC = () => {
   const options = useCentreOptions();
   const today = todayISO();
 
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
   const [applied, setApplied] = useState<{ from: string; to: string } | null>(
     null,

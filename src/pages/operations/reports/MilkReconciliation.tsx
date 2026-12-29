@@ -25,7 +25,11 @@ import type { Party } from "../../../data/dispatch";
 import { usePagination } from "../../../hooks/usePagination";
 import { useToast } from "../../../hooks/useToast";
 import { cn } from "../../../lib/cn";
-import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
+import {
+  validateDateRange,
+  validatePastLimit,
+  defaultFromDate,
+} from "../../../lib/dateRange";
 import { fmtDate, fmtDateLong, nf, toISO } from "../../../lib/format";
 import { filterRows } from "../../../lib/tableSearch";
 import {
@@ -114,7 +118,13 @@ const KIND_TEXT: Record<string, string> = {
 
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  return { partyId: "all", milk: "all", shift: "all", fromDate: today, toDate: today };
+  return {
+    partyId: "all",
+    milk: "all",
+    shift: "all",
+    fromDate: defaultFromDate(),
+    toDate: today,
+  };
 };
 
 /** Sum of the quantities with the fat / SNF averaged by quantity. */
@@ -229,10 +239,30 @@ const COLUMNS: GroupColumn<ReconRow>[] = [
     cell: (r) => <span className="font-semibold">{r.party || "—"}</span>,
   },
   { key: "milk", header: "Milk Type", cell: (r) => <KindChip kind={r.milk} /> },
-  { key: "dQty", header: "Dispatch Qty", align: "right", cell: num((r) => r.dQty) },
-  { key: "dFat", header: "Dispatch Fat", align: "right", cell: num((r) => r.dFat) },
-  { key: "dSnf", header: "Dispatch SNF", align: "right", cell: num((r) => r.dSnf) },
-  { key: "dRate", header: "Dispatch Rate", align: "right", cell: num((r) => r.dRate) },
+  {
+    key: "dQty",
+    header: "Dispatch Qty",
+    align: "right",
+    cell: num((r) => r.dQty),
+  },
+  {
+    key: "dFat",
+    header: "Dispatch Fat",
+    align: "right",
+    cell: num((r) => r.dFat),
+  },
+  {
+    key: "dSnf",
+    header: "Dispatch SNF",
+    align: "right",
+    cell: num((r) => r.dSnf),
+  },
+  {
+    key: "dRate",
+    header: "Dispatch Rate",
+    align: "right",
+    cell: num((r) => r.dRate),
+  },
   {
     key: "dAmt",
     header: "Dispatch Amount",
@@ -242,17 +272,42 @@ const COLUMNS: GroupColumn<ReconRow>[] = [
   { key: "aQty", header: "Ack Qty", align: "right", cell: num((r) => r.aQty) },
   { key: "aFat", header: "Ack Fat", align: "right", cell: num((r) => r.aFat) },
   { key: "aSnf", header: "Ack SNF", align: "right", cell: num((r) => r.aSnf) },
-  { key: "aRate", header: "Ack Rate", align: "right", cell: num((r) => r.aRate) },
+  {
+    key: "aRate",
+    header: "Ack Rate",
+    align: "right",
+    cell: num((r) => r.aRate),
+  },
   {
     key: "aAmt",
     header: "Ack Amount",
     align: "right",
     cell: (r) => <span className="tnum font-semibold">{nf(r.aAmt, 2)}</span>,
   },
-  { key: "qtyDiff", header: "Qty Diff", align: "right", cell: diff((r) => r.qtyDiff, true) },
-  { key: "fatDiff", header: "Fat Diff", align: "right", cell: diff((r) => r.fatDiff) },
-  { key: "snfDiff", header: "SNF Diff", align: "right", cell: diff((r) => r.snfDiff) },
-  { key: "amtDiff", header: "Amount Diff", align: "right", cell: diff((r) => r.amtDiff, true) },
+  {
+    key: "qtyDiff",
+    header: "Qty Diff",
+    align: "right",
+    cell: diff((r) => r.qtyDiff, true),
+  },
+  {
+    key: "fatDiff",
+    header: "Fat Diff",
+    align: "right",
+    cell: diff((r) => r.fatDiff),
+  },
+  {
+    key: "snfDiff",
+    header: "SNF Diff",
+    align: "right",
+    cell: diff((r) => r.snfDiff),
+  },
+  {
+    key: "amtDiff",
+    header: "Amount Diff",
+    align: "right",
+    cell: diff((r) => r.amtDiff, true),
+  },
   {
     key: "result",
     header: "Result",
@@ -371,7 +426,9 @@ const MilkReconciliation: React.FC = () => {
         (e) =>
           live &&
           toast.show(
-            e instanceof Error ? e.message : "The party list could not be loaded.",
+            e instanceof Error
+              ? e.message
+              : "The party list could not be loaded.",
             "error",
           ),
       );
@@ -382,7 +439,9 @@ const MilkReconciliation: React.FC = () => {
   const partyOptions = useMemo(
     () => [
       { value: "all", label: "All Parties" },
-      ...parties.filter((p) => p.id).map((p) => ({ value: p.id, label: p.name })),
+      ...parties
+        .filter((p) => p.id)
+        .map((p) => ({ value: p.id, label: p.name })),
     ],
     [parties],
   );
@@ -471,7 +530,10 @@ const MilkReconciliation: React.FC = () => {
     void run(draft);
     window.setTimeout(
       () =>
-        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        resultsRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        }),
       60,
     );
   };

@@ -51,7 +51,11 @@ import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
 import { cn } from "../../lib/cn";
 import { fmtDate, fmtDateLong, nf, toISO } from "../../lib/format";
-import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
+import {
+  validateDateRange,
+  validatePastLimit,
+  defaultFromDate,
+} from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
 import { friendlyError } from "../../lib/friendlyError";
 
@@ -209,7 +213,7 @@ const defaults = (): Filters => {
     vlcId: "",
     milkType: "both",
     shift: "both",
-    fromDate: today,
+    fromDate: defaultFromDate(),
     toDate: today,
   };
 };

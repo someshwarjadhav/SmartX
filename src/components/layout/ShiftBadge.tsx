@@ -25,7 +25,7 @@ export const ShiftBadge: React.FC = () => {
         )}
       >
         {morning ? <Sunrise size={14} aria-hidden /> : <Sunset size={14} aria-hidden />}
-        <span className="sr-only min-[520px]:not-sr-only">
+        <span data-full className="sr-only min-[520px]:not-sr-only">
           {shift}
           <span className="hidden xl:inline"> shift</span>
         </span>
