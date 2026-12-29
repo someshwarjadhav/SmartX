@@ -4,8 +4,8 @@ import { Banknote, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Field, Input } from "../../../components/operations/ui/Fields"; //Select
-import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
-import { useBillPeriod } from "../../../hooks/useBillPeriod";
+import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { useBillToDate } from "../../../hooks/useBillToDate";
 import {
   DataTable,
   type Column,
@@ -32,6 +32,7 @@ import {
   exportBansiPaymentExcel,
   isBansiUser,
 } from "../../../assets/excel/bansiPaymentExcel";
+import { todayISO } from "../../../lib/portal/format";
 import {
   getCashSummary,
   SUMMARY_TYPES,
@@ -127,10 +128,13 @@ const CashPaymentSummary: React.FC = () => {
   // `allOptions` stays the full list, so names in an already shown result keep their labels.
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const options = allOptions.filter((o) => belongs(o.id));
+  const today = todayISO();
 
   const [type] = useState<SummaryType>("farmer"); //setType
   const [picked, setPicked] = useState<string[]>([]);
-  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  useBillToDate(from, setTo);
 
   const [applied, setApplied] = useState<{
     type: SummaryType;
@@ -162,7 +166,7 @@ const CashPaymentSummary: React.FC = () => {
   const submit = async () => {
     if (loading || picked.length === 0) return;
     // checked here (not by disabling the button) so a wrong date always gets a message
-    const rangeError = validateDateRange(from, to) ?? validatePastLimit(to);
+    const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
     if (rangeError) return toast(rangeError, "warn");
     const f = { type, ids: picked, from, to };
     setApplied(f);
@@ -599,7 +603,11 @@ const CashPaymentSummary: React.FC = () => {
             </div>
 
             <Field label="From Date">
-              <PeriodDateInput value={from} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
             </Field>
             <Field
               label="To Date"
@@ -609,7 +617,11 @@ const CashPaymentSummary: React.FC = () => {
                   : undefined
               }
             >
-              <PeriodDateInput value={to} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
             </Field>
 
             <div className="sm:col-span-2 xl:col-span-5">
