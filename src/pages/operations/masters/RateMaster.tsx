@@ -148,12 +148,7 @@ const UploadCard: React.FC<{
       setFile(parsed);
       setFileName(f.name);
       setChart(emptyGrid());
-    } catch (e) {
-      toast(
-        "Your Excel file is not valid",
-        "info",
-        msg(e, "Please choose a file in the sample format."),
-      );
+    } catch {
       setFile(null);
       setFileName("");
       setChart(emptyGrid());
