@@ -93,7 +93,8 @@ const CELL = "border border-line px-2 py-1.5 text-center";
 type Sign = "+" | "-";
 
 const signOf = (group: number, cell?: SummaryCell): Sign | undefined =>
-  !cell || cell.label === "Total Balance" || cell.label.startsWith("C/F ")
+  // CF loan (carry forward) - abhi band hai
+  !cell || cell.label === "Total Balance" // || cell.label.startsWith("C/F ")
     ? undefined
     : group === 2
       ? "+"

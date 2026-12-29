@@ -157,7 +157,8 @@ export function summaryRows(b: FarmerBillData): SummaryRow[] {
   ) => {
     const cells = side(nature).flatMap((h) => [
       cell(h.name, h.amount),
-      ...((h.pending ?? 0) > 0 ? [cell(`C/F ${h.name}`, h.pending!)] : []),
+      // CF loan (carry forward) - abhi band hai
+      // ...((h.pending ?? 0) > 0 ? [cell(`C/F ${h.name}`, h.pending!)] : []),
     ]);
     const lineCount = Math.max(
       above ? 2 : 1,
