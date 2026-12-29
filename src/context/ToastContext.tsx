@@ -8,7 +8,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, AlertTriangle, Info, X } from "lucide-react";
-import { BACKEND_WARNING, friendlyError } from "../lib/friendlyError";
+import { friendlyError, isBackendProblem } from "../lib/friendlyError";
 
 type Tone = "ok" | "warn" | "info" | "error";
 interface Toast {
@@ -52,7 +52,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({
       >
         <AnimatePresence>
           {items.map((t) => {
-            const tone = friendlyError(t.msg) === BACKEND_WARNING ? "warn" : t.tone;
+            const tone = isBackendProblem(t.msg) ? "warn" : t.tone;
             const I = Icon[tone];
             return (
               <motion.div

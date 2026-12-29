@@ -31,6 +31,7 @@ import {
   getPrintTableData,
   hasBillData,
   missingRanges,
+  missingReason,
   idKey,
   parseFarmerBills,
   postBillFreeze,
@@ -379,8 +380,12 @@ const FarmerBill: React.FC = () => {
           ? note
           : "Bill freeze request sent",
       );
-    } catch {
-      setFreezeNote("The bill could not be frozen. Please try again.");
+    } catch (e) {
+      setFreezeNote(
+        e instanceof Error && e.message
+          ? e.message
+          : "The bill could not be frozen. Please try again.",
+      );
     } finally {
       setFreezing(false);
     }
@@ -567,12 +572,12 @@ const FarmerBill: React.FC = () => {
           )}
           {unreadable && (
             <p className="px-6 py-10 text-center text-sm text-danger">
-              {BACKEND_WARNING}
+              {friendlyError((rawReply as { message?: string } | null)?.message) || BACKEND_WARNING}
             </p>
           )}
           {ready && missing.length > 0 && (
             <p className="border-b border-line bg-warn/10 px-5 py-2.5 text-sm text-warn">
-              {BACKEND_WARNING}
+              {friendlyError(missingReason(rawReply)) || BACKEND_WARNING}
             </p>
           )}
           {status === "ready" && shown.length > 0 && (
@@ -628,7 +633,7 @@ const FarmerBill: React.FC = () => {
           these dates will be frozen on the portal.
         </p>
         {freezeNote && (
-          <p className="mt-3 text-sm text-danger">{freezeNote}</p>
+          <p className="mt-3 text-sm text-danger">{friendlyError(freezeNote)}</p>
         )}
         {freezeDone && (
           <p className="mt-3 text-sm font-medium text-ink">{freezeDone}</p>

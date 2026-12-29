@@ -55,6 +55,7 @@ export interface LiveReportState<T> {
   retry: () => void;
   updatedAt: number | null;
   failed: number;
+  failMessage?: string;
   total: number;
 }
 export interface LiveFilter {
@@ -423,6 +424,7 @@ export function useMilkFarmerEntries(
     retry: q.retry,
     updatedAt: q.updatedAt,
     failed: enabled ? q.failed : 0,
+    failMessage: q.failMessage,
     total: q.total,
   };
 }
@@ -806,6 +808,7 @@ export function useMilkVlccEntries(
     retry: q.retry,
     updatedAt: q.updatedAt,
     failed: enabled ? q.failed : 0,
+    failMessage: q.failMessage,
     total: q.total,
   };
 }

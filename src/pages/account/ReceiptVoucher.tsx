@@ -1,4 +1,4 @@
-import { BACKEND_WARNING } from "../../lib/friendlyError";
+import { BACKEND_WARNING, friendlyError } from "../../lib/friendlyError";
 import type * as React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -460,7 +460,7 @@ const ReceiptVoucher: React.FC = () => {
                 className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm"
               >
                 <span className="min-w-0 flex-1 text-ink">
-                  {BACKEND_WARNING}
+                  {friendlyError(lookups.error) || BACKEND_WARNING}
                 </span>
                 <Button size="sm" variant="outline" onClick={lookups.retry}>
                   Retry

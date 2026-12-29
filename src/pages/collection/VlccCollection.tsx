@@ -674,6 +674,7 @@ const VlccCollection: React.FC = () => {
         </div>
       )}
       <PartialNotice
+        message={live.failMessage}
         failed={live.failed}
         total={live.total}
         onRetry={live.retry}

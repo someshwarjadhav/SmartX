@@ -10,7 +10,7 @@ export type ApiErrorKind =
 const backendMessages = new Set<string>();
 
 const KEEP =
-  /username|password|freeze milk bill|^Farmers were imported|^Farmer \S+:|^The entries could not be loaded|^Something went wrong while loading/i;
+  /username|password|freeze milk bill|^Farmers were imported|^Farmer \S+:|^The entries could not be loaded|^The data could not be loaded/i;
 
 export const isFromBackend = (text: string): boolean =>
   backendMessages.has(text) ||

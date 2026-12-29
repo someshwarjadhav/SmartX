@@ -136,7 +136,7 @@ const AdjustMaster: React.FC = () => {
       toast(reply || "Adjust master saved");
     } catch (e) {
       toast(
-        e instanceof ApiError && (e.kind === "auth" || e.kind === "config")
+        e instanceof ApiError && e.message
           ? e.message
           : "The adjust master could not be saved. Please try again.",
       );

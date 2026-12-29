@@ -369,6 +369,13 @@ export interface BillProgress {
   raw: unknown;
 }
 
+/** backend message of the days that could not be loaded */
+const reasons = new WeakMap<string[], string>();
+const partialReason = new WeakMap<object, string>();
+
+export const missingReason = (raw: unknown): string =>
+  typeof raw === "object" && raw !== null ? (partialReason.get(raw) ?? "") : "";
+
 async function fetchSpan(
   start: string,
   end: string,
@@ -401,7 +408,8 @@ async function fetchSpanLive(
           await billOnce(start, end, stationId, WINDOW_TIMEOUT_MS),
         );
         return got && Object.keys(got).length ? [got] : [];
-      } catch {
+      } catch (err) {
+        if (err instanceof Error) reasons.set(missing, err.message);
         missing.push(start);
         return [];
       }
@@ -585,7 +593,8 @@ async function billInWindows(
   if (!parts.length) {
     if (missing.length)
       throw new ApiError(
-        `The server did not answer for ${dayRanges(missing).join(", ")}. Please press Show Record again.`,
+        reasons.get(missing) ||
+          `The server did not answer for ${dayRanges(missing).join(", ")}. Please press Show Record again.`,
         "server",
       );
     return {};
@@ -596,7 +605,10 @@ async function billInWindows(
     if (rows.size) injectDeductions(all, rows);
   }
   merged.add(all);
-  if (missing.length) partial.set(all, dayRanges(missing));
+  if (missing.length) {
+    partial.set(all, dayRanges(missing));
+    partialReason.set(all, reasons.get(missing) ?? "");
+  }
   return all;
 }
 
