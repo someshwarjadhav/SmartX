@@ -178,7 +178,13 @@ const EntryForm: React.FC<EntryFormProps> = ({
   };
 
   return (
-    <FormCard title={title} subtitle={subtitle} icon={icon} onSubmit={submit}>
+    <FormCard
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      onSubmit={submit}
+      enterNavigation
+    >
       <TextField
         wrapperClassName="xl:col-span-3"
         label={entry === "A" ? "Acknowledgement Date" : "Dispatch Date"}

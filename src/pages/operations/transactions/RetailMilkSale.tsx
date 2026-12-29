@@ -37,6 +37,7 @@ import { loadPartiesOfType } from "../../../services/transaction/tankerDispatch.
 import { titleCase } from "../../../lib/titleCase";
 import { useToast } from "../../../hooks/useToast";
 import { nf, toISO } from "../../../lib/format";
+import { handleEnterNavigation } from "../../../lib/enterNavigation";
 
 const API_MILK: Record<MilkKind, "C" | "B" | "M"> = {
   cow: "C",
@@ -418,6 +419,7 @@ const RetailMilkSale: React.FC = () => {
           subtitle="Pick the date, customer and milk, enter the weight and rate, then press Submit."
           icon={ShoppingBag}
           onSubmit={submit}
+          enterNavigation
         >
           <TextField
             wrapperClassName="lg:col-span-3"
@@ -535,6 +537,7 @@ const RetailMilkSale: React.FC = () => {
         >
           <div
             className={`${COMPACT} grid items-end gap-3 px-4 pb-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-12`}
+            onKeyDown={(e) => handleEnterNavigation(e, show)}
           >
             <SelectField
               wrapperClassName="lg:col-span-6 xl:col-span-3"
