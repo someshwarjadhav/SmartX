@@ -85,25 +85,12 @@ export async function readRateFile(file: File): Promise<RateFile> {
   });
   const head = aoa[0] ?? [];
   const snfs = head.slice(1).map(cellNum);
-  const corner = String(head[0] ?? "").toLowerCase();
-  if (!corner.includes("fat") || head.length < 2 || snfs.some((s) => s === null)) {
+  if (head.length < 2 || snfs.some((s) => s === null)) {
     throw new ApiError(
       "Row 1 must be Fat, then the SNF values (see the sample file).",
       "parse",
     );
   }
-
- 
-  const blank = (v: unknown) => String(v ?? "").trim() === "";
-  const wrong = (v: unknown) => !blank(v) && cellNum(v) === null;
-  aoa.slice(1).forEach((r, i) => {
-    const rates = snfs.map((_, c) => r[c + 1]);
-    if (rates.every(blank)) return;
-    if (cellNum(r[0]) === null)
-      throw new ApiError(`Row ${i + 2}: the Fat value is missing or not a number.`, "parse");
-    if (rates.some(wrong))
-      throw new ApiError(`Row ${i + 2}: a rate value is not a number.`, "parse");
-  });
 
   const rows = aoa
     .slice(1)
