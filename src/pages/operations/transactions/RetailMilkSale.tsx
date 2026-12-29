@@ -1,8 +1,19 @@
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Droplets, Milk, ShoppingBag, Wallet } from "lucide-react";
+import {
+  CalendarDays,
+  Droplets,
+  Milk,
+  ShoppingBag,
+  Wallet,
+} from "lucide-react";
+import { Button } from "../../../components/ui/Button";
+import { TableLoader } from "../../../components/ui/TableLoader";
 import { DataTable, type Column } from "../../../components/ui/DataTable";
 import { EmptyState } from "../../../components/ui/EmptyState";
+import { ExportBar } from "../../../components/ui/ExportBar";
+import { reportActions } from "../../../components/ui/reportActions";
+import type { ExportTable } from "../../../assets/excel/exporters";
 import { SelectField, TextField } from "../../../components/ui/Fields";
 import {
   FormCard,
@@ -26,8 +37,13 @@ import { loadPartiesOfType } from "../../../services/transaction/tankerDispatch.
 import { titleCase } from "../../../lib/titleCase";
 import { useToast } from "../../../hooks/useToast";
 import { nf, toISO } from "../../../lib/format";
+import { handleEnterNavigation } from "../../../lib/enterNavigation";
 
-const API_MILK: Record<MilkKind, "C" | "B" | "M"> = { cow: "C", buffalo: "B", mix: "M" };
+const API_MILK: Record<MilkKind, "C" | "B" | "M"> = {
+  cow: "C",
+  buffalo: "B",
+  mix: "M",
+};
 
 type FilterMilk = MilkKind | "all";
 const FILTER_MILK_OPTIONS: Array<{ value: FilterMilk; label: string }> = [
@@ -35,7 +51,10 @@ const FILTER_MILK_OPTIONS: Array<{ value: FilterMilk; label: string }> = [
   { value: "all", label: "Both" },
 ];
 /** "Z" is the backend code for Both. */
-const FILTER_CODE: Record<FilterMilk, "C" | "B" | "M" | "Z"> = { all: "Z", ...API_MILK };
+const FILTER_CODE: Record<FilterMilk, "C" | "B" | "M" | "Z"> = {
+  all: "Z",
+  ...API_MILK,
+};
 const monthStart = (iso: string): string => `${iso.slice(0, 8)}01`;
 
 /** Filter value for every customer. It is never sent: the list is read for each customer in turn. */
@@ -76,6 +95,14 @@ const num = (s: string): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** "2026-12-29" -> "29-12-2026" */
+const dmy = (s: string): string =>
+  /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse().join("-") : s;
+
+/** Smaller fields and less space between them, only on this page. */
+const COMPACT =
+  "[&_label]:!mb-1 [&_label]:!text-xs [&_input]:!h-10 [&_[data-dd]]:!h-10 [&_[role=radio]]:!h-8";
+
 /**
  * Retail Milk Sale: the milk that is not sent by tanker is sold to customers (ice-cream parlour, hotel, cart sellers ...).
  * Only parties saved as Customer in Milk Purchase Party can be picked here (Tanker parties go to Tanker Dispatch).
@@ -108,6 +135,9 @@ const RetailMilkSale: React.FC = () => {
   /** only the answer of the newest request is shown */
   const request = useRef(0);
 
+  /** filter of the rows on screen: used in the name and heading of Excel / PDF / Print / CSV */
+  const [applied, setApplied] = useState<RetailSaleFilter | null>(null);
+
   const tableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,7 +148,9 @@ const RetailMilkSale: React.FC = () => {
         (e) =>
           live &&
           toast.show(
-            e instanceof Error ? e.message : "The party list could not be loaded.",
+            e instanceof Error
+              ? e.message
+              : "The party list could not be loaded.",
             "error",
           ),
       );
@@ -130,7 +162,11 @@ const RetailMilkSale: React.FC = () => {
   const partyOptions = useMemo(
     () => [
       { value: "", label: "Select customer" },
-      ...parties.filter((p) => p.id).map((p) => ({ value: p.id, label: titleCase(p.name) })),
+      // "id - name", in id order, the same as the farmer list of Farmer Milk Collection
+      ...parties
+        .filter((p) => p.id)
+        .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
+        .map((p) => ({ value: p.id, label: `${p.id} - ${titleCase(p.name)}` })),
     ],
     [parties],
   );
@@ -181,7 +217,11 @@ const RetailMilkSale: React.FC = () => {
       setSnf("");
       setRate("");
       window.setTimeout(
-        () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        () =>
+          tableRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          }),
         120,
       );
     } catch (e) {
@@ -201,6 +241,7 @@ const RetailMilkSale: React.FC = () => {
       const list = await readSales(filter, parties);
       if (id !== request.current) return;
       setRows(list);
+      setApplied(filter);
       setEmptyText(list.length ? "" : NO_SALE);
       if (!list.length) toast.show(NO_SALE, "warn");
     } catch (e) {
@@ -221,7 +262,12 @@ const RetailMilkSale: React.FC = () => {
     if (!fromDate || !toDate) return toast.show("Select both dates.", "warn");
     if (fromDate > toDate)
       return toast.show("From date cannot be after To date.", "warn");
-    void load({ partyId: fParty, milk: FILTER_CODE[fMilk], from: fromDate, to: toDate });
+    void load({
+      partyId: fParty,
+      milk: FILTER_CODE[fMilk],
+      from: fromDate,
+      to: toDate,
+    });
   };
 
   const shown = rows;
@@ -236,14 +282,22 @@ const RetailMilkSale: React.FC = () => {
       key: "no",
       header: "#",
       mobile: "hidden",
-      cell: (r) => <span className="tnum text-mute">{shown.indexOf(r) + 1}</span>,
+      cell: (r) => (
+        <span className="tnum text-mute">{shown.indexOf(r) + 1}</span>
+      ),
     },
-    { key: "date", header: "Date", cell: (r) => <span className="tnum">{r.date}</span> },
+    {
+      key: "date",
+      header: "Date",
+      cell: (r) => <span className="tnum">{r.date}</span>,
+    },
     {
       key: "party",
       header: "Name",
       mobile: "title",
-      cell: (r) => <span className="font-semibold">{titleCase(r.party) || "—"}</span>,
+      cell: (r) => (
+        <span className="font-semibold">{titleCase(r.party) || "—"}</span>
+      ),
     },
     { key: "milk", header: "Milk Type", cell: (r) => r.milk },
     {
@@ -264,8 +318,55 @@ const RetailMilkSale: React.FC = () => {
     },
   ];
 
+  /** The table on screen, for Excel / PDF / Print / CSV. */
+  const exportTable = (): ExportTable => {
+    const from = dmy(applied?.from ?? fromDate);
+    const to = dmy(applied?.to ?? toDate);
+    const code = applied?.milk ?? FILTER_CODE[fMilk];
+    const milkName = { C: "Cow", B: "Buffalo", M: "Mix", Z: "All milk types" }[
+      code
+    ];
+    const customer =
+      partyOptions.find((o) => o.value === (applied?.partyId ?? fParty))
+        ?.label ?? "All customers";
+    return {
+      filename: `retail-milk-sales-${from}-to-${to}`,
+      title: "Retail Milk Sales",
+      subtitle: `${from} to ${to}  |  ${customer}  |  ${milkName}`,
+      columns: [
+        { header: "#", type: "id" },
+        { header: "Date" },
+        { header: "Name" },
+        { header: "Milk Type" },
+        { header: "Weight", type: "num2", total: "sum", align: "right" },
+        { header: "Fat", type: "num2", total: { wavg: 4 }, align: "right" },
+        { header: "SNF", type: "num2", total: { wavg: 4 }, align: "right" },
+        { header: "CLR", type: "num2", total: { wavg: 4 }, align: "right" },
+        {
+          header: "Rate",
+          type: "num2",
+          total: { ratio: [9, 4] },
+          align: "right",
+        },
+        { header: "Amount", type: "num2", total: "sum", align: "right" },
+      ],
+      rows: shown.map((r, i) => [
+        i + 1,
+        dmy(r.date),
+        titleCase(r.party),
+        r.milk,
+        num(r.qty),
+        num(r.fat),
+        num(r.snf),
+        num(r.clr),
+        num(r.rate),
+        num(r.amount),
+      ]),
+    };
+  };
+
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Retail Milk Sale"
         subtitle="Milk sold to customers such as ice-cream parlours, hotels and cart sellers, from what is left after the tanker."
@@ -310,113 +411,136 @@ const RetailMilkSale: React.FC = () => {
         />
       </div>
 
-      <FormCard
-        title="Retail Sale Info"
-        subtitle="Pick the date, customer and milk, enter the weight and rate, then press Submit."
-        icon={ShoppingBag}
-        onSubmit={submit}
+      <div
+        className={`${COMPACT} [&_form]:!gap-3 [&_form]:!p-4 lg:[&_form]:grid-cols-12`}
       >
-        <TextField
-          wrapperClassName="xl:col-span-4"
-          label="Date"
-          type="date"
-          icon={<CalendarDays size={16} />}
-          value={date}
-          max={toISO(new Date())}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <SelectField
-          wrapperClassName="xl:col-span-4"
-          label="Customer Name"
-          value={partyId}
-          onChange={setPartyId}
-          options={partyOptions}
-        />
+        <FormCard
+          title="Retail Sale Info"
+          subtitle="Pick the date, customer and milk, enter the weight and rate, then press Submit."
+          icon={ShoppingBag}
+          onSubmit={submit}
+          enterNavigation
+        >
+          <TextField
+            wrapperClassName="lg:col-span-3"
+            label="Date"
+            type="date"
+            icon={<CalendarDays size={16} />}
+            value={date}
+            max={toISO(new Date())}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <SelectField
+            wrapperClassName="lg:col-span-5"
+            label="Customer Name"
+            value={partyId}
+            onChange={setPartyId}
+            options={partyOptions}
+          />
 
-        <SegmentedField<MilkKind>
-          className="xl:col-span-4"
-          label="Milk Type"
-          value={milk}
-          onChange={setMilk}
-          options={KIND_OPTIONS}
-        />
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="Weight (Liter)"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="Liter"
-          value={liter}
-          onChange={(e) => setLiter(e.target.value)}
-        />
+          <SegmentedField<MilkKind>
+            className="lg:col-span-4"
+            label="Milk Type"
+            value={milk}
+            onChange={setMilk}
+            options={KIND_OPTIONS}
+          />
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="Weight (Liter)"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="Liter"
+            value={liter}
+            onChange={(e) => setLiter(e.target.value)}
+          />
 
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="Fat"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="Fat"
-          value={fat}
-          onChange={(e) => setFat(e.target.value)}
-        />
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="SNF"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="SNF"
-          value={snf}
-          onChange={(e) => setSnf(e.target.value)}
-        />
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="CLR"
-          readOnly
-          tabIndex={-1}
-          placeholder="Auto"
-          value={clr > 0 ? clr.toFixed(2) : ""}
-          className="bg-soft/60"
-        />
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="Rate"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="Per liter"
-          value={rate}
-          onChange={(e) => setRate(e.target.value)}
-        />
-        <TextField
-          wrapperClassName="xl:col-span-2"
-          label="Total Amount"
-          readOnly
-          tabIndex={-1}
-          placeholder="Auto"
-          value={amount > 0 ? amount.toFixed(2) : ""}
-          className="bg-soft/60"
-        />
-        <div className="flex items-end sm:col-span-2 xl:col-span-12">
-          <FormSubmit loading={saving}>Submit</FormSubmit>
-        </div>
-      </FormCard>
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="Fat"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="Fat"
+            value={fat}
+            onChange={(e) => setFat(e.target.value)}
+          />
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="SNF"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="SNF"
+            value={snf}
+            onChange={(e) => setSnf(e.target.value)}
+          />
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="CLR"
+            readOnly
+            tabIndex={-1}
+            placeholder="Auto"
+            value={clr > 0 ? clr.toFixed(2) : ""}
+            className="bg-soft/60"
+          />
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="Rate"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="Per liter"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+          />
+          <TextField
+            wrapperClassName="lg:col-span-2"
+            label="Total Amount"
+            readOnly
+            tabIndex={-1}
+            placeholder="Auto"
+            value={amount > 0 ? amount.toFixed(2) : ""}
+            className="bg-soft/60"
+          />
+          <div className="flex justify-end sm:col-span-2 lg:col-span-12">
+            <FormSubmit loading={saving} className="!h-10 sm:w-44">
+              Submit
+            </FormSubmit>
+          </div>
+        </FormCard>
+      </div>
 
       <div ref={tableRef} className="scroll-mt-20">
         <Panel
           title="Records"
           subtitle={`${shown.length} sale${shown.length === 1 ? "" : "s"} found`}
-          bodyClassName="px-0 pb-0 pt-3"
+          bodyClassName="!px-0 !pb-0 !pt-3"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <ExportBar
+                disabled={loading || shown.length === 0}
+                actions={reportActions({
+                  build: exportTable,
+                  count: shown.length,
+                  unit: "sales",
+                  toast: toast.show,
+                })}
+              />
+            </div>
+          }
         >
-          <div className="grid items-end gap-4 px-4 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-12">
+          <div
+            className={`${COMPACT} grid items-end gap-3 px-4 pb-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-12`}
+            onKeyDown={(e) => handleEnterNavigation(e, show)}
+          >
             <SelectField
-              wrapperClassName="xl:col-span-6"
+              wrapperClassName="lg:col-span-6 xl:col-span-3"
               label="Customer"
               value={fParty}
               onChange={setFParty}
@@ -426,14 +550,14 @@ const RetailMilkSale: React.FC = () => {
               ]}
             />
             <SegmentedField<FilterMilk>
-              className="xl:col-span-6"
+              className="lg:col-span-6 xl:col-span-4"
               label="Milk Type"
               value={fMilk}
               onChange={setFMilk}
               options={FILTER_MILK_OPTIONS}
             />
             <TextField
-              wrapperClassName="xl:col-span-4"
+              wrapperClassName="lg:col-span-4 xl:col-span-2"
               label="From Date"
               type="date"
               value={fromDate}
@@ -441,28 +565,34 @@ const RetailMilkSale: React.FC = () => {
               onChange={(e) => setFromDate(e.target.value)}
             />
             <TextField
-              wrapperClassName="xl:col-span-4"
+              wrapperClassName="lg:col-span-4 xl:col-span-2"
               label="To Date"
               type="date"
               value={toDate}
               max={toISO(new Date())}
               onChange={(e) => setToDate(e.target.value)}
             />
-            <button
-              type="button"
+            <Button
               onClick={show}
-              disabled={loading}
-              className="h-11 rounded-xl bg-brand px-5 font-semibold text-brand-ink shadow-card disabled:opacity-60 sm:col-span-2 xl:col-span-4"
+              loading={loading}
+              className="!h-10 sm:col-span-2 lg:col-span-4 xl:col-span-1"
             >
-              {loading ? "Loading…" : "Show"}
-            </button>
+              Show
+            </Button>
           </div>
 
-          {shown.length === 0 ? (
-            <EmptyState
-              title="No sale found"
-              text={emptyText || "Pick the customer, milk type and dates, then press Show."}
-            />
+          {loading ? (
+            <TableLoader label="Loading data…" />
+          ) : shown.length === 0 ? (
+            <div className="[&>div]:!py-8">
+              <EmptyState
+                title="No sale found"
+                text={
+                  emptyText ||
+                  "Pick the customer, milk type and dates, then press Show."
+                }
+              />
+            </div>
           ) : (
             <DataTable
               ariaLabel="Retail milk sales"

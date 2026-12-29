@@ -15,7 +15,7 @@ import { DEFAULT_PAGE_SIZE } from "../../../lib/portal/global";
 import { filterRows } from "../../../lib/tableSearch";
 import { titleCase } from "../../../lib/titleCase";
 import { downloadRetailMilkBills, printRetailMilkBills } from "../../../lib/portal/retailMilkBillPrint";
-import { exportRetailMilkBillExcel } from "../../../assets/excel/retailMilkBillExcel";
+import { exportExcel, type ExportTable } from "../../../assets/excel/exporters";
 import { getSession } from "../../../services/session";
 import { getBrandLogo } from "../../../lib/brandLogo";
 import { loadPartiesOfType } from "../../../services/transaction/tankerDispatch.api";
@@ -44,9 +44,9 @@ function period(date: string): { from: string; to: string } {
   return { from: `${ym}${String(s).padStart(2, "0")}`, to: `${ym}${String(e).padStart(2, "0")}` };
 }
 
-const HEAD = "border border-line bg-soft px-2 py-2 text-center font-bold";
-const CELL = "border border-line px-2 py-2 text-center";
-const BOX = "flex items-center justify-between gap-3 border-b border-r border-line px-3 py-2";
+const HEAD = "border border-line bg-soft px-2 py-1.5 text-center font-bold";
+const CELL = "border border-line px-2 py-1.5 text-center";
+const BOX = "flex items-center justify-between gap-2 border-b border-r border-line px-3 py-1.5";
 
 const Box: React.FC<{ label: string; value: number; strong?: boolean }> = ({ label, value, strong }) => (
   <div className={BOX}>
@@ -60,12 +60,12 @@ const BillCard: React.FC<{ bill: RetailBill; range: string }> = ({ bill, range }
   // Cow, Buff, Mix and Total in one row on a wide screen
   const columns = { "--cols": types.length + 1 } as React.CSSProperties;
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-panel">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line px-4 py-3 text-sm">
+    <article className="mx-auto w-full max-w-[860px] overflow-hidden rounded-2xl border border-line bg-panel">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line px-4 py-2.5 text-sm">
         <p><span className="font-bold">Customer Name:</span> <span className="font-semibold">{titleCase(bill.party) || "—"}</span></p>
         <p><span className="font-bold">Date:</span> <span className="tnum">{range}</span></p>
       </div>
-      <div className="mx-auto w-full max-w-[1070px] space-y-4 p-3 sm:p-4">
+      <div className="space-y-3 p-3">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-[13px] tnum">
             <thead>
@@ -204,6 +204,29 @@ const RetailMilkSalesBill: React.FC = () => {
     }
   };
 
+  /** Plain table (one row per sale, Total row at the end), the same style as the Excel of the other pages. */
+  const excelTable = (name: string): ExportTable => ({
+    filename: name,
+    title: "Retail Milk Sales",
+    columns: [
+      { header: "Customer Id" },
+      { header: "Customer Name" },
+      { header: "Date" },
+      { header: "Milk" },
+      { header: "Liter", type: "num2", total: "sum" },
+      { header: "Fat", type: "num2", total: { wavg: 4 } },
+      { header: "SNF", type: "num2", total: { wavg: 4 } },
+      { header: "Rate", type: "num2", total: { ratio: [8, 4] } },
+      { header: "Amount", type: "num2", total: "sum" },
+    ],
+    rows: bills.flatMap((b) => {
+      const id = b.partyId || String(parties.find((p) => p.name.trim().toLowerCase() === b.party.trim().toLowerCase())?.id ?? "");
+      return milkSections(b).flatMap((s) =>
+        s.lines.map((l) => [id, titleCase(b.party), dmy(l.date), s.label, l.qty, Number(l.fat) || 0, Number(l.snf) || 0, l.rate, l.amount]),
+      );
+    }),
+  });
+
   const run = (kind: BarKind) => {
     if (!ready) return;
     setNote("");
@@ -215,8 +238,9 @@ const RetailMilkSalesBill: React.FC = () => {
       downloadRetailMilkBills(bills, info, name)
         .catch(() => setNote("The bill PDF could not be created. Please try again."));
     } else {
-      exportRetailMilkBillExcel(name, bills, info)
+      exportExcel(excelTable(name.replace("-bill-", "-table-")))
         .catch(() => setNote("The Excel file could not be created. Please try again."));
+
     }
   };
 
@@ -237,7 +261,10 @@ const RetailMilkSalesBill: React.FC = () => {
                   setPartyId(e.target.value);
                 }}>
                 <option value="">All customers</option>
-                {parties.map((p) => <option key={p.id} value={String(p.id)}>{titleCase(p.name)}</option>)}
+                {/* "id - name", in id order, the same as Retail Milk Sale */}
+                {[...parties]
+                  .sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
+                  .map((p) => <option key={p.id} value={String(p.id)}>{`${p.id} - ${titleCase(p.name)}`}</option>)}
               </Select>
             </Field>
             <Field label="From Date">

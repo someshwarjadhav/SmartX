@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { Field } from "./Fields";
 import { Segmented } from "./Segmented";
 import { cn } from "../../lib/cn";
+import { handleEnterNavigation } from "../../lib/enterNavigation";
 
 /** Makes the Segmented buttons fill the field, same height as the inputs. */
 export const SEGMENT = "w-full [&>button]:h-9 [&>button]:flex-1";
@@ -19,6 +20,7 @@ interface FormCardProps {
   /** Icon of the blue tile. Default: sliders, like Farmer Collection. */
   icon?: LucideIcon;
   onSubmit: () => void;
+  enterNavigation?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -32,6 +34,7 @@ export const FormCard: React.FC<FormCardProps> = ({
   subtitle,
   icon: Icon = SlidersHorizontal,
   onSubmit,
+  enterNavigation = false,
   className,
   children,
 }) => (
@@ -60,6 +63,11 @@ export const FormCard: React.FC<FormCardProps> = ({
         e.preventDefault();
         onSubmit();
       }}
+      onKeyDown={
+        enterNavigation
+          ? (e) => handleEnterNavigation(e, onSubmit)
+          : undefined
+      }
       className={FORM_GRID}
     >
       {children}
