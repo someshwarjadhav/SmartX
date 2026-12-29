@@ -147,13 +147,14 @@ const DashboardHeader: React.FC<HeaderProps> = ({
   const centres = useCentreOptions(true);
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-6">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 basis-64">
         <p className="flex items-center gap-2 text-sm text-mute">
           <CalendarDays size={15} aria-hidden />
           {longDate()}
         </p>
-        <h1 className="mt-1 font-display text-2xl font-bold leading-tight sm:text-3xl">
-          {greeting()}, {user?.name.split(" ")[0] ?? "there"}
+        <h1 className="mt-1 break-words font-display text-2xl font-bold leading-tight sm:text-3xl">
+          {greeting()},{" "}
+          {user?.mccName?.trim() || user?.name.split(" ")[0] || "there"}
         </h1>
       </div>
       <div

@@ -577,8 +577,9 @@ function cutHeads(bill: FarmerBillData, heads: BillHead[]): BillHead[] {
       ? {
           ...h,
           amount: cut.get(h)!,
-          // only Fix (loan) goes to the next bill
-          ...(h.fix ? { pending: r2n(h.amount - cut.get(h)!) } : {}),
+          // CF loan (carry forward) - abhi band hai
+          // // only Fix (loan) goes to the next bill
+          // ...(h.fix ? { pending: r2n(h.amount - cut.get(h)!) } : {}),
         }
       : h,
   );
@@ -629,17 +630,18 @@ function trialSummary(
   ];
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   rows.push([p("Net Payment", net)]);
-  const pending = heads.filter((h) => (h.pending ?? 0) > 0);
-  if (pending.length) {
-    const carry = [
-      ...pending.map((h) => p(`C/F ${h.name}`, h.pending!)),
-      p(
-        "Total Carry Forward",
-        pending.reduce((a, h) => a + h.pending!, 0),
-      ),
-    ];
-    for (let i = 0; i < carry.length; i += 4) rows.push(carry.slice(i, i + 4));
-  }
+  // CF loan (carry forward) - abhi band hai
+  // const pending = heads.filter((h) => (h.pending ?? 0) > 0);
+  // if (pending.length) {
+  //   const carry = [
+  //     ...pending.map((h) => p(`C/F ${h.name}`, h.pending!)),
+  //     p(
+  //       "Total Carry Forward",
+  //       pending.reduce((a, h) => a + h.pending!, 0),
+  //     ),
+  //   ];
+  //   for (let i = 0; i < carry.length; i += 4) rows.push(carry.slice(i, i + 4));
+  // }
   return { summary: rows, net };
 }
 
