@@ -7,8 +7,8 @@ import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Modal } from "../../../components/operations/ui/Modal";
 import { Field, Input } from "../../../components/operations/ui/Fields";
-import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
-import { useBillPeriod } from "../../../hooks/useBillPeriod";
+import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { useBillToDate } from "../../../hooks/useBillToDate";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import {
@@ -266,11 +266,14 @@ const holdLoader = (startedAt: number): Promise<void> => {
 
 const FarmerBillTrial: React.FC = () => {
   const toast = useToast();
+  const today = todayISO();
   const extended = hasRoute(useNav(), EXTENDED_BILL_MARKER);
   const options = useCentreOptions();
 
   const [vlc, setVlc] = useState("");
-  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  useBillToDate(from, setTo);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [allBills, setBills] = useState<FarmerBillData[]>([]);
@@ -323,7 +326,7 @@ const FarmerBillTrial: React.FC = () => {
 
   const show = useCallback(async () => {
     if (!vlc) return;
-    const rangeError = validateDateRange(from, to) ?? validatePastLimit(to);
+    const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
     if (rangeError) {
       setStatus("error");
       setError(rangeError);
@@ -514,10 +517,19 @@ const FarmerBillTrial: React.FC = () => {
               label={GLOBALLABELS.vlcName}
             />
             <Field label={GLOBALLABELS.fromDate}>
-              <PeriodDateInput value={from} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
             </Field>
             <Field label={GLOBALLABELS.toDate}>
-              <PeriodDateInput value={to} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={to}
+                min={from}
+                onChange={(e) => setTo(e.target.value)}
+              />
             </Field>
             <div className="flex items-end">
               <Button

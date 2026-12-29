@@ -5,8 +5,8 @@ import { Eye, PackageCheck, Save, Wallet } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Field, Input, Select } from "../../../components/operations/ui/Fields";
-import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
-import { useBillPeriod } from "../../../hooks/useBillPeriod";
+import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { useBillToDate } from "../../../hooks/useBillToDate";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import {
   CardTitle,
@@ -18,7 +18,7 @@ import { useSmoothLoading } from "../../../hooks/useSmoothLoading";
 import { useCentreOptions } from "../../../hooks/useCentres";
 import { useToast } from "../../../context/ToastContext";
 import { cn } from "../../../lib/portal/cn";
-import { inr } from "../../../lib/portal/format";
+import { inr, todayISO } from "../../../lib/portal/format";
 import { clearRequestMemo } from "../../../services/http/client";
 import { ApiError } from "../../../services/http/errors";
 import {
@@ -66,7 +66,9 @@ const DeductionEntryTrial: React.FC = () => {
   const [typesLoading, setTypesLoading] = useState(false);
   const [typesError, setTypesError] = useState<string | null>(null);
   const [typesTick, setTypesTick] = useState(0);
-  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
+  const [from, setFrom] = useState(todayISO());
+  const [to, setTo] = useState(todayISO());
+  useBillToDate(from, setTo);
 
   const [isZero, setIsZero] = useState(false);
 
@@ -292,10 +294,22 @@ const DeductionEntryTrial: React.FC = () => {
             </div>
 
             <Field label="From Date">
-              <PeriodDateInput value={from} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                }}
+              />
             </Field>
             <Field label="To Date">
-              <PeriodDateInput value={to} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                }}
+              />
             </Field>
             <div className="grid grid-cols-2 items-end gap-3 sm:col-span-2 sm:gap-4 lg:self-end">
               <Button

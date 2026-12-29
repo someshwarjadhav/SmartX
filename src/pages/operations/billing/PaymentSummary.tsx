@@ -5,8 +5,8 @@ import { Landmark, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Field, Input } from "../../../components/operations/ui/Fields";
-import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
-import { useBillPeriod } from "../../../hooks/useBillPeriod";
+import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { useBillToDate } from "../../../hooks/useBillToDate";
 import { MultiSelect } from "../../../components/operations/ui/MultiSelect";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { EmptyState } from "../../../components/operations/EmptyState";
@@ -24,7 +24,7 @@ import { usePlantScope } from "../../../hooks/usePlantScope";
 import { PlantSelectField } from "../../../components/operations/ReportFilters";
 import { useToast } from "../../../context/ToastContext";
 import { DEFAULT_PAGE_SIZE, GLOBALLABELS } from "../../../lib/portal/global";
-import { nf } from "../../../lib/portal/format";
+import { nf, todayISO } from "../../../lib/portal/format";
 import { PAYMENT_AVERAGE } from "../../../config/averageMode";
 import { cn } from "../../../lib/portal/cn";
 import {
@@ -58,6 +58,7 @@ const TD = "whitespace-nowrap border-b border-line/70 px-3 py-2.5 tnum";
 
 const PaymentSummary: React.FC = () => {
   const toast = useToast();
+  const today = todayISO();
   const centres = useCentreOptions(true);
 
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
@@ -65,7 +66,9 @@ const PaymentSummary: React.FC = () => {
 
   const [type, ] = useState<PayType>("farmer");
   const [picked, setPicked] = useState<string[]>([]);
-  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  useBillToDate(from, setTo);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [result, setResult] = useState<PayResult | null>(null);
@@ -145,7 +148,7 @@ const PaymentSummary: React.FC = () => {
 
   const submit = async () => {
     if (!picked.length) return;
-    const rangeError = validateDateRange(from, to) ?? validatePastLimit(to);
+    const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
     if (rangeError) return;
     const mine = ++ticket.current;
     const ids = plantCentres
@@ -327,10 +330,19 @@ const PaymentSummary: React.FC = () => {
               />
             </Field>
             <Field label={GLOBALLABELS.fromDate}>
-              <PeriodDateInput value={from} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
             </Field>
             <Field label={GLOBALLABELS.toDate}>
-              <PeriodDateInput value={to} days={days} onPick={pickDate} />
+              <PastDateInput
+                type="date"
+                value={to}
+                min={from}
+                onChange={(e) => setTo(e.target.value)}
+              />
             </Field>
             <div className="md:col-span-2 lg:col-span-5">
               <Button

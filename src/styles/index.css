@@ -341,3 +341,14 @@
     animation: none;
   }
 }
+
+/* date boxes: no blue block on the day / month / year part that was clicked */
+input[type='date']::-webkit-datetime-edit-day-field:focus,
+input[type='date']::-webkit-datetime-edit-month-field:focus,
+input[type='date']::-webkit-datetime-edit-year-field:focus {
+  background: transparent;
+  color: inherit;
+}
+input[type='date'] {
+  user-select: none;
+}
