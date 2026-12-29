@@ -1,3 +1,4 @@
+import { GLOBALS } from "../../lib/portal/global";
 import {
   clearRequestMemo,
   gatewayText,
@@ -388,9 +389,7 @@ export function checkReply(
   return typeof parsed === "string" ? parsed : "";
 }
 
-// POST /api/Login/FarmerSave   body { payload: "<XOR + base64>" }
-// The decrypted root is a LIST of SmartXAccess.Model.SmartX.FarmerSave. The server's own replies show the property
-// types: `farmer` is a NUMBER (Int32); `vlccid` and `farmerstatus` are TEXT. Every other field is sent as text.
+
 const numIf = (v: unknown) =>
   typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))
     ? Number(v)
@@ -441,7 +440,11 @@ async function sendExcelRows(rows: Array<Record<string, unknown>>) {
 }
 
 export async function postExcel(list: FarmerInput[]): Promise<string> {
-  const rows = list.map(toExcelPayload) as Array<Record<string, unknown>>;
+  
+  const mccid = String(GLOBALS.mccLoginId ?? "").trim();
+  const rows = list.map((f) => ({ ...toExcelPayload(f), mccid })) as Array<
+    Record<string, unknown>
+  >;
   let message: string;
   try {
     message = await sendExcelRows(rows);
