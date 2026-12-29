@@ -59,7 +59,7 @@ import { Button } from "../../components/ui/Button";
 import { Field, SelectField } from "../../components/ui/Fields";
 import { DateRangeFields } from "../../components/ui/DateRangeFields";
 import { Segmented } from "../../components/ui/Segmented";
-import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
 import {
   buildBansiSheet,
@@ -216,7 +216,7 @@ const defaults = (): CollectionFilters => {
     centre: "",
     kind: "both",
     shift: "both",
-    from: today,
+    from: defaultFromDate(),
     to: today,
   };
 };

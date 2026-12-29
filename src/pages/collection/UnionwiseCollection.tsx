@@ -27,7 +27,7 @@ import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
 import { fmtDate, nf, toISO } from "../../lib/format";
 import { DateRangeFields } from "../../components/ui/DateRangeFields";
-import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../lib/dateRange";
 import { friendlyError } from "../../lib/friendlyError";
 
 interface Filters {
@@ -117,7 +117,7 @@ const UnionwiseFilters: React.FC<FilterProps> = ({
 
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  return { fromDate: today, toDate: today };
+  return { fromDate: defaultFromDate(), toDate: today };
 };
 
 const COLUMNS: Column<UnionRow>[] = [

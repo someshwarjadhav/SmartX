@@ -20,6 +20,7 @@ import { useOutside } from "../../hooks/useOutside";
 import { cn } from "../../lib/cn";
 import { ModeToggle } from "./ModeToggle";
 import { ShiftBadge } from "./ShiftBadge";
+import { MccBadge } from "./MccBadge";
 
 interface Props {
   onMenu: () => void;
@@ -128,7 +129,7 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
 
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
-      <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
+      <div className="flex h-16 items-center gap-2 px-3 max-[359px]:gap-1.5 max-[359px]:px-2 sm:gap-3 sm:px-6">
         <button
           onClick={onMenu}
           aria-label="Open menu"
@@ -170,16 +171,16 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
 
         <button
           onClick={onSearch}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-sm text-mute transition hover:border-brand/60 sm:h-10 md:max-w-sm xl:ml-auto xl:max-w-xs xl:flex-none xl:basis-56 2xl:basis-64"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-sm max-[359px]:justify-center max-[359px]:px-0 text-mute transition hover:border-brand/60 sm:h-10 md:max-w-sm xl:ml-auto xl:max-w-xs xl:flex-none xl:basis-56 2xl:basis-64"
         >
           <Search size={16} className="shrink-0" />
-          <span className="truncate">Search pages</span>
+          <span className="truncate max-[359px]:sr-only">Search pages</span>
           <kbd className="ml-auto hidden rounded-md bg-soft px-1.5 py-0.5 text-[11px] font-semibold xl:block">
             Ctrl K
           </kbd>
         </button>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 max-[359px]:gap-1.5 xl:ml-0">
           <Link
             to="/storage-plan"
             aria-label="Storage Plan"
@@ -194,6 +195,7 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
             <span className="hidden md:inline">Storage Plan</span>
           </Link>
           <DateTimeChip />
+          <MccBadge className="shrink-0 xl:max-w-[10rem] 2xl:max-w-[16rem]" />
           <ShiftBadge />
           {onShortcuts && (
             <button

@@ -19,7 +19,11 @@ import { Segmented } from "../../components/ui/Segmented";
 import { cn } from "../../lib/cn";
 import { nf, toISO } from "../../lib/format";
 import { titleCase } from "../../lib/titleCase";
-import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
+import {
+  validateDateRange,
+  validatePastLimit,
+  defaultFromDate,
+} from "../../lib/dateRange";
 import { Toast } from "../../components/ui/Toast";
 import { useToast } from "../../hooks/useToast";
 import { friendlyError } from "../../lib/friendlyError";
@@ -142,7 +146,12 @@ const VlcStatusFilters: React.FC<FilterProps> = ({
 const defaults = (): Filters => {
   const today = toISO(new Date());
 
-  return { plant: "", shift: "both", fromDate: today, toDate: today };
+  return {
+    plant: "",
+    shift: "both",
+    fromDate: defaultFromDate(),
+    toDate: today,
+  };
 };
 
 const Tile: React.FC<{ tile: VlcTile }> = ({ tile }) => (

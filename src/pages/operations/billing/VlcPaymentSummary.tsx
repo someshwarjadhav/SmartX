@@ -35,7 +35,7 @@ import {
 } from "../../../services/billing/cashPaymentSummary.api.ts";
 import { ApiError } from "../../../services/http/errors";
 import { pick, type Obj } from "../../../services/utils/loose";
-import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
 import { useCenters } from "../../../hooks/useSessionData";
 import { stripRoute } from "../../../lib/titleCase";
 import { useToast } from "../../../context/ToastContext";
@@ -139,7 +139,7 @@ const VlcPaymentSummary: React.FC = () => {
   const today = todayISO();
 
   const [type] = useState<SummaryType>("farmer"); //setType
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
 
   const [applied, setApplied] = useState<{

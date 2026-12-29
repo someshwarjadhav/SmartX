@@ -354,6 +354,11 @@ const FarmerMilkEntry: React.FC = () => {
     );
   }, [farmerText, farmers]);
 
+  const [checked, setChecked] = useState<string | null>(null);
+  const farmerId = farmer?.farmerId ?? "";
+  const checkKey = [entryVlc, farmerId, date, shift, milk].join("|");
+  const isEditing = !!editing;
+
   const qtyN = num(qty);
   const fatN = num(fat);
   const snfN = num(snf);
@@ -374,6 +379,7 @@ const FarmerMilkEntry: React.FC = () => {
   const amountN = qtyN !== null && rateN !== null ? r2(qtyN * rateN) : null;
 
   const valid =
+    checked === checkKey &&
     !!entryVlc &&
     !!date &&
     !!farmer &&
@@ -434,10 +440,36 @@ const FarmerMilkEntry: React.FC = () => {
           found.push({ row, shift: sh, milk: milkOf });
         }
       });
+      if (results.every((r) => r.status === "rejected"))
+        throw new ApiError("The saved entries could not be checked.", "server");
       return found;
     },
     [],
   );
+
+  useEffect(() => {
+    setChecked(null);
+    setExisting(null);
+    if (isEditing || !entryVlc || !farmerId || !date) return;
+    let alive = true;
+    findExisting(entryVlc, farmerId, date, shift)
+      .then((found) => {
+        if (!alive) return;
+        const dup = found.filter((d) => d.milk === milk);
+        if (dup.length > 0) setExisting(dup);
+        else setChecked([entryVlc, farmerId, date, shift, milk].join("|"));
+      })
+      .catch(() => {
+        if (alive)
+          toast(
+            "Saved entries could not be checked. Press Clear and select the farmer again.",
+            "warn",
+          );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [entryVlc, farmerId, date, shift, milk, isEditing, findExisting]);
 
   const load = useCallback(
     async (silent = false) => {
@@ -634,21 +666,10 @@ const FarmerMilkEntry: React.FC = () => {
     if (!valid || saving || !farmer) return;
     setSaving(true);
     try {
-      let dup: Existing[] = [];
-      try {
-        dup = (await findExisting(vlc, farmer.farmerId, date, shift)).filter(
-          (d) => d.milk === milk,
-        );
-      } catch {
-        /* the check failed: go on and save */
-      }
-
-      const done = new Set(dup.map((d) => d.shift));
-      const list = shiftsOf(shift).filter((sh) => !done.has(sh));
+      const list = shiftsOf(shift);
       for (let i = 0; i < list.length; i++) {
         if (!(await saveOne(list[i], i === list.length - 1))) break;
       }
-      if (dup.length > 0) setExisting(dup);
     } finally {
       setSaving(false);
     }
@@ -702,7 +723,9 @@ const FarmerMilkEntry: React.FC = () => {
       editingRef.current = null;
       setEditing(null);
       clearForm();
-      if (applied) await load(true);
+
+      setNeedle("");
+      setApplied({ vlc, ids: [vlc], shift, milk, date: d });
     } catch (e) {
       toast(
         e instanceof ApiError ? e.message : "The entry could not be updated",
@@ -837,9 +860,16 @@ const FarmerMilkEntry: React.FC = () => {
         vlccid: val(r, "vlccid"),
         date: toIsoDate(val(r, "trdate", "date")),
       });
+      forgetCachedLists();
       setRows((all) => all.filter((x) => idOf(x) !== id));
-      toast("Entry deleted");
+      toast(existing ? "Existing record deleted" : "Entry deleted");
       setToDelete(null);
+
+      if (existing) {
+        const left = existing.filter((x) => idOf(x.row) !== id);
+        setExisting(left.length ? left : null);
+        if (!left.length) setChecked(checkKey);
+      }
     } catch (e) {
       toast(
         e instanceof ApiError ? e.message : "The entry could not be deleted",
@@ -1029,13 +1059,14 @@ const FarmerMilkEntry: React.FC = () => {
               <Field label="Date" className="xl:col-span-3">
                 <Input
                   type="date"
+                  autoFocus
                   value={date}
                   max={todayISO()}
                   disabled={!!editing}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </Field>
-              <Field label="VLC" className="xl:col-span-4">
+              <Field label="VLC" className="xl:col-span-5">
                 <Select
                   value={vlc}
                   disabled={!!editing}
@@ -1049,7 +1080,32 @@ const FarmerMilkEntry: React.FC = () => {
                   ))}
                 </Select>
               </Field>
-              <Field label="Farmer Name" className="xl:col-span-5">
+              <Field label="Shift" group className="xl:col-span-4">
+                <Segmented
+                  fill
+                  label="Shift"
+                  value={shift}
+                  disabled={!!editing}
+                  onChange={setShift}
+                  options={SHIFT_PICK.map((s) => ({
+                    value: s.Id as string,
+                    label: s.Name,
+                  }))}
+                />
+              </Field>
+              <Field label="Milk Type" group className="xl:col-span-5">
+                <Segmented
+                  fill
+                  label="Milk Type"
+                  value={milk}
+                  onChange={setMilk}
+                  options={MILKS.map((m) => ({ value: m.Id, label: m.Name }))}
+                />
+              </Field>
+              <Field
+                label="Farmer Name"
+                className="sm:col-span-2 xl:col-span-7"
+              >
                 <Select
                   disabled={isAll || farmerState === "loading" || !!editing}
                   value={farmerText}
@@ -1071,28 +1127,6 @@ const FarmerMilkEntry: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </Field>
-              <Field label="Shift" group className="xl:col-span-4">
-                <Segmented
-                  fill
-                  label="Shift"
-                  value={shift}
-                  disabled={!!editing}
-                  onChange={setShift}
-                  options={SHIFT_PICK.map((s) => ({
-                    value: s.Id as string,
-                    label: s.Name,
-                  }))}
-                />
-              </Field>
-              <Field label="Milk Type" group className="xl:col-span-4">
-                <Segmented
-                  fill
-                  label="Milk Type"
-                  value={milk}
-                  onChange={setMilk}
-                  options={MILKS.map((m) => ({ value: m.Id, label: m.Name }))}
-                />
               </Field>
             </div>
 
@@ -1243,8 +1277,12 @@ const FarmerMilkEntry: React.FC = () => {
       <Modal
         open={!!toDelete}
         onClose={() => (busyId ? undefined : setToDelete(null))}
-        title="Delete this entry?"
-        subtitle="This cannot be undone."
+        title={existing ? "Delete existing record?" : "Delete this entry?"}
+        subtitle={
+          existing
+            ? "The existing saved record shown below will be permanently deleted. This cannot be undone."
+            : "This cannot be undone."
+        }
         width="max-w-md"
         footer={
           <>
@@ -1288,16 +1326,11 @@ const FarmerMilkEntry: React.FC = () => {
         )}
       </Modal>
       <Modal
-        open={!!existing}
-        onClose={() => setExisting(null)}
+        open={!!existing && !toDelete}
+        onClose={discardNew}
         title="Collection already done"
-        subtitle="Collection for this farmer is already saved for this date, shift and milk type. Edit the saved record, or delete the new entry you just typed."
+        subtitle="Collection for this farmer is already saved for this date, shift and milk type. Edit opens the saved record in the form. Delete removes the existing saved record after you confirm."
         width="max-w-xl"
-        footer={
-          <Button variant="ghost" onClick={() => setExisting(null)}>
-            Close
-          </Button>
-        }
       >
         <div className="flex flex-col gap-4">
           {(existing ?? []).map((x) => {
@@ -1336,7 +1369,8 @@ const FarmerMilkEntry: React.FC = () => {
                   <Button
                     variant="danger"
                     icon={<Trash2 size={16} />}
-                    onClick={discardNew}
+                    disabled={!id}
+                    onClick={() => setToDelete(x.row)}
                   >
                     Delete
                   </Button>

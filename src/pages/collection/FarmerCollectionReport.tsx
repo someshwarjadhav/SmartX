@@ -35,7 +35,7 @@ import { DateRangeFields } from "../../components/ui/DateRangeFields";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
 import { fmtDate, nf, toISO } from "../../lib/format";
-import { validateDateRange, validatePastLimit } from "../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
 import { getSession } from "../../services/session";
 import { isCancelled } from "../../services/http/errors";
@@ -67,7 +67,7 @@ const SEGMENT = "w-full [&>button]:h-9 [&>button]:flex-1";
 
 const defaults = (): ReportFilters => {
   const today = toISO(new Date());
-  return { plant: "", centre: "", milk: "cow", from: today, to: today };
+  return { plant: "", centre: "", milk: "cow", from: defaultFromDate(), to: today };
 };
 
 const dmy = (iso: string): string => {

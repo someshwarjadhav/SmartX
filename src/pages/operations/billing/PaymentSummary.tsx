@@ -1,4 +1,4 @@
-import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useMemo, useRef, useState } from "react";
 import { Landmark, Search } from "lucide-react";
@@ -65,7 +65,7 @@ const PaymentSummary: React.FC = () => {
 
   const [type, ] = useState<PayType>("farmer");
   const [picked, setPicked] = useState<string[]>([]);
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(today);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");

@@ -1,4 +1,4 @@
-import { validateDateRange } from "../../../lib/dateRange";
+import { validateDateRange, defaultFromDate } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, PackageCheck, Save, Wallet } from "lucide-react";
@@ -65,7 +65,7 @@ const DeductionEntryTrial: React.FC = () => {
   const [typesLoading, setTypesLoading] = useState(false);
   const [typesError, setTypesError] = useState<string | null>(null);
   const [typesTick, setTypesTick] = useState(0);
-  const [from, setFrom] = useState(todayISO());
+  const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(todayISO());
 
   const [isZero, setIsZero] = useState(false);
