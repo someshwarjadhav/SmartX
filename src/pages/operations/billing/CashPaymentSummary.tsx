@@ -4,7 +4,8 @@ import { Banknote, Search } from "lucide-react";
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Field, Input } from "../../../components/operations/ui/Fields"; //Select
-import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
+import { useBillPeriod } from "../../../hooks/useBillPeriod";
 import {
   DataTable,
   type Column,
@@ -31,7 +32,6 @@ import {
   exportBansiPaymentExcel,
   isBansiUser,
 } from "../../../assets/excel/bansiPaymentExcel";
-import { todayISO } from "../../../lib/portal/format";
 import {
   getCashSummary,
   SUMMARY_TYPES,
@@ -39,7 +39,7 @@ import {
 } from "../../../services/billing/cashPaymentSummary.api.ts";
 import { ApiError } from "../../../services/http/errors";
 import { pick, type Obj } from "../../../services/utils/loose";
-import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import { useToast } from "../../../context/ToastContext";
 
 interface Row {
@@ -127,12 +127,10 @@ const CashPaymentSummary: React.FC = () => {
   // `allOptions` stays the full list, so names in an already shown result keep their labels.
   const { plantOptions, plant, setPlant, belongs } = usePlantScope();
   const options = allOptions.filter((o) => belongs(o.id));
-  const today = todayISO();
 
   const [type] = useState<SummaryType>("farmer"); //setType
   const [picked, setPicked] = useState<string[]>([]);
-  const [from, setFrom] = useState(defaultFromDate);
-  const [to, setTo] = useState(today);
+  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
 
   const [applied, setApplied] = useState<{
     type: SummaryType;
@@ -164,7 +162,7 @@ const CashPaymentSummary: React.FC = () => {
   const submit = async () => {
     if (loading || picked.length === 0) return;
     // checked here (not by disabling the button) so a wrong date always gets a message
-    const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
+    const rangeError = validateDateRange(from, to) ?? validatePastLimit(to);
     if (rangeError) return toast(rangeError, "warn");
     const f = { type, ids: picked, from, to };
     setApplied(f);
@@ -601,12 +599,7 @@ const CashPaymentSummary: React.FC = () => {
             </div>
 
             <Field label="From Date">
-              <PastDateInput
-                type="date"
-                value={from}
-                max={today}
-                onChange={(e) => setFrom(e.target.value)}
-              />
+              <PeriodDateInput value={from} days={days} onPick={pickDate} />
             </Field>
             <Field
               label="To Date"
@@ -616,12 +609,7 @@ const CashPaymentSummary: React.FC = () => {
                   : undefined
               }
             >
-              <PastDateInput
-                type="date"
-                value={to}
-                max={today}
-                onChange={(e) => setTo(e.target.value)}
-              />
+              <PeriodDateInput value={to} days={days} onPick={pickDate} />
             </Field>
 
             <div className="sm:col-span-2 xl:col-span-5">

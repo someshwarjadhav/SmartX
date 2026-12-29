@@ -1,5 +1,5 @@
 import { BACKEND_WARNING } from "../../../lib/friendlyError";
-import { validateDateRange, validatePastLimit, defaultFromDate } from "../../../lib/dateRange";
+import { validateDateRange, validatePastLimit } from "../../../lib/dateRange";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Snowflake, Wallet } from "lucide-react";
@@ -7,7 +7,8 @@ import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Modal } from "../../../components/operations/ui/Modal";
 import { Field, Input } from "../../../components/operations/ui/Fields";
-import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
+import { PeriodDateInput } from "../../../components/operations/ui/PeriodDateInput";
+import { useBillPeriod } from "../../../hooks/useBillPeriod";
 import { ReportPager } from "../../../components/operations/ui/ReportPager";
 import { MilkLoader } from "../../../components/operations/MilkLoader";
 import {
@@ -265,13 +266,11 @@ const holdLoader = (startedAt: number): Promise<void> => {
 
 const FarmerBillTrial: React.FC = () => {
   const toast = useToast();
-  const today = todayISO();
   const extended = hasRoute(useNav(), EXTENDED_BILL_MARKER);
   const options = useCentreOptions();
 
   const [vlc, setVlc] = useState("");
-  const [from, setFrom] = useState(defaultFromDate);
-  const [to, setTo] = useState(today);
+  const { from, to, days, pickDate } = useBillPeriod(); // plant bill period
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [allBills, setBills] = useState<FarmerBillData[]>([]);
@@ -324,7 +323,7 @@ const FarmerBillTrial: React.FC = () => {
 
   const show = useCallback(async () => {
     if (!vlc) return;
-    const rangeError = validateDateRange(from, to) ?? validatePastLimit(from);
+    const rangeError = validateDateRange(from, to) ?? validatePastLimit(to);
     if (rangeError) {
       setStatus("error");
       setError(rangeError);
@@ -515,20 +514,10 @@ const FarmerBillTrial: React.FC = () => {
               label={GLOBALLABELS.vlcName}
             />
             <Field label={GLOBALLABELS.fromDate}>
-              <PastDateInput
-                type="date"
-                value={from}
-                max={to}
-                onChange={(e) => setFrom(e.target.value)}
-              />
+              <PeriodDateInput value={from} days={days} onPick={pickDate} />
             </Field>
             <Field label={GLOBALLABELS.toDate}>
-              <PastDateInput
-                type="date"
-                value={to}
-                min={from}
-                onChange={(e) => setTo(e.target.value)}
-              />
+              <PeriodDateInput value={to} days={days} onPick={pickDate} />
             </Field>
             <div className="flex items-end">
               <Button

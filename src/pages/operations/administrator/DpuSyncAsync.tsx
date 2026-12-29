@@ -85,7 +85,11 @@ const DpuSyncAsync: React.FC = () => {
     const sent = rows.filter((r) => r.synced).map((r) => r.id);
     setLoading(true);
     try {
-      await updateSyncMembers(applied, sent);
+    
+      const code =
+        options.find((o) => o.id === applied)?.label.split("|").pop()?.trim() ||
+        applied;
+      await updateSyncMembers(code, sent);
     } catch (e) {
       setLoading(false);
       toast(
