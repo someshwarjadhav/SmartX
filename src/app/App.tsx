@@ -35,6 +35,7 @@ const Billing = lazy(() => import('../pages/operations/Billing'));
 const FarmerBill = lazy(() => import('../pages/operations/billing/FarmerBill'));
 const FarmerBillTrial = lazy(() => import('../pages/operations/billing/FarmerBillTrial'));
 const CashPaymentSummary = lazy(() => import('../pages/operations/billing/CashPaymentSummary'));
+const VlcPaymentSummary = lazy(() => import('../pages/operations/billing/VlcPaymentSummary'));
 const PaymentSummary = lazy(() => import('../pages/operations/billing/PaymentSummary'));
 const BankPaymentSummary = lazy(() => import('../pages/operations/billing/BankPaymentSummary'));
 const StandardDeduction = lazy(() => import('../pages/operations/billing/StandardDeduction'));
@@ -144,6 +145,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/billing/farmer-bill-trial': FarmerBillTrial,
   '/billing/payment-summary': PaymentSummary,
   '/billing/cash-payment-summary': CashPaymentSummary,
+  '/billing/vlc-payment-summary': VlcPaymentSummary,
   '/billing/bank-payment-summary': BankPaymentSummary,
   '/billing/adjust-master': AdjustMaster,
   '/billing/deduction-priority': DeductionPriority,
