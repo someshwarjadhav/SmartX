@@ -10,14 +10,17 @@ import { PLANT_KEY, vaultLoad, vaultSave } from '../../lib/portal/vault';
 
 export const DEFAULT_PLANT_ID = '0';
 export const DEFAULT_EXCEL_VERSION = 1;
+export const DEFAULT_BILL_PERIOD = 10;
 
 
 const PLANT_KEYS = ['plantid', 'plant_id', 'plantcode'].map(norm);
 const EXCEL_KEYS = ['excelversion', 'excel_version', 'excelver', 'exceltype', 'exlversion'].map(norm);
+const BILL_KEYS = ['billperiod', 'bill_period', 'billingperiod'].map(norm);
 
 export interface PlantSettingRow {
   plantId: string;
   excelVersion: number;
+  billPeriod: number;
   raw: Obj;
 }
 
@@ -27,6 +30,7 @@ export interface PlantSettings {
 
   matchedPlantId: string;
   excelVersion: number;
+  billPeriod: number;
 }
 
 const pick = (row: Obj, wanted: string[]): unknown => {
@@ -46,12 +50,18 @@ const versionOf = (v: unknown): number => {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : DEFAULT_EXCEL_VERSION;
 };
 
+const billPeriodOf = (v: unknown): number => {
+  const n = Number(String(v ?? '').trim());
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : DEFAULT_BILL_PERIOD;
+};
+
 /** raw (already decrypted) reply -> clean rows */
 export function parsePlantRows(reply: unknown): PlantSettingRow[] {
   return rowsFrom(reply)
     .map((raw) => ({
       plantId: idOf(pick(raw, PLANT_KEYS)),
       excelVersion: versionOf(pick(raw, EXCEL_KEYS)),
+      billPeriod: billPeriodOf(pick(raw, BILL_KEYS)),
       raw,
     }))
     .filter((r) => r.plantId !== '');
@@ -66,30 +76,44 @@ export function resolvePlantSettings(rows: PlantSettingRow[], loginPlantId: stri
     plantId,
     matchedPlantId: row?.plantId ?? '',
     excelVersion: row?.excelVersion ?? DEFAULT_EXCEL_VERSION,
+    billPeriod: row?.billPeriod ?? DEFAULT_BILL_PERIOD,
   };
 }
 
 /* ---------- state kept for the whole session ---------- */
 
-const NORMAL: PlantSettings = { plantId: '', matchedPlantId: '', excelVersion: DEFAULT_EXCEL_VERSION };
+const NORMAL: PlantSettings = { plantId: '', matchedPlantId: '', excelVersion: DEFAULT_EXCEL_VERSION, billPeriod: DEFAULT_BILL_PERIOD };
 let current: PlantSettings = NORMAL;
 let loaded = false;
 
 export const getPlantSettings = (): PlantSettings => current;
 export const getExcelVersion = (): number => current.excelVersion;
+export const getBillPeriod = (): number => current.billPeriod;
+
+
+const listeners = new Set<() => void>();
+export function subscribePlantSettings(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+const notify = (): void => listeners.forEach((l) => l());
+
 export const isPlantSettingsLoaded = (): boolean => loaded;
 
 export function clearPlantSettings(): void {
   current = NORMAL;
   loaded = false;
+  notify();
 }
 
 /** Page reload: take the answer saved for this login (no new API call). Returns true when something valid was restored. */
 export function restorePlantSettings(loginPlantId: string | undefined | null): boolean {
   const saved = vaultLoad<PlantSettings>(PLANT_KEY);
   if (!saved || saved.plantId !== idOf(loginPlantId)) return false;
-  current = { plantId: saved.plantId, matchedPlantId: saved.matchedPlantId, excelVersion: versionOf(saved.excelVersion) };
+  if (saved.billPeriod === undefined) return false; // saved by the older code: call the API again
+  current = { plantId: saved.plantId, matchedPlantId: saved.matchedPlantId, excelVersion: versionOf(saved.excelVersion), billPeriod: billPeriodOf(saved.billPeriod) };
   loaded = true;
+  notify();
   return true;
 }
 
@@ -119,7 +143,7 @@ export async function loadPlantSettings(
     const rows = parsePlantRows(await fetchSettingsReply(station));
     current = resolvePlantSettings(rows, loginPlantId);
     if (import.meta.env.DEV) {
-      console.info('[plant settings] rows:', rows.map((r) => `${r.plantId}->v${r.excelVersion}`).join(', ') || '(none)', '| login PlantId:', current.plantId || '(none)', '| used row:', current.matchedPlantId || '(none)', '| EXCEL VERSION:', current.excelVersion);
+      console.info('[plant settings] rows:', rows.map((r) => `${r.plantId}->v${r.excelVersion}`).join(', ') || '(none)', '| login PlantId:', current.plantId || '(none)', '| used row:', current.matchedPlantId || '(none)', '| EXCEL VERSION:', current.excelVersion, '| BILL PERIOD:', current.billPeriod);
     }
     loaded = true;
     vaultSave(PLANT_KEY, current);
@@ -128,5 +152,6 @@ export async function loadPlantSettings(
     current = { ...NORMAL, plantId: idOf(loginPlantId) };
     loaded = true;
   }
+  notify();
   return current;
 }
