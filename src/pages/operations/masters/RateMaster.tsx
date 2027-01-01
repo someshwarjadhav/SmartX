@@ -48,9 +48,16 @@ import {
   SAMPLE_RATE_URL,
   downloadGrid,
   exportRateFileCsv,
+  gridToPortalJson,
   readRateFile,
   type RateFile,
 } from "../../../assets/excel/rate.excel.ts";
+import { ManualRatePanel } from "../../../components/operations/ManualRatePanel";
+import {
+  buildManualGrid,
+  newManualRate,
+  type ManualRate,
+} from "../../../services/master/manualRate";
 
 const msg = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
@@ -111,6 +118,24 @@ const UploadCard: React.FC<{
   const [shiftWise, setShiftWise] = useState(false);
   const [shiftPick, setShiftPick] = useState<ShiftPick>("morning");
   const [saving, setSaving] = useState(false);
+  const [source, setSource] = useState<"excel" | "manual">("excel");
+  const [manual, setManual] = useState<ManualRate>(newManualRate);
+  const isManual = source === "manual";
+  const manualGrid = useMemo(() => buildManualGrid(manual), [manual]);
+
+  const changeSource = (next: "excel" | "manual") => {
+    setSource(next);
+    setChart(emptyGrid());
+    // the file input is removed in manual mode, so its file must not stay selected
+    setFile(null);
+    setFileName("");
+  };
+
+  // a chart already on screen would be out of date once an entry changes
+  const changeManual = (next: ManualRate) => {
+    setManual(next);
+    setChart(emptyGrid());
+  };
 
   const shown = useMemo(() => {
     const t = search.trim().toLowerCase();
@@ -157,7 +182,15 @@ const UploadCard: React.FC<{
   };
 
   const show = () => {
-    if (file) setChart(file.grid);
+    if (isManual) {
+      setChart(manualGrid ?? emptyGrid());
+      if (!manualGrid)
+        toast(
+          "Rate chart is not ready",
+          "error",
+          "Enter the starting rate and at least two FAT and two SNF entries.",
+        );
+    } else if (file) setChart(file.grid);
     else setChart(emptyGrid());
   };
 
@@ -172,7 +205,10 @@ const UploadCard: React.FC<{
   };
 
   const saveAll = async () => {
-    if (!file || saving) return;
+    const json = isManual
+      ? manualGrid && gridToPortalJson(manualGrid)
+      : file?.json;
+    if (!json || saving) return;
     const types = MILK_TYPES.filter((m) => milk[m.code]).map((m) => m.code);
     if (!picked.size || !types.length || !date) return;
 
@@ -190,7 +226,7 @@ const UploadCard: React.FC<{
       try {
         await saveRateExcel({
           stationid: id,
-          json: file.json,
+          json,
           milktype: type,
           shift: shiftWise ? SHIFT_CODE[shiftPick] : SHIFT_DEFAULT,
           effectivedate: date,
@@ -211,6 +247,7 @@ const UploadCard: React.FC<{
       setFile(null);
       setFileName("");
       if (fileRef.current) fileRef.current.value = "";
+      setManual(newManualRate());
       setPicked(new Set());
       setSearch("");
       setDate(todayISO());
@@ -234,38 +271,65 @@ const UploadCard: React.FC<{
   return (
     <Card>
       <CardHeader
-        title={<CardTitle icon={FileUp}>Excel Rate Upload</CardTitle>}
+        title={<CardTitle icon={FileUp}>Rate Upload</CardTitle>}
       />
       <div className="space-y-5 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <label className="flex min-w-0 flex-1 basis-72 cursor-pointer items-center overflow-hidden rounded-xl border border-line bg-panel text-sm hover:border-brand/50">
-            <span className="shrink-0 border-r border-line bg-soft px-3 py-2.5 font-semibold">
-              Choose File
-            </span>
-            <span className="min-w-0 flex-1 truncate px-3 text-mute">
-              {fileName || "No file chosen"}
-            </span>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="sr-only"
-              onChange={(e) => void onFile(e.target.files?.[0])}
-            />
-          </label>
-          <p className="text-sm">
-            <span className="font-semibold">
-              Click Here To Download Sample File{" "}
-            </span>
-            <a
-              href={SAMPLE_RATE_URL}
-              download={excelFileName("Rate")}
-              className="font-semibold text-brand underline"
+        <div
+          className="flex flex-wrap items-center gap-x-8 gap-y-2"
+          role="radiogroup"
+          aria-label="Rate source"
+        >
+          {(["excel", "manual"] as const).map((k) => (
+            <label
+              key={k}
+              className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold"
             >
-              Download Sample File
-            </a>
-          </p>
+              <input
+                type="radio"
+                name="rate-source"
+                className="h-4 w-4 shrink-0 accent-brand"
+                checked={source === k}
+                disabled={saving}
+                onChange={() => changeSource(k)}
+              />
+              {k === "excel" ? "Excel Rate" : "Manual Rate"}
+            </label>
+          ))}
         </div>
+
+        {isManual ? (
+          <ManualRatePanel value={manual} onChange={changeManual} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <label className="flex min-w-0 flex-1 basis-72 cursor-pointer items-center overflow-hidden rounded-xl border border-line bg-panel text-sm hover:border-brand/50">
+              <span className="shrink-0 border-r border-line bg-soft px-3 py-2.5 font-semibold">
+                Choose File
+              </span>
+              <span className="min-w-0 flex-1 truncate px-3 text-mute">
+                {fileName || "No file chosen"}
+              </span>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="sr-only"
+                onChange={(e) => void onFile(e.target.files?.[0])}
+              />
+            </label>
+            <p className="text-sm">
+              <span className="font-semibold">
+                Click Here To Download Sample File{" "}
+              </span>
+              <a
+                href={SAMPLE_RATE_URL}
+                download={excelFileName("Rate")}
+                className="font-semibold text-brand underline"
+              >
+                Download Sample File
+              </a>
+            </p>
+          </div>
+        )}
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
           <div className="min-w-0 space-y-4">
@@ -384,7 +448,7 @@ const UploadCard: React.FC<{
           <Button
             icon={<Save />}
             loading={saving}
-            disabled={!canSave}
+            disabled={!canSave || (isManual && !manualGrid)}
             onClick={() => void saveAll()}
             className={BTN_SAVE}
           >
@@ -417,7 +481,7 @@ const ChartCard: React.FC<{ grid: RateGrid }> = ({ grid }) => {
       <Card>
         <CardHeader
           title={<CardTitle icon={Grid3x3}>Rate Chart</CardTitle>}
-          subtitle="Fat x SNF rate per litre from the chosen Excel file. Darker cell = higher rate."
+          subtitle="Fat x SNF rate per litre from the Excel file or manual entries. Darker cell = higher rate."
         />
         <div className="px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
           <RateGridTable grid={grid} />
