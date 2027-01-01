@@ -17,12 +17,9 @@ import {
   useMilkCenterOptions,
   useReportScope,
   useFarmerMasterOptions,
-  centreIdsFor,
+  useFarmerwiseEntries,
   farmerKey,
-  apiMilk,
-  apiShift,
 } from "../../hooks/useMilkReportData";
-import { useWarmCentres } from "../../hooks/useWarmCentres";
 import { withFormulaTotals } from "../../assets/excel/exporters";
 import { KIND_OPTIONS, SHIFT_OPTIONS, type Shift } from "../../data/masters";
 import type { MilkKind } from "../../types";
@@ -350,40 +347,20 @@ const FarmerwiseCollection: React.FC = () => {
 
   const scope = useReportScope(centres, draft.plant, draft.vlcId, true, false);
   const allVlc = applied.vlcId === "all";
-  const askIds = useMemo(
-    () => centreIdsFor(centres, applied.plant, applied.vlcId),
-    [centres, applied.plant, applied.vlcId],
-  );
   const plantOptions = scope.plantOptions;
   const centreOptions = scope.centreOptions;
-  const live = useMilkFarmerEntries(
+  const live = useFarmerwiseEntries(
     {
       from: applied.fromDate,
       to: applied.toDate,
       shift: applied.shift,
       milk: applied.milkType,
-      vlccId: applied.vlcId || "all",
-      vlccIds: allVlc ? askIds : undefined,
+      stationId: applied.vlcId,
+      // farmerKey() is "<vlccid>:<farmerid>"
+      farmerId: applied.farmerId.split(":")[1] ?? "",
     },
-    submitted && !!applied.vlcId,
+    submitted,
   );
-  useWarmCentres({
-    ready:
-      submitted &&
-      !!applied.vlcId &&
-      !allVlc &&
-      !live.fetching &&
-      !live.error &&
-      live.failed === 0,
-    ids: centres
-      .filter((c) => c.mccId === applied.plant && c.id !== applied.vlcId)
-      .map((c) => c.id),
-    kind: "farmer",
-    from: applied.fromDate,
-    to: applied.toDate,
-    shift: apiShift(applied.shift),
-    milk: apiMilk(applied.milkType),
-  });
   const fetching = live.fetching;
   const loading = live.loading;
   const oneVlc = !!scope.centre && scope.centre !== "all";

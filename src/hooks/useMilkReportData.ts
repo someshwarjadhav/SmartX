@@ -10,7 +10,10 @@ import type { CollectionEntry, Shift } from "../data/farmerCollection";
 import type { MilkKind } from "../types";
 import { getSession } from "../services/session";
 import { useQuery, type QueryState } from "./useQuery";
-import { fetchFarmerCollection } from "../services/farmer/farmer.api.ts";
+import {
+  fetchFarmerCollection,
+  fetchFarmerMilkEntry,
+} from "../services/farmer/farmer.api.ts";
 import {
   fetchAllFarmerCollectionRows,
   fetchFarmerCollectionPage,
@@ -350,6 +353,11 @@ function useRawFarmerRows(
       ),
     { hideOldWhileLoading: hideOld },
   );
+  return { q, rows: useEntries(q.rows, centers) };
+}
+
+function useEntries(raw: RawFarmerRow[], centers: Center[]): CollectionEntry[] {
+  const session = getSession();
   const names = useMemo(
     () => new Map(centers.map((c) => [c.id, c.name || c.label || c.id])),
     [centers],
@@ -366,17 +374,16 @@ function useRawFarmerRows(
   );
   useEffect(() => {
     const vlccs = new Set<string>();
-    for (const r of q.rows as RawFarmerRow[]) {
+    for (const r of raw) {
       const vlcc = String(r.vlccid ?? "").trim();
       if (vlcc) vlccs.add(vlcc);
     }
     if (vlccs.size) void ensureMasterNames([...vlccs]);
-  }, [q.rows]);
-  const rows = useMemo(() => {
+  }, [raw]);
+  return useMemo(() => {
     void namesTick;
-    return entriesOf(q.rows, names, plantOf, session?.mccId);
-  }, [q.rows, names, plantOf, session?.mccId, namesTick]);
-  return { q, rows };
+    return entriesOf(raw, names, plantOf, session?.mccId);
+  }, [raw, names, plantOf, session?.mccId, namesTick]);
 }
 
 const NO_ROWS: never[] = [];
@@ -424,6 +431,51 @@ export function useMilkFarmerEntries(
     retry: q.retry,
     updatedAt: q.updatedAt,
     failed: enabled ? q.failed : 0,
+    failMessage: q.failMessage,
+    total: q.total,
+  };
+}
+
+export function useFarmerwiseEntries(
+  filter: {
+    from: string;
+    to: string;
+    shift: Shift | "both";
+    milk: MilkKind | "both";
+    stationId: string;
+    farmerId: string;
+  },
+  enabled: boolean,
+): LiveReportState<CollectionEntry> {
+  const centers = useReportCenters();
+  const { from, to, stationId, farmerId } = filter;
+  const shift = apiShift(filter.shift);
+  const milk = apiMilk(filter.milk);
+  const active = enabled && !!stationId && !!farmerId;
+  const q = useQuery<RawFarmerRow>(
+    active
+      ? `smartx-farmerwise-entry:${from}:${to}:${shift}:${milk}:${stationId}:${farmerId}`
+      : null,
+    (emit, signal) =>
+      fetchFarmerMilkEntry(
+        { from, to, shift, milk, stationId, farmerId },
+        emit,
+        signal,
+      ),
+    { hideOldWhileLoading: true },
+  );
+  const entries = useEntries(q.rows, centers);
+  const rows = active ? entries : NO_ROWS;
+  const busy = active && (q.status === "loading" || q.fetching);
+  return {
+    rows,
+    loading: busy && rows.length === 0,
+    fetching: busy,
+    done: q.done,
+    error: active ? (q.error?.message ?? null) : null,
+    retry: q.retry,
+    updatedAt: q.updatedAt,
+    failed: active ? q.failed : 0,
     failMessage: q.failMessage,
     total: q.total,
   };
