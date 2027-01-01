@@ -109,7 +109,7 @@ const UploadCard: React.FC<{
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [date, setDate] = useState(todayISO());
-  const [currentRate, setCurrentRate] = useState("0");
+  const [currentRate, setCurrentRate] = useState("");
   const [milk, setMilk] = useState<Record<string, boolean>>({
     C: false,
     B: false,
@@ -125,16 +125,16 @@ const UploadCard: React.FC<{
 
   const changeSource = (next: "excel" | "manual") => {
     setSource(next);
-    setChart(emptyGrid());
+    setChart(next === "manual" ? liveChart(manualGrid) : emptyGrid());
     // the file input is removed in manual mode, so its file must not stay selected
     setFile(null);
     setFileName("");
   };
 
-  // a chart already on screen would be out of date once an entry changes
+  // the chart follows the entries as they are added or changed
   const changeManual = (next: ManualRate) => {
     setManual(next);
-    setChart(emptyGrid());
+    setChart(liveChart(buildManualGrid(next)));
   };
 
   const shown = useMemo(() => {
@@ -251,7 +251,7 @@ const UploadCard: React.FC<{
       setPicked(new Set());
       setSearch("");
       setDate(todayISO());
-      setCurrentRate("0");
+      setCurrentRate("");
       setMilk({ C: false, B: false, M: false });
       setShiftWise(false);
       setShiftPick("morning");
@@ -298,7 +298,15 @@ const UploadCard: React.FC<{
         </div>
 
         {isManual ? (
-          <ManualRatePanel value={manual} onChange={changeManual} />
+          <>
+            <ManualRatePanel value={manual} onChange={changeManual} />
+            {manualGrid && (
+              <div className="min-w-0 space-y-2">
+                <p className="font-display font-bold">Generated Rate Chart</p>
+                <RateGridTable grid={manualGrid} />
+              </div>
+            )}
+          </>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <label className="flex min-w-0 flex-1 basis-72 cursor-pointer items-center overflow-hidden rounded-xl border border-line bg-panel text-sm hover:border-brand/50">
@@ -393,6 +401,7 @@ const UploadCard: React.FC<{
               <Field label="Current Rate">
                 <Input
                   inputMode="decimal"
+                  placeholder="Example: 35.00"
                   className="text-center"
                   value={currentRate}
                   onChange={(e) =>
@@ -468,9 +477,16 @@ const UploadCard: React.FC<{
   );
 };
 
-const ChartCard: React.FC<{ grid: RateGrid }> = ({ grid }) => {
+/** a chart generated while entries are typed; the page must not jump to it */
+type LiveGrid = RateGrid & { live?: boolean };
+
+const liveChart = (grid: RateGrid | null): LiveGrid =>
+  grid ? { ...grid, live: true } : emptyGrid();
+
+const ChartCard: React.FC<{ grid: LiveGrid }> = ({ grid }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const shown = grid.rows.length > 0;
+  // a live chart is already shown right under the manual entries
+  const shown = grid.rows.length > 0 && !grid.live;
   useEffect(() => {
     if (shown)
       ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
