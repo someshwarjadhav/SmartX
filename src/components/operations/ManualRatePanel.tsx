@@ -31,9 +31,13 @@ const StepList: React.FC<{
 
   const add = () => {
     if (!/^\d+(\.\d)?$/.test(value) || Number(value) > MAX_VALUE)
-      return setError(`Enter a ${name} value up to ${MAX_VALUE}, with one decimal at most.`);
+      return setError(
+        `Enter a ${name} value up to ${MAX_VALUE}, with one decimal at most.`,
+      );
     if (last && Number(value) <= last.value)
-      return setError(`${name} value must be more than ${last.value.toFixed(2)}.`);
+      return setError(
+        `${name} value must be more than ${last.value.toFixed(2)}.`,
+      );
     if (!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(inc))
       return setError("Enter the rate increment, for example 1.00.");
     onChange([...steps, { value: Number(value), inc: Number(inc) }]);
@@ -63,7 +67,9 @@ const StepList: React.FC<{
         <span>Increment</span>
       </div>
       {!steps.length && (
-        <p className="py-4 text-center text-sm text-mute">No {name} values added</p>
+        <p className="py-4 text-center text-sm text-mute">
+          No {name} values added
+        </p>
       )}
       <ul className="max-h-48 overflow-y-auto">
         {steps.map((s, i) => (
@@ -91,7 +97,9 @@ const StepList: React.FC<{
         ))}
       </ul>
       {steps.length > 1 && (
-        <p className="mt-2 text-xs text-mute">Only the latest entry can be deleted.</p>
+        <p className="mt-2 text-xs text-mute">
+          Only the latest entry can be deleted.
+        </p>
       )}
 
       <Modal
@@ -102,7 +110,11 @@ const StepList: React.FC<{
         width="max-w-sm"
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="button" onClick={add}>
@@ -131,7 +143,11 @@ const StepList: React.FC<{
               onKeyDown={onEnter}
             />
           </Field>
-          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+          {error && (
+            <p className="text-sm text-danger" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       </Modal>
     </div>
@@ -144,7 +160,8 @@ export const ManualRatePanel: React.FC<{
   onChange: (v: ManualRate) => void;
 }> = ({ value, onChange }) => {
   const [open, setOpen] = useState(true);
-  const ready = value.fats.length >= 2 && value.snfs.length >= 2 && Number(value.start) > 0;
+  const ready =
+    value.fats.length >= 2 && value.snfs.length >= 2 && Number(value.start) > 0;
 
   return (
     <motion.div
@@ -159,7 +176,10 @@ export const ManualRatePanel: React.FC<{
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
         <span className="font-display font-bold">Manual Rate</span>
-        <ChevronDown size={18} className={cn("transition-transform", open && "rotate-180")} />
+        <ChevronDown
+          size={18}
+          className={cn("transition-transform", open && "rotate-180")}
+        />
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -179,16 +199,27 @@ export const ManualRatePanel: React.FC<{
                   inputMode="decimal"
                   placeholder="Example: 10"
                   value={value.start}
-                  onChange={(e) => onChange({ ...value, start: digits(e.target.value) })}
+                  onChange={(e) =>
+                    onChange({ ...value, start: digits(e.target.value) })
+                  }
                 />
               </Field>
               <div className="grid gap-4 md:grid-cols-2 md:items-start">
-                <StepList name="FAT" steps={value.fats} onChange={(fats) => onChange({ ...value, fats })} />
-                <StepList name="SNF" steps={value.snfs} onChange={(snfs) => onChange({ ...value, snfs })} />
+                <StepList
+                  name="FAT"
+                  steps={value.fats}
+                  onChange={(fats) => onChange({ ...value, fats })}
+                />
+                <StepList
+                  name="SNF"
+                  steps={value.snfs}
+                  onChange={(snfs) => onChange({ ...value, snfs })}
+                />
               </div>
               {!ready && (
                 <p className="text-sm text-mute">
-                  Enter the starting rate and at least two FAT and two SNF entries to generate the rate chart.
+                  Enter the starting rate and at least two FAT and two SNF
+                  entries to generate the rate chart.
                 </p>
               )}
             </div>

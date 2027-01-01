@@ -16,7 +16,12 @@ import {
 import { Card, CardHeader } from "../../../components/operations/ui/Card";
 import { Button } from "../../../components/operations/ui/Button";
 import { Modal } from "../../../components/operations/ui/Modal";
-import { Field, Input, Segmented, Select } from "../../../components/operations/ui/Fields";
+import {
+  Field,
+  Input,
+  Segmented,
+  Select,
+} from "../../../components/operations/ui/Fields";
 import { PastDateInput } from "../../../components/operations/ui/PastDateInput";
 import { ErrorBlock } from "../../../components/operations/Widget";
 import { RateGridTable } from "../../../components/operations/RateGridTable";
@@ -270,9 +275,7 @@ const UploadCard: React.FC<{
 
   return (
     <Card>
-      <CardHeader
-        title={<CardTitle icon={FileUp}>Rate Upload</CardTitle>}
-      />
+      <CardHeader title={<CardTitle icon={FileUp}>Rate Upload</CardTitle>} />
       <div className="space-y-5 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         <div
           className="flex flex-wrap items-center gap-x-8 gap-y-2"
@@ -298,15 +301,7 @@ const UploadCard: React.FC<{
         </div>
 
         {isManual ? (
-          <>
-            <ManualRatePanel value={manual} onChange={changeManual} />
-            {manualGrid && (
-              <div className="min-w-0 space-y-2">
-                <p className="font-display font-bold">Generated Rate Chart</p>
-                <RateGridTable grid={manualGrid} />
-              </div>
-            )}
-          </>
+          <ManualRatePanel value={manual} onChange={changeManual} />
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <label className="flex min-w-0 flex-1 basis-72 cursor-pointer items-center overflow-hidden rounded-xl border border-line bg-panel text-sm hover:border-brand/50">
@@ -485,10 +480,10 @@ const liveChart = (grid: RateGrid | null): LiveGrid =>
 
 const ChartCard: React.FC<{ grid: LiveGrid }> = ({ grid }) => {
   const ref = useRef<HTMLDivElement>(null);
-  // a live chart is already shown right under the manual entries
-  const shown = grid.rows.length > 0 && !grid.live;
+  const shown = grid.rows.length > 0;
+
   useEffect(() => {
-    if (shown)
+    if (shown && !grid.live)
       ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [grid, shown]);
   if (!shown) return null;
@@ -844,7 +839,9 @@ const ShowRatesCard: React.FC<{
           </Button>
         </div>
 
-        {gridNote && <p className="text-sm text-mute">{friendlyError(gridNote)}</p>}
+        {gridNote && (
+          <p className="text-sm text-mute">{friendlyError(gridNote)}</p>
+        )}
         {showing && (
           <div
             className="h-48 animate-pulse rounded-2xl bg-soft"
