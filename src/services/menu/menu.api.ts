@@ -250,6 +250,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     to: "/transactions/farmer-milk-entry",
     aliases: ["farmermilkentry", "farmermilkcollection"],
   },
+  {
+    to: "/transactions/import-farmer-collection",
+    aliases: ["importfarmercollection", "importmilkcollection"],
+  },
   { to: "/transactions/manage-collection", aliases: ["managecollection"] },
   {
     to: "/transactions/sale-entry",

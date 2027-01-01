@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo } from "react";
 import {
   Activity,
   Banknote,
@@ -28,14 +28,15 @@ import {
   Tags,
   TrendingUp,
   Truck,
+  Upload,
   UserRound,
   Users,
   UsersRound,
   Workflow,
   type LucideIcon,
   BarChart3,
-} from 'lucide-react';
-import { useNav, type NavSection } from '../components/layout/operations/nav';
+} from "lucide-react";
+import { useNav, type NavSection } from "../components/layout/operations/nav";
 
 export interface NavItem {
   id: string;
@@ -79,6 +80,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/master/purchase-party": Handshake,
   "/transactions/vlc-milk-entry": Milk,
   "/transactions/farmer-milk-entry": Droplets,
+  "/transactions/import-farmer-collection": Upload,
   "/transactions/manage-collection": ClipboardList,
   "/transactions/sale-entry": ShoppingCart,
   "/transactions/deduction-entry-trial": Banknote,
@@ -135,7 +137,8 @@ export function toGroups(sections: NavSection[]): NavGroup[] {
         built: leaf.built,
       });
     }
-    if (items.length) groups.push({ id: s.id, title: s.title, icon: s.icon, items });
+    if (items.length)
+      groups.push({ id: s.id, title: s.title, icon: s.icon, items });
   }
   return groups;
 }
@@ -146,13 +149,18 @@ export function useNavGroups(): NavGroup[] {
   return useMemo(() => toGroups(sections), [sections]);
 }
 
-export function findNavIn(groups: NavGroup[], pathname: string): { group: NavGroup; item: NavItem } | null {
+export function findNavIn(
+  groups: NavGroup[],
+  pathname: string,
+): { group: NavGroup; item: NavItem } | null {
   for (const group of groups) {
     const hit = group.items.find((i) => i.to === pathname);
     if (hit) return { group, item: hit };
   }
   for (const group of groups) {
-    const hit = group.items.find((i) => i.to !== '/' && pathname.startsWith(`${i.to}/`));
+    const hit = group.items.find(
+      (i) => i.to !== "/" && pathname.startsWith(`${i.to}/`),
+    );
     if (hit) return { group, item: hit };
   }
   return null;

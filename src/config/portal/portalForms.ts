@@ -188,7 +188,12 @@ export const NAV_MODULES: NavModule[] = [
         "eko-calibration",
         "/reports/eko-calibration",
       ),
-      form("Eko Correction", "/base/eko-correction", "eko-correction", "/reports/eko-correction"),
+      form(
+        "Eko Correction",
+        "/base/eko-correction",
+        "eko-correction",
+        "/reports/eko-correction",
+      ),
       form("RMRD", "/base/rmrd", "rmrd"),
       form("Deduction Report", "/base/deduction-report", "deduction-report"),
       form("Store Stock", "/base/store-stock", "store-stock"),
@@ -279,6 +284,12 @@ export const NAV_MODULES: NavModule[] = [
         "/Transactions/farmer-milk-collection",
         "farmer-milk-collection",
         "/transactions/farmer-milk-entry",
+      ),
+      form(
+        "Import Farmer Collection",
+        "/Transactions/import-farmer-collection",
+        "import-farmer-collection",
+        "/transactions/import-farmer-collection",
       ),
       form(
         "Manage Collection",
@@ -477,7 +488,9 @@ export const NAV_MODULES: NavModule[] = [
     name: "Profile",
     url: "/profile",
     icon: User,
-    children: [form("Profile", "/profile/profile", "profile", "/portal/profile")],
+    children: [
+      form("Profile", "/profile/profile", "profile", "/portal/profile"),
+    ],
   },
   {
     name: "Support",

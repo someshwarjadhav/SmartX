@@ -17,7 +17,7 @@ import {
 // DPU API: https://dpu.shivinfotech.co.in/api/Login/<endpoint>
 export const FARMER_MASTER_PATH = DPU.farmerMaster;
 export const FARMER_RATE_PATH = DPU.getRate;
-export const FARMER_MILK_SAVE_PATH = "/Login/MilkCollection";
+export const FARMER_MILK_SAVE_PATH = DPU.milkCollection;
 
 export type RateRow = Record<string, unknown>;
 
@@ -304,7 +304,12 @@ export interface FarmerMilkEntry {
   clr: string;
   rate: string;
   amount: string;
+  water?: string;
+  entrytime?: string;
+  source?: string;
 }
+
+export const IMPORT_SOURCE = "ImportMilkCollection";
 
 const PORTAL_CONST = {
   kgltrconst: "1.030",
@@ -321,6 +326,9 @@ const PORTAL_CONST = {
 
 export const buildFarmerMilkPayload = (e: FarmerMilkEntry) => {
   const now = new Date().toISOString();
+  const taken = e.entrytime
+    ? new Date(`${e.entrydate}T${e.entrytime}:00`).toISOString()
+    : now;
   return {
     farmerid: e.farmerid,
     vlccid: e.vlccid,
@@ -330,7 +338,7 @@ export const buildFarmerMilkPayload = (e: FarmerMilkEntry) => {
     qty: e.qty,
     fat: e.fat,
     snf: e.snf,
-    water: "0",
+    water: e.water ?? "0",
     clr: e.clr,
     rtpl: e.rate,
     amount: e.amount,
@@ -339,8 +347,8 @@ export const buildFarmerMilkPayload = (e: FarmerMilkEntry) => {
     shift: e.shift,
     qtyauto: "0",
     qltyauto: "0",
-    qtytime: now,
-    qltytime: now,
+    qtytime: taken,
+    qltytime: taken,
     kgltrconst: PORTAL_CONST.kgltrconst,
     ltrkgconst: PORTAL_CONST.ltrkgconst,
     qtymode: PORTAL_CONST.qtymode,
@@ -349,9 +357,9 @@ export const buildFarmerMilkPayload = (e: FarmerMilkEntry) => {
     milktype: e.milktype,
     milkqtype: "",
     createddate: now,
-    createdby: PORTAL_CONST.createdby,
+    createdby: e.source ?? PORTAL_CONST.createdby,
     modifieddate: now,
-    modifiedby: PORTAL_CONST.modifiedby,
+    modifiedby: e.source ?? PORTAL_CONST.modifiedby,
     lastsynchronized: now,
     syncdirection: PORTAL_CONST.syncdirection,
     usbflag: PORTAL_CONST.usbflag,
@@ -359,9 +367,6 @@ export const buildFarmerMilkPayload = (e: FarmerMilkEntry) => {
   };
 };
 
-// POST /api/Login/MilkCollection
-// Body { "Payload": "<XOR + base64>" } (the server answers "not a valid Base-64 string" to AES text). Inside, the old
-// portal's form field is kept: id = the JSON text of the entry list.
 const FARMER_NUMBER_FIELDS = [
   "sampleno",
   "qty",
@@ -380,13 +385,19 @@ const FARMER_NUMBER_FIELDS = [
   "paymentid",
 ];
 
-export async function postFarmerMilk(entry: FarmerMilkEntry): Promise<string> {
-  const rows = [buildFarmerMilkPayload(entry)] as Array<
+export const postFarmerMilk = (entry: FarmerMilkEntry): Promise<string> =>
+  postFarmerMilkList([entry]);
+
+/** Saves several entries with one request (same API as the single entry form). */
+export async function postFarmerMilkList(
+  entries: FarmerMilkEntry[],
+  path: string = FARMER_MILK_SAVE_PATH,
+): Promise<string> {
+  const rows = entries.map(buildFarmerMilkPayload) as Array<
     Record<string, unknown>
   >;
   const nums = withNumbers(rows, FARMER_NUMBER_FIELDS);
   const xor = (v: unknown) => ({ Payload: encryptXorPayload(v) });
-  const path = FARMER_MILK_SAVE_PATH;
   const message = await dpuSaveAttempts("MilkCollection", [
     { label: "xor-id-text", path, body: xor({ id: JSON.stringify(rows) }) },
     {
@@ -399,7 +410,7 @@ export async function postFarmerMilk(entry: FarmerMilkEntry): Promise<string> {
     { label: "xor-data-text", path, body: xor({ data: JSON.stringify(rows) }) },
   ]);
   clearRequestMemo();
- 
+
   invalidateAllData();
   return message;
 }

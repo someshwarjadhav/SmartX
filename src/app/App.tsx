@@ -55,6 +55,7 @@ const DeductionPriority = lazy(() => import('../pages/operations/billing/Deducti
 const AdjustMaster = lazy(() => import('../pages/operations/billing/AdjustMaster'));
 const VlcMilkEntry = lazy(() => import('../pages/operations/transactions/VlcMilkEntry'));
 const FarmerMilkEntry = lazy(() => import('../pages/operations/transactions/FarmerMilkEntry'));
+const ImportFarmerCollection = lazy(() => import('../pages/operations/transactions/ImportFarmerCollection'));
 const ManageCollection = lazy(() => import('../pages/operations/transactions/ManageCollection'));
 const SaleEntry = lazy(() => import('../pages/operations/transactions/SaleEntry'));
 const DeductionEntry = lazy(() => import('../pages/operations/transactions/DeductionEntry'));
@@ -123,6 +124,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/reports/eko-correction': EkoCorrection,
   '/transactions/vlc-milk-entry': VlcMilkEntry,
   '/transactions/farmer-milk-entry': FarmerMilkEntry,
+  '/transactions/import-farmer-collection': ImportFarmerCollection,
   '/transactions/manage-collection': ManageCollection,
   '/transactions/sale-entry': SaleEntry,
   '/transactions/dispatch': Dispatch,

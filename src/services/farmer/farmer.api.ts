@@ -8,7 +8,6 @@ import {
 import { dpuPostJson, dpuUrl, openDpuReply } from "../http/dpu";
 import { DPU } from "../http/dpuEndpoints";
 import {
-  dpuCollectionWaves,
   fanOut,
   needSession,
   type CollectionParams,
@@ -394,15 +393,82 @@ export const fetchFarmerCollection = (
   signal?: AbortSignal,
 ) => fetchDpuFarmerCollection(p, emit, signal);
 
-export const fetchFarmerMilkEntry = (
-  p: CollectionParams & { rateId: string },
-  emit?: Emit<RawLoose>,
-) =>
-  fanOut<RawLoose>(
-    dpuCollectionWaves<RawLoose>(DPU.farmerMilkEntry, p, { rateid: p.rateId }),
-    emit,
-    true,
+export interface FarmerwiseParams extends Omit<CollectionParams, "vlccIds"> {
+  stationId: string;
+  farmerId: string;
+}
+
+
+export function fetchFarmerMilkEntry(
+  p: FarmerwiseParams,
+  emit?: Emit<RawFarmerRow>,
+  signal?: AbortSignal,
+) {
+  const session = needSession();
+
+  const read = async (
+    code: string,
+    shift: CollectionParams["shift"],
+    from: string,
+    to: string,
+  ): Promise<RawFarmerRow[]> => {
+    const query = new URLSearchParams({
+      id: p.stationId,
+      shift,
+      milktype: code,
+      fromdate: apiDate(from),
+      todate: apiDate(to),
+      stationid: p.stationId,
+      mccid: session.mccId,
+      rateid: p.farmerId,
+    });
+    const text = await gatewayText(
+      `${dpuUrl(DPU.farmerMilkEntry)}?${query}`,
+      { method: "GET" },
+      p.priority ?? 1,
+      true,
+      signal ? { signal } : {},
+    );
+    const reply = openDpuReply(parseGatewayText(text));
+    if (typeof reply === "string") {
+      const t = reply.trim();
+      if (/^no\s*(record|data)/i.test(t)) return [];
+      // decrypted, but the JSON is incomplete: ask again for a smaller part
+      if (t.startsWith("[") || t.startsWith("{")) {
+        const days = eachDay(from, to);
+        if (days.length > 1) {
+          const mid = Math.ceil(days.length / 2);
+          const parts = await Promise.all([
+            read(code, shift, from, days[mid - 1]!),
+            read(code, shift, days[mid]!, to),
+          ]);
+          return parts.flat();
+        }
+        if (shift === "Z") {
+          const parts = await Promise.all([
+            read(code, "M", from, to),
+            read(code, "E", from, to),
+          ]);
+          return parts.flat();
+        }
+        throw new ApiError(
+          "The server sent an incomplete reply. Please ask the backend team to check FarmerMilkEntry.",
+          "server",
+        );
+      }
+    }
+    return rowsOfReply(reply).map((r) => {
+      const row = toRawFarmer(r, p.stationId, code, shift);
+      if (!row.farmerid) row.farmerid = p.farmerId;
+      return row;
+    });
+  };
+
+  const jobs = dpuMilkCodes(p.milk).map(
+    (code) => () => read(code, p.shift, p.from, p.to),
   );
+  return fanOut<RawFarmerRow>([jobs], emit, true, signal);
+}
 
 const dpuFarmerMaster = (
   vlccid: string,
