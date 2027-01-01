@@ -177,7 +177,7 @@ export const ManualRatePanel: React.FC<{
               >
                 <Input
                   inputMode="decimal"
-                  placeholder="10.00"
+                  placeholder="Example: 10"
                   value={value.start}
                   onChange={(e) => onChange({ ...value, start: digits(e.target.value) })}
                 />

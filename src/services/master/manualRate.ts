@@ -12,7 +12,7 @@ export interface ManualRate {
   snfs: RateStep[];
 }
 
-export const newManualRate = (): ManualRate => ({ start: "10", fats: [], snfs: [] });
+export const newManualRate = (): ManualRate => ({ start: "", fats: [], snfs: [] });
 
 const tenths = (n: number) => Math.round(n * 10);
 const paise = (n: number) => Math.round(n * 100);
