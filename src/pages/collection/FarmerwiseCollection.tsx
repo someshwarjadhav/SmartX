@@ -31,6 +31,18 @@ import { ExportBar, type ExportAction } from "../../components/ui/ExportBar";
 import { reportActions } from "../../components/ui/reportActions";
 import { PartialNotice } from "../../components/ui/PartialNotice";
 import type { ExportTable } from "../../assets/excel/exporters";
+import { excelLayout } from "../../assets/excel/bansiExcel";
+import {
+  NEW_ORDER,
+  OLD_ORDER,
+  sheetTable,
+} from "../../assets/excel/farmerSheet";
+import {
+  buildDairyCsv,
+  dairyCsvName,
+  downloadDairyCsv,
+  usesDairyCsv,
+} from "../../lib/dairyCsv";
 import { Field, SelectField } from "../../components/ui/Fields";
 import { DateRangeFields } from "../../components/ui/DateRangeFields";
 import { KindChip } from "../../components/ui/KindChip";
@@ -47,7 +59,7 @@ import { Toast } from "../../components/ui/Toast";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
 import { cn } from "../../lib/cn";
-import { fmtDate, nf, toISO } from "../../lib/format";
+import { fmtDate, fmtDateLong, nf, toISO } from "../../lib/format";
 import { validateDateRange, validatePastLimit, defaultFromDate } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
 import { friendlyError } from "../../lib/friendlyError";
@@ -227,6 +239,64 @@ const weighted = (
 
 const COLUMNS: Column<CollectionEntry>[] = [
   {
+    key: "date",
+    header: "Date",
+    cell: (r) => (
+      <span className="tnum whitespace-nowrap">{fmtDateLong(r.date)}</span>
+    ),
+  },
+  {
+    key: "farmerId",
+    header: "Farmer Id",
+    cell: (r) => <span className="tnum">{r.farmerId}</span>,
+  },
+  {
+    key: "name",
+    header: "Name",
+    cell: (r) => (
+      <div className="min-w-0">
+        <p className="truncate font-semibold">{r.farmer}</p>
+        <p className="tnum text-xs font-normal text-mute md:hidden">
+          Station {r.stationCode || r.stationId}
+        </p>
+      </div>
+    ),
+    mobile: "title",
+  },
+  {
+    key: "kg",
+    header: "Kg",
+    align: "right",
+    cell: (r) => <span className="tnum">{nf(r.kg ?? 0, 1)}</span>,
+    mobile: "hidden",
+  },
+  {
+    key: "litres",
+    header: "Liter",
+    align: "right",
+    cell: (r) => <span className="tnum font-semibold">{nf(r.litres, 1)}</span>,
+  },
+  {
+    key: "fat",
+    header: "Fat",
+    align: "right",
+    cell: (r) => <span className="tnum">{nf(r.fat, 1)}</span>,
+  },
+  {
+    key: "snf",
+    header: "Snf",
+    align: "right",
+    cell: (r) => <span className="tnum">{nf(r.snf, 1)}</span>,
+  },
+  {
+    key: "clr",
+    header: "Clr",
+    align: "right",
+    cell: (r) => <span className="tnum">{nf(r.clr ?? 0, 1)}</span>,
+    mobile: "hidden",
+  },
+  { key: "kind", header: "Milk Type", cell: (r) => <KindChip kind={r.kind} /> },
+  {
     key: "station",
     header: "Station Id",
     cell: (r) => (
@@ -235,13 +305,6 @@ const COLUMNS: Column<CollectionEntry>[] = [
       </span>
     ),
     mobile: "hidden",
-  },
-  {
-    key: "date",
-    header: "Date",
-    cell: (r) => (
-      <span className="tnum whitespace-nowrap">{fmtDate(r.date)}</span>
-    ),
   },
   {
     key: "shift",
@@ -263,63 +326,6 @@ const COLUMNS: Column<CollectionEntry>[] = [
         {r.shift}
       </span>
     ),
-  },
-  { key: "kind", header: "Milk Type", cell: (r) => <KindChip kind={r.kind} /> },
-  {
-    key: "farmerId",
-    header: "Farmer Id",
-    cell: (r) => <span className="tnum">{r.farmerId}</span>,
-  },
-  {
-    key: "name",
-    header: "Name",
-    cell: (r) => (
-      <div className="min-w-0">
-        <p className="truncate font-semibold">{r.farmer}</p>
-        <p className="tnum text-xs font-normal text-mute md:hidden">
-          Station {r.stationCode || r.stationId}
-        </p>
-      </div>
-    ),
-    mobile: "title",
-  },
-  {
-    key: "centre",
-    header: "Station Name",
-    cell: (r) => <span className="whitespace-nowrap">{r.centre}</span>,
-    mobile: "hidden",
-  },
-  {
-    key: "litres",
-    header: "Liter",
-    align: "right",
-    cell: (r) => <span className="tnum font-semibold">{nf(r.litres, 1)}</span>,
-  },
-  {
-    key: "kg",
-    header: "Kg",
-    align: "right",
-    cell: (r) => <span className="tnum">{nf(r.kg ?? 0, 1)}</span>,
-    mobile: "hidden",
-  },
-  {
-    key: "fat",
-    header: "Fat",
-    align: "right",
-    cell: (r) => <span className="tnum">{nf(r.fat, 1)}</span>,
-  },
-  {
-    key: "snf",
-    header: "Snf",
-    align: "right",
-    cell: (r) => <span className="tnum">{nf(r.snf, 1)}</span>,
-  },
-  {
-    key: "clr",
-    header: "Clr",
-    align: "right",
-    cell: (r) => <span className="tnum">{nf(r.clr ?? 0, 1)}</span>,
-    mobile: "hidden",
   },
   {
     key: "rate",
@@ -528,35 +534,33 @@ const FarmerwiseCollection: React.FC = () => {
       title: "Farmerwise collection",
       subtitle: `${applied.plant === "all" ? "All" : (centres.find((c) => c.mccId === applied.plant)?.plantName ?? "")}  |  ${allVlc ? "All" : (centres.find((c) => c.id === applied.vlcId)?.label ?? "")}  |  ${applied.shift === "both" ? "Morning & Evening" : applied.shift}  |  ${applied.milkType === "both" ? "Cow & Buffalo" : applied.milkType}  |  ${fmtDate(applied.fromDate)} to ${fmtDate(applied.toDate)}`,
       columns: tbl.pick([
-        { header: "Station Id" },
         { header: "Date" },
-        { header: "Shift" },
-        { header: "Milk Type" },
         { header: "Farmer Id" },
         { header: "Name" },
-        { header: "Station Name" },
-        { header: "Liter", type: "dec1" },
         { header: "Kg", type: "dec1" },
+        { header: "Liter", type: "dec1" },
         { header: "Fat", type: "dec1" },
         { header: "Snf", type: "dec1" },
         { header: "Clr", type: "dec1" },
+        { header: "Milk Type" },
+        { header: "Station Id" },
+        { header: "Shift" },
         { header: "Rate", type: "money" },
         { header: "Amount", type: "money" },
       ] as ExportTable["columns"]),
       rows: rows.map((r) =>
         tbl.pick<string | number>([
-          r.stationCode || r.stationId,
-          fmtDate(r.date),
-          r.shift,
-          KIND_TEXT[r.kind] ?? r.kind,
+          fmtDateLong(r.date),
           r.farmerId,
           r.farmer,
-          r.centre,
-          r.litres,
           r.kg ?? 0,
+          r.litres,
           r.fat,
           r.snf,
           r.clr ?? 0,
+          KIND_TEXT[r.kind] ?? r.kind,
+          r.stationCode || r.stationId,
+          r.shift,
           r.rate,
           r.amount,
         ]),
@@ -564,28 +568,72 @@ const FarmerwiseCollection: React.FC = () => {
       totals: tbl.pickTotals([
         "Total",
         "",
-        "",
-        "",
-        "",
         `${rows.length} entries`,
         "",
         Math.round(totals.litres * 10) / 10,
-        "",
         Math.round(totals.fat * 100) / 100,
         Math.round(totals.snf * 100) / 100,
+        "",
+        "",
+        "",
         "",
         "",
         Math.round(totals.amount * 100) / 100,
       ]),
     });
 
+  // Excel layout by plant settings (login PlantId, else PlantId 0), same as Farmer Collection.
+  // 2 = Athare layout, everything else = normal sheet.
+  const versionExcel = (): ExportTable =>
+    excelLayout() === "athare"
+      ? sheetTable(
+          OLD_ORDER,
+          rows,
+          "farmerwisecollection",
+          "num2",
+          false,
+          true,
+          "Farmerwise collection",
+        )
+      : sheetTable(
+          NEW_ORDER,
+          rows,
+          `farmerwise-New-${applied.fromDate}-${applied.toDate}`,
+          "num2",
+          true,
+          false,
+          "Farmerwise collection",
+        );
+
   const actions: ExportAction[] = reportActions({
     build: buildTable,
+    versionExcel,
     count: rows.length,
     unit: "entries",
     toast: toast.show,
     without: ["print"],
   });
+  // Numax / Nutrymist logins use their own CSV layout, same as Farmer Collection
+  const shownActions: ExportAction[] = usesDairyCsv()
+    ? actions.map((a) =>
+        a.id === "csv"
+          ? {
+              ...a,
+              run: () => {
+                try {
+                  downloadDairyCsv(
+                    buildDairyCsv(rows),
+                    dairyCsvName(applied.fromDate, applied.toDate, applied.shift),
+                  );
+                  toast.show(`Exported ${rows.length} entries as CSV`, "ok");
+                } catch {
+                  toast.show(MSG.exportFailed, "error");
+                }
+              },
+            }
+          : a,
+      )
+    : actions;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -692,7 +740,7 @@ const FarmerwiseCollection: React.FC = () => {
                 }
                 actions={
                   <ExportBar
-                    actions={actions}
+                    actions={shownActions}
                     disabled={fetching || rows.length === 0}
                   />
                 }
