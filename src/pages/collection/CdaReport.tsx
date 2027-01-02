@@ -31,7 +31,7 @@ import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
 import { cn } from "../../lib/cn";
 import { fmtDate, nf, toISO } from "../../lib/format";
-import { validateDateRange, validatePastLimit, defaultFromDate } from "../../lib/dateRange";
+import { validateDateRange, validatePastLimit, todayISO } from "../../lib/dateRange";
 import {
   exportExcel,
   type ExportColumn,
@@ -453,7 +453,7 @@ const defaults = (): Filters => {
   return {
     plant: "",
     vlcId: "",
-    fromDate: defaultFromDate(),
+    fromDate: todayISO(),
     toDate: today,
     shift: "both",
     milk: "both",

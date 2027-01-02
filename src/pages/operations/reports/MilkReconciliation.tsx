@@ -28,7 +28,7 @@ import { cn } from "../../../lib/cn";
 import {
   validateDateRange,
   validatePastLimit,
-  defaultFromDate,
+  todayISO,
 } from "../../../lib/dateRange";
 import { fmtDate, fmtDateLong, nf, toISO } from "../../../lib/format";
 import { filterRows } from "../../../lib/tableSearch";
@@ -122,7 +122,7 @@ const defaults = (): Filters => {
     partyId: "all",
     milk: "all",
     shift: "all",
-    fromDate: defaultFromDate(),
+    fromDate: todayISO(),
     toDate: today,
   };
 };

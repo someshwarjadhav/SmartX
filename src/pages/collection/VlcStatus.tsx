@@ -22,7 +22,7 @@ import { titleCase } from "../../lib/titleCase";
 import {
   validateDateRange,
   validatePastLimit,
-  defaultFromDate,
+  todayISO,
 } from "../../lib/dateRange";
 import { Toast } from "../../components/ui/Toast";
 import { useToast } from "../../hooks/useToast";
@@ -149,7 +149,7 @@ const defaults = (): Filters => {
   return {
     plant: "",
     shift: "both",
-    fromDate: defaultFromDate(),
+    fromDate: todayISO(),
     toDate: today,
   };
 };
