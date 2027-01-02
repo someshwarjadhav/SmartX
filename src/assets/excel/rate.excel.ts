@@ -23,6 +23,32 @@ const cellNum = (v: unknown): number | null => {
 };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+
+const isFatAcrossSheet = (aoa: unknown[][]): boolean =>
+  /^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(String(aoa[0]?.[0] ?? "").trim());
+
+
+function fatAcrossGrid(aoa: unknown[][]): RateGrid {
+  const fats = (aoa[0] ?? []).slice(1).map(cellNum);
+  
+  const body = aoa
+    .slice(1)
+    .map((r) => ({ snf: cellNum(r[0]), cells: r.slice(1).map(cellNum) }))
+    .filter((r): r is { snf: number; cells: Array<number | null> } =>
+      r.snf !== null,
+    );
+  const rate = (v: number | null | undefined) => (v ? v : null);
+
+
+  const usedRows = body.filter((r) => r.cells.some((c) => rate(c) !== null));
+  const rows = fats.flatMap((fat, i) =>
+    fat !== null && usedRows.some((r) => rate(r.cells[i]) !== null)
+      ? [{ fat: r2(fat), rates: usedRows.map((r) => rate(r.cells[i])) }]
+      : [],
+  );
+  return { snfs: usedRows.map((r) => r2(r.snf)), rows };
+}
+
 export async function readRateFile(file: File): Promise<RateFile> {
   const XLSX = await loadXlsx();
 
@@ -58,8 +84,10 @@ export async function readRateFile(file: File): Promise<RateFile> {
     );
 
   let wb: import("xlsx").WorkBook;
+  
+  const raw = /\.csv$/i.test(file.name);
   try {
-    wb = XLSX.read(buf, { type: "array" });
+    wb = XLSX.read(buf, { type: "array", raw });
   } catch (first) {
     try {
       let bin = "";
@@ -83,6 +111,13 @@ export async function readRateFile(file: File): Promise<RateFile> {
     defval: "",
     raw: true,
   });
+  if (isFatAcrossSheet(aoa)) {
+    const grid = fatAcrossGrid(aoa);
+    if (!grid.rows.length)
+      throw new ApiError("The file has no rate rows.", "parse");
+    return { grid, json: gridToPortalJson(grid) };
+  }
+
   const head = aoa[0] ?? [];
   const snfs = head.slice(1).map(cellNum);
   if (head.length < 2 || snfs.some((s) => s === null)) {
