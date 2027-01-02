@@ -314,7 +314,7 @@ const UploadCard: React.FC<{
               <input
                 ref={fileRef}
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx,.xls,.csv"
                 className="sr-only"
                 onChange={(e) => void onFile(e.target.files?.[0])}
               />
