@@ -2,7 +2,6 @@ import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  CalendarDays,
   ChevronRight,
   CircleUserRound,
   Cloud,
@@ -84,33 +83,21 @@ const DateTimeChip: React.FC = () => {
     hour12: true,
   });
 
-  /* tiers (the sidebar takes 256px from lg up): <480 no chip, 480-1023 time, lg short date + time,
-     xl time only (room for the breadcrumb), 2xl full date + seconds */
+  /* two short lines (date over time) keep the chip narrow; <400px there is no room for it */
   return (
     <time
       dateTime={now.toISOString()}
       title={`${weekday}, ${fullDate}, ${timeSec}`}
-      className="tnum hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel px-2 text-[11px] font-semibold min-[480px]:inline-flex sm:h-9 sm:px-2.5 sm:text-xs"
+      className="tnum hidden h-9 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-lg border border-line bg-panel px-2 text-[11px] font-semibold leading-tight min-[400px]:flex sm:h-10 sm:text-xs min-[1536px]:flex-row min-[1536px]:gap-1.5 min-[1536px]:px-2.5"
     >
-      <CalendarDays
-        size={14}
-        aria-hidden
-        className="hidden shrink-0 text-mute lg:block xl:hidden 2xl:block"
-      />
-      <span className="hidden 2xl:inline">
+      <span className="md:hidden">{shortDate}</span>
+      <span className="hidden md:inline">
         {weekday}, {fullDate}
       </span>
-      <span className="hidden lg:inline xl:hidden">{shortDate}</span>
-      <span
-        aria-hidden
-        className="hidden text-mute/60 lg:inline xl:hidden 2xl:inline"
-      >
-        ·
-      </span>
-      <span className="2xl:hidden">
+      <span className="md:hidden">
         <FixedTime value={time} />
       </span>
-      <span className="hidden 2xl:inline">
+      <span className="hidden md:inline">
         <FixedTime value={timeSec} />
       </span>
     </time>
@@ -129,7 +116,7 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
 
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
-      <div className="flex h-16 items-center gap-2 px-3 max-[359px]:gap-1.5 max-[359px]:px-2 sm:gap-3 sm:px-6">
+      <div className="flex h-16 items-center gap-1.5 px-2 sm:gap-2.5 sm:px-5">
         <button
           onClick={onMenu}
           aria-label="Open menu"
@@ -140,7 +127,7 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
 
         <nav
           aria-label="Breadcrumb"
-          className="hidden min-w-0 items-center gap-1.5 text-sm xl:flex"
+          className="hidden max-w-[14rem] shrink-0 items-center gap-1.5 text-sm xl:flex 2xl:max-w-[18rem]"
         >
           <span
             className="min-w-0 max-w-[45%] shrink-0 truncate text-mute"
@@ -171,31 +158,31 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
 
         <button
           onClick={onSearch}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-sm max-[359px]:justify-center max-[359px]:px-0 text-mute transition hover:border-brand/60 sm:h-10 md:max-w-sm xl:ml-auto xl:max-w-xs xl:flex-none xl:basis-56 2xl:basis-64"
+          className="flex h-9 min-w-9 flex-1 sm:h-10 items-center gap-2 overflow-hidden rounded-xl border border-line bg-panel px-3 text-left text-sm text-mute transition hover:border-brand/60 max-[359px]:justify-center max-[359px]:px-0 md:max-w-sm xl:ml-auto xl:max-w-[14rem] xl:shrink-[8] xl:basis-10 xl:justify-center min-[1440px]:basis-56 min-[1440px]:justify-start"
         >
           <Search size={16} className="shrink-0" />
-          <span className="truncate max-[359px]:sr-only">Search pages</span>
-          <kbd className="ml-auto hidden rounded-md bg-soft px-1.5 py-0.5 text-[11px] font-semibold xl:block">
+          <span className="truncate max-[359px]:sr-only xl:sr-only min-[1440px]:not-sr-only min-[1440px]:truncate">Search pages</span>
+          <kbd className="ml-auto hidden shrink-0 rounded-md bg-soft px-1.5 py-0.5 text-[11px] font-semibold 2xl:block">
             Ctrl K
           </kbd>
         </button>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 max-[359px]:gap-1.5 xl:ml-0">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 xl:ml-0">
           <Link
             to="/storage-plan"
             aria-label="Storage Plan"
             title="Storage Plan: cloud storage renewal"
-            className="group relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-brand to-glow text-xs font-bold text-brand-ink shadow-card transition hover:brightness-105 sm:h-10 sm:w-10 md:w-auto md:px-3.5 md:text-sm"
+            className="group relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-xl bg-gradient-to-r from-brand to-glow text-xs font-bold text-brand-ink shadow-card transition hover:brightness-105 sm:h-10 sm:w-10 md:w-auto md:px-3 md:text-sm xl:w-10 xl:px-0 min-[1440px]:w-auto min-[1440px]:px-3"
           >
             <Cloud
               size={16}
               aria-hidden
               className="transition group-hover:-translate-y-0.5 group-hover:scale-110"
             />
-            <span className="hidden md:inline">Storage Plan</span>
+            <span className="hidden md:inline xl:hidden min-[1440px]:inline">Storage Plan</span>
           </Link>
           <DateTimeChip />
-          <MccBadge className="shrink-0 xl:max-w-[10rem] 2xl:max-w-[16rem]" />
+          <MccBadge className="min-w-0 shrink" />
           <ShiftBadge />
           {onShortcuts && (
             <button
@@ -209,17 +196,17 @@ export const Navbar: React.FC<Props> = ({ onMenu, onSearch, onShortcuts }) => {
           )}
           <ModeToggle />
 
-          <div className="relative" ref={menuRef}>
+          <div className="relative shrink-0" ref={menuRef}>
             <button
               onClick={() => setMenu((m) => !m)}
               aria-label="Account menu"
               aria-expanded={menu}
-              className="flex h-9 items-center gap-2 rounded-xl border border-line bg-panel pl-1 pr-1 transition hover:border-brand/60 sm:h-10 2xl:pr-3"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-line bg-panel pl-1 pr-1 transition hover:border-brand/60 sm:h-10 xl:pr-2.5"
             >
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-xs font-bold text-brand-ink sm:h-8 sm:w-8">
                 {initials(user?.name ?? "U")}
               </span>
-              <span className="hidden text-sm font-semibold 2xl:block">
+              <span className="hidden max-w-[7rem] truncate text-sm font-semibold xl:block">
                 {user?.name.split(" ")[0]}
               </span>
             </button>

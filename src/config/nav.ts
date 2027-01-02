@@ -97,6 +97,7 @@ const ROUTE_ICON: Record<string, LucideIcon> = {
   "/billing/payment-summary": Landmark,
   "/billing/cash-payment-summary": Banknote,
   "/billing/bank-payment-summary": Landmark,
+  "/billing/supplier-payment-summary": Landmark,
   "/billing/standard-deduction": Banknote,
   "/billing/vlc-standard-deduction": Banknote,
   "/billing/deduction-entry": Banknote,
