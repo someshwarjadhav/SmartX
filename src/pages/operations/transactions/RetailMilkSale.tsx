@@ -55,12 +55,9 @@ const FILTER_CODE: Record<FilterMilk, "C" | "B" | "M" | "Z"> = {
   all: "Z",
   ...API_MILK,
 };
-const monthStart = (iso: string): string => `${iso.slice(0, 8)}01`;
 
-/** Filter value for every customer. It is never sent: the list is read for each customer in turn. */
 const ALL_CUSTOMERS = "all";
 
-/** The sales of one customer, or of all of them (4 requests at a time), newest date first. */
 async function readSales(
   filter: RetailSaleFilter,
   customers: Party[],
@@ -103,11 +100,6 @@ const dmy = (s: string): string =>
 const COMPACT =
   "[&_label]:!mb-1 [&_label]:!text-xs [&_input]:!h-10 [&_[data-dd]]:!h-10 [&_[role=radio]]:!h-8";
 
-/**
- * Retail Milk Sale: the milk that is not sent by tanker is sold to customers (ice-cream parlour, hotel, cart sellers ...).
- * Only parties saved as Customer in Milk Purchase Party can be picked here (Tanker parties go to Tanker Dispatch).
- * Submit saves through AddRetailMilkSales. The grid lists the sales through GetRetailMilkSales.
- */
 const RetailMilkSale: React.FC = () => {
   const toast = useToast();
 
@@ -127,7 +119,7 @@ const RetailMilkSale: React.FC = () => {
   // Filter of the grid
   const [fParty, setFParty] = useState(ALL_CUSTOMERS);
   const [fMilk, setFMilk] = useState<FilterMilk>("all");
-  const [fromDate, setFromDate] = useState(monthStart(toISO(new Date())));
+  const [fromDate, setFromDate] = useState(toISO(new Date()));
   const [toDate, setToDate] = useState(toISO(new Date()));
   const [loading, setLoading] = useState(false);
   /** set after a Show that found nothing */
@@ -209,9 +201,9 @@ const RetailMilkSale: React.FC = () => {
       // show the saved sale: set the grid filter to it and read the list again
       setFParty(partyId);
       setFMilk("all");
-      setFromDate(monthStart(date));
+      setFromDate(date);
       setToDate(date);
-      void load({ partyId, milk: "Z", from: monthStart(date), to: date });
+      void load({ partyId, milk: "Z", from: date, to: date });
       setLiter("");
       setFat("");
       setSnf("");

@@ -35,15 +35,6 @@ const dmy = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse
 
 const slashDate = (s: string) => dmy(s).replace(/-/g, "/");
 
-/** The 10-day period of a date: 1-10, 11-20, 21-end of month. */
-function period(date: string): { from: string; to: string } {
-  const day = Number(date.slice(8, 10));
-  const ym = date.slice(0, 8);
-  const last = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0).getDate();
-  const [s, e] = day <= 10 ? [1, 10] : day <= 20 ? [11, 20] : [21, last];
-  return { from: `${ym}${String(s).padStart(2, "0")}`, to: `${ym}${String(e).padStart(2, "0")}` };
-}
-
 const HEAD = "border border-line bg-soft px-2 py-1.5 text-center font-bold";
 const CELL = "border border-line px-2 py-1.5 text-center";
 const BOX = "flex items-center justify-between gap-2 border-b border-r border-line px-3 py-1.5";
@@ -122,8 +113,8 @@ type Status = "idle" | "loading" | "ready" | "error";
 const RetailMilkSalesBill: React.FC = () => {
   const [parties, setParties] = useState<Party[]>([]);
   const [partyId, setPartyId] = useState("");
-  const [from, setFrom] = useState(() => period(todayISO()).from);
-  const [to, setTo] = useState(() => period(todayISO()).to);
+  const [from, setFrom] = useState(todayISO);
+  const [to, setTo] = useState(todayISO);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -172,11 +163,10 @@ const RetailMilkSalesBill: React.FC = () => {
     setPage(1);
   };
 
-  /** A new From date selects the end of its 10-day period. */
+  /** A new From date clears the old result. */
   const pickFrom = (value: string) => {
     reset();
     setFrom(value);
-    if (/^[12]\d{3}-\d{2}-\d{2}$/.test(value)) setTo(period(value).to);
   };
 
   const show = async () => {
