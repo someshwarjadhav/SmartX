@@ -336,6 +336,10 @@ const ROUTES: Array<{ to: string; aliases: string[] }> = [
     ],
   },
   {
+    to: "/billing/supplier-payment-summary",
+    aliases: ["supplierpaymentsummary", "supplierpaymentsummarysinglecode"],
+  },
+  {
     to: "/billing/standard-deduction",
     aliases: ["commissionmaster", "standarddeduction"],
   },

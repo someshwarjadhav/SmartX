@@ -38,6 +38,7 @@ const RATE_MASTER_ROUTE = "/master/excel-rate-upload";
 const FIXED_LABELS: Record<string, string> = {
   "/billing/payment-summary": "Payment Summary",
   "/billing/bank-payment-summary": "Bank Payment Summary",
+  "/billing/supplier-payment-summary": "Supplier Payment Summary",
 };
 
 /** Forms removed from the app: hidden even if the portal menu still sends them. */

@@ -38,6 +38,7 @@ const CashPaymentSummary = lazy(() => import('../pages/operations/billing/CashPa
 const VlcPaymentSummary = lazy(() => import('../pages/operations/billing/VlcPaymentSummary'));
 const PaymentSummary = lazy(() => import('../pages/operations/billing/PaymentSummary'));
 const BankPaymentSummary = lazy(() => import('../pages/operations/billing/BankPaymentSummary'));
+const SupplierPaymentSummary = lazy(() => import('../pages/operations/billing/SupplierPaymentSummary'));
 const StandardDeduction = lazy(() => import('../pages/operations/billing/StandardDeduction'));
 const VlcStandardDeduction = lazy(() => import('../pages/operations/billing/VlcStandardDeduction'));
 const CattleFeedFarmerBill = lazy(() => import('../pages/operations/billing/CattleFeedFarmerBill'));
@@ -149,6 +150,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/billing/cash-payment-summary': CashPaymentSummary,
   '/billing/vlc-payment-summary': VlcPaymentSummary,
   '/billing/bank-payment-summary': BankPaymentSummary,
+  '/billing/supplier-payment-summary': SupplierPaymentSummary,
   '/billing/adjust-master': AdjustMaster,
   '/billing/deduction-priority': DeductionPriority,
   '/billing/standard-deduction': StandardDeduction,

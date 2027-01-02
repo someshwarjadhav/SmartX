@@ -22,7 +22,11 @@ export const HoverTip: React.FC<{
   const needsTip = () => {
     const el = wrap.current?.querySelector<HTMLElement>("[data-full]");
     if (!el) return true;
-    return el.getBoundingClientRect().width <= 1 || el.scrollWidth > el.clientWidth;
+    return (
+      el.getBoundingClientRect().width <= 1 ||
+      el.scrollWidth > el.clientWidth ||
+      el.scrollHeight > el.clientHeight + 1
+    );
   };
 
   // keep the popup inside the screen
@@ -77,9 +81,9 @@ export const MccBadge: React.FC<{ className?: string }> = ({ className }) => {
   if (!name) return null;
   return (
     <HoverTip label="Logged in dairy" text={name} className={cn("min-w-0", className)}>
-      <span className="inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2 sm:h-9 xl:px-2.5 text-xs font-semibold text-brand">
+      <span className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2 text-left text-xs font-semibold leading-tight text-brand sm:h-10 xl:px-2.5">
         <Building2 size={14} className="shrink-0" aria-hidden />
-        <span data-full className="hidden truncate xl:inline">
+        <span data-full className="hidden min-w-0 break-words md:line-clamp-2">
           {name}
         </span>
       </span>

@@ -452,6 +452,12 @@ export const NAV_MODULES: NavModule[] = [
         "/billing/bank-payment-summary",
       ),
       form(
+        "Supplier Payment Summary",
+        "/billing/supplier-payment-summary",
+        "supplier-payment-summary",
+        "/billing/supplier-payment-summary",
+      ),
+      form(
         "VLC Milk Bill",
         "/billing/vlc-milk-bill",
         "vlc-milk-bill",
