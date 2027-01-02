@@ -43,7 +43,7 @@ import {
 } from "../../../services/transaction/manageCollection.api.ts";
 import { ApiError } from "../../../services/http/errors";
 import { norm } from "../../../services/utils/loose";
-import { validateDateRange, defaultFromDate } from "../../../lib/dateRange";
+import { validateDateRange,} from "../../../lib/dateRange";
 
 const ALL = "ALL";
 const SHIFTS = GLOBALSSHIFT.shiftOptions.filter(
@@ -198,7 +198,7 @@ const ManageCollection: React.FC = () => {
   const [vlc, setVlc] = useState(ALL);
   const [milk, setMilk] = useState("C");
   const [shift, setShift] = useState("M");
-  const [from, setFrom] = useState(defaultFromDate);
+  const [from, setFrom] = useState(todayISO);
   const [to, setTo] = useState(todayISO());
 
   const [applied, setApplied] = useState<{

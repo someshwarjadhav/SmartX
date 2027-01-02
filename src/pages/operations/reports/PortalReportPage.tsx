@@ -42,7 +42,7 @@ import {
   type PortalRow,
 } from "../../../services/report/cleaningReport.api.ts";
 import type { ShiftCode } from "../../../services/types/raw";
-import { validateDateRange, defaultFromDate } from "../../../lib/dateRange";
+import { validateDateRange,} from "../../../lib/dateRange";
 
 interface Props {
   title: string;
@@ -96,7 +96,7 @@ const PortalReportPage: React.FC<Props> = ({
 
   const [scope, setScope] = useState(allCentres ? ALL : "");
   const [shift, setShift] = useState<ShiftCode>("Z");
-  const [from, setFrom] = useState(defaultFromDate);
+  const [from, setFrom] = useState(todayISO);
   const [to, setTo] = useState(today);
   const [needle, setNeedle] = useState("");
   const [applied, setApplied] = useState<{
@@ -193,7 +193,7 @@ const PortalReportPage: React.FC<Props> = ({
   const reset = () => {
     setScope(allCentres ? ALL : "");
     setShift("Z");
-    setFrom(defaultFromDate());
+    setFrom(todayISO());
     setTo(today);
     setNeedle("");
     setApplied(null);

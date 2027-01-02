@@ -39,7 +39,7 @@ import { DateRangeFields } from "../../components/ui/DateRangeFields";
 import {
   validateDateRange,
   validatePastLimit,
-  defaultFromDate,
+  todayISO,
 } from "../../lib/dateRange";
 import { MSG } from "../../lib/messages";
 import { friendlyError } from "../../lib/friendlyError";
@@ -395,7 +395,7 @@ const VarianceFooter: React.FC<{ all: VarianceRow[] }> = ({ all }) => {
 
 const defaults = (): Filters => {
   const today = toISO(new Date());
-  return { plant: "", vlcId: "", fromDate: defaultFromDate(), toDate: today };
+  return { plant: "", vlcId: "", fromDate: todayISO(), toDate: today };
 };
 
 const KIND_ORDER: Record<string, number> = { cow: 0, buffalo: 1, mix: 2 };
